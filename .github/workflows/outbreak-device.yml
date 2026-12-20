@@ -65,29 +65,53 @@ jobs:
           from PIL import Image
           im=Image.open("captures/02-map.png").convert("RGB")
           assert im.size==(1080,1920)
-          # Orange armour highlights identify the clustered troops in the playfield.
+          import time, pathlib
+          from io import BytesIO
           pix=im.load()
           points=[]
-          for y in range(270,1510,2):
-              for x in range(75,1005,2):
+          for y in range(345,1535):
+              for x in range(65,1015):
                   r,g,b=pix[x,y]
-                  if r>230 and 52<g<120 and b<62:
+                  if r>=245 and 57<g<79 and 13<b<37:
                       points.append((x,y))
-          print('Armour highlights',len(points))
-          assert points
-          best=max(points[::5],key=lambda p: sum((p[0]-x)**2+(p[1]-y)**2 < 146**2 for x,y in points))
-          print('Touch in formation',best)
-          subprocess.check_call(['adb','shell','input','tap',str(best[0]),str(best[1])])
+          candidates=[]
+          for p in sorted(points, key=lambda p:-sum((p[0]-x)**2+(p[1]-y)**2<105**2 for x,y in points)):
+              if all((p[0]-x)**2+(p[1]-y)**2>40**2 for x,y in candidates): candidates.append(p)
+          assert candidates
+          for x,y in candidates:
+              print('Checking formation',x,y)
+              subprocess.check_call(['adb','shell','input','tap',str(x),str(y)])
+              time.sleep(1.5)
+              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
+              pathlib.Path('captures/03-target.png').write_bytes(data)
+              button=Image.open(BytesIO(data)).convert('RGB').crop((705,1665,1055,1810))
+              if sum(g>221 and b<85 and r>157 for r,g,b in button.getdata())>18000:
+                  print('Deployment enabled')
+                  break
+          else: raise AssertionError('No valid starting formation')
           PY
-          sleep 3
-          adb exec-out screencap -p > captures/03-target.png
           adb shell input tap 845 1748
-          sleep 1.5
+          sleep 1.4
           adb exec-out screencap -p > captures/04-cloud.png
-          sleep 3
-          adb exec-out screencap -p > captures/04-turning.png
-          sleep 5
-          adb exec-out screencap -p > captures/05-horde.png
+          python3 - <<'PY'
+          import time,subprocess,pathlib
+          from io import BytesIO
+          from PIL import Image,ImageChops
+          def watch(zone,filename):
+              start=Image.open('captures/02-map.png').convert('RGB').crop(zone)
+              for i in range(14):
+                  time.sleep(.7)
+                  data=subprocess.check_output(['adb','exec-out','screencap','-p'])
+                  frame=Image.open(BytesIO(data)).convert('RGB').crop(zone)
+                  delta=ImageChops.difference(start,frame)
+                  if sum(max(rgb)>60 for rgb in delta.getdata())>90:
+                      print('Updated',filename)
+                      pathlib.Path('captures/'+filename+'.png').write_bytes(data)
+                      return
+              raise AssertionError('Missing counter change '+filename)
+          watch((409,207,507,269),'04-turning')
+          watch((222,207,319,269),'05-horde')
+          PY
           python3 - <<'PY'
           from PIL import Image
           from io import BytesIO
