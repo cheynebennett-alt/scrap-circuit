@@ -151,7 +151,8 @@ function guide(part='basics'){
     html+=items([
     ['Deploy the cloud','Aim at a group and include at least one green ring. Green targets will reach zero HP. Amber targets will survive wounded. The opening cloud drains 25 HP per second for four seconds. Walls and closed doors block gas.'],
     ['Wear them down','A basic merc has 100 HP. A lone Walker bites for 40 damage at rank zero. Mercs can fight until their HP runs out. At zero they drop gear and start turning. Five seconds later they join your horde. Turn every merc to win.'],
-    ['Gas damage','Bloom lasts 3.2 seconds. All gas drains 25 HP per second while a merc stays inside. Follow up with bites to finish wounded mercs.'],
+    ['Three-second shield','A cyan ring counts down from the moment a zombie turns or reinforcements arrive at the doors. Protected units can move and collect gear or essence. They can’t attack, use combat abilities or take damage until the ring expires.'],
+    ['Gas damage','Bloom lasts 3.2 seconds. Gas drains 25 HP per second while an unprotected merc stays inside. Follow up with bites to finish wounded mercs.'],
     ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
     ['Surge & Bloom','Surge boosts speed and reduces damage for four seconds. Select Bloom and tap a group to release more gas.'],
     ['Stop the call','Backup enters through all four outer doors at once. Drop the marked caller to zero HP during the three-second countdown to stop the whole wave.'],
@@ -183,7 +184,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock one random bonus for the rest of the run. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v101','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v102','Field guide',html+button('close','Understood','attack'));
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
     portraits(pairs,'.pair canvas');
@@ -191,7 +192,7 @@ function guide(part='basics'){
 }
 function options(){
   const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
-  panel('settings','Outbreak Protocol / v101','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v102','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -200,24 +201,33 @@ const activeTimers={arc:'arcCD',spring:'springCD',cinder:'cinderCD',scrap:'scrap
 function tag(k,name,color){
   return '<span class="tag" style="--ink:'+color+'">'+icon(k)+name+'</span>';
 }
-const readyState=cd=>cd>0?'Ready in '+Math.ceil(cd*10)/10+'s':'Ready';
+const secondsLeft=t=>Math.max(1,Math.ceil(t*10-1e-7))/10+'s';
+function readyState(u,cd){
+  if(u.protection>0)return cd>u.protection?'Cooldown '+secondsLeft(cd):'Locked';
+  return cd>0?'Ready in '+secondsLeft(cd):'Ready';
+}
 const classMoves={
   rifle:['howl','Pack bite','Passive'],heavy:['smash','Slam'],scout:['swift','Sprint'],grenadier:['plague','Detonation','On death'],
   medic:['curse','Weakening aura','Passive'],sniper:['reach','Rend'],flame:['cloud','Gas vent']
 };
 function classPower(u,role){
   const [k,name,state]=classMoves[u.kind];
-  const status=u.sprinting>0?'Sprinting':state||readyState(u.classCD);
+  const status=u.protection>0?readyState(u,u.classCD):u.sprinting>0?'Sprinting':state||readyState(u,u.classCD);
   return '<div class="perk classPower" style="--ink:'+role.color+'">'+icon(k)+'<b>'+name+'</b><small>'+status+'</small><p>'+role.power+'</p></div>';
 }
 function abilityDetail(u,k,entry){
   const [name,color,desc]=entry;
   const gene=u.genes?.[k];
   const stack=gene||u.traits?.[k]||1,timer=activeTimers[k],cd=u[timer];
-  const state=gene?'Class trait':timer?readyState(cd):'Passive';
+  const state=gene?'Class trait':timer?readyState(u,cd):'Passive';
   return '<div class="perk" style="--ink:'+color+'">'+icon(gene?'dna':k)+'<b>'+name+(stack>1?' ×'+stack:'')+'</b><small>'+state+'</small><p>'+desc+'</p></div>';
 }
 function unitRow(u,name,tags,info){
+  if(u.protection>0){
+    const pickup=u.team==='merc'?'gear packs':'essence';
+    tags=tag('shield','Protected '+secondsLeft(u.protection),ICE)+tags;
+    info='<p class="rolePower" style="--ink:'+ICE+'">Can move and collect '+pickup+'. Combat abilities, attacks and damage are blocked until the shield expires.</p>'+info;
+  }
   const bar='<span class="healthTrack"><span style="width:'+clamp(100*u.hp/u.max,0,100)+'%"></span></span>';
   return '<details class="unitRow"><summary>'+portraitCanvas+'<div class="grow"><div class="unitName"><strong>'+name+' #'+u.id+'</strong><span>'+icon('star')+u.star+'</span></div><div class="traitList">'+tags+'</div><small class="health">'+bar+Math.ceil(u.hp)+' / '+Math.ceil(u.max)+' HP</small></div>'+icon('next')+'</summary>'+info+'</details>';
 }
@@ -235,10 +245,9 @@ function openingTargets(){
 function inspectMercs(){
   if(!b||b.done)return;
   const caller=b.call?.caller,targets=new Set(openingTargets());
-  const priority=u=>u===caller?3:targets.has(u)?u.hp<=b.openingDamage?2:1:0;
+  const priority=u=>u===caller?3:targets.has(u)?u.hp<=b.openingDamage?2:1:u.protection>0?1:0;
   const units=b.mercs.slice().sort((a,c)=>priority(c)-priority(a)||c.star-a.star||a.id-c.id);
   const ranks=['Traps','Grenades','Backup','Flamethrower'];
-  const timers=t=>t>0?'ready in '+Math.ceil(t)+'s':'ready';
   let html='<div class="rankKey">'+ranks.map((s,i)=>'<div><b>'+(i+1)+icon('star')+'</b>'+s+'</div>').join('')+'</div>';
   if(b.call)html+='<p class="orange">'+b.call.amount+' inbound through '+b.f.exits.length+' doors in '+Math.ceil(b.call.arrival-b.time)+'s'+(caller?' · Stop caller #'+caller.id+' at 0 HP.':'')+'</p>';
   html+=targets.size?'<p><b>'+targets.size+' in the cloud</b> · Targets appear first. Tap a merc to see its zombie power.</p>':
@@ -246,6 +255,7 @@ function inspectMercs(){
   if(!units.length)html+='<div class="row"><strong>No active mercs</strong></div>';
   for(const u of units){
     const role=roles[u.kind];
+    const timers=t=>readyState(u,t);
     const forecast=targets.has(u)?u.hp<=b.openingDamage?tag('bio','Will turn',GREEN):tag('bio','Wounded',GOLD):'';
     let tags=forecast+tag('run',role.form,role.color);
     let info='<p>'+role.weapon+'</p><p class="rolePower" style="--ink:'+role.color+'"><b>'+role.form+'</b> · '+role.power+'</p>';
@@ -277,7 +287,7 @@ function inspectMercs(){
 }
 function inspect(){
   if(!b||b.done)return;
-  const units=b.zeds.slice().sort((a,c)=>c.star-a.star||a.id-c.id);
+  const units=b.zeds.slice().sort((a,c)=>Number(c.protection>0)-Number(a.protection>0)||c.star-a.star||a.id-c.id);
   const bonus=groupEffects.find(row=>row[0]===b.mutation);
   let html='<div class="adapt" style="--ink:'+(bonus?bonusColors[bonus[0]]:GREEN)+'">'+icon(bonus?bonus[1]:'dna')+'<div><strong>'+(bonus?bonus[2]:'Horde bonus · '+b.converted+' / 7')+'</strong><p>'+(bonus?bonus[3]:'Turn seven mercs to unlock a random bonus for this run.')+'</p></div></div>';
   html+='<p>Each star adds a shared trait. Every second star also adds a class trait. Tap a zombie for details.</p>';
@@ -362,7 +372,7 @@ function launch(i){
   b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V101';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V102';
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
   $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();
@@ -471,6 +481,8 @@ function point(p){
     const k=command||'rally';
     if(b.ability(k,p)){command='';aim=null}
     else if(b.cool[k])say('Recharging · '+Math.ceil(b.cool[k])+'s',GOLD,1);
+    else if(k==='bloom'&&b.valid(p)&&b.mercs.some(m=>m.protection>0&&dist(p,m)<=b.bloomRadius&&b.f.visible(p,m)))
+      say('Wait for the shields to drop',ICE,1);
     else say(k==='bloom'?'Aim at visible mercs':'Choose open floor',GOLD);
   }
   hud();

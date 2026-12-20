@@ -22,7 +22,7 @@ function scenario(rank,positions,kind='rifle'){
     const [x,y]=positions[i];
     assert.ok(b.f.clear(x,y));
     Object.assign(u,{x,y,star:0,kind:'heavy'});
-    b.hurtMerc(u,u.hp);b.turn(u);
+    b.hurtMerc(u,u.hp);b.turn(u);u.protection=0; // Mature target for weapon tests.
   });
   b.refresh();
   b.packs=[];b.events=[];

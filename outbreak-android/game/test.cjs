@@ -14,7 +14,7 @@ function best(b,r){
  let tile,score=0;
  for(const p of b.f.floor){
   const inRange=b.covers(p,r);
-  // Prefer a cluster that will actually seed the horde. Bloom can target anyone.
+  // Prefer a cluster that will actually seed the horde. Bloom can target any unprotected merc.
   const count=b.started?inRange.length:inRange.filter(u=>u.hp<=100).length;
   const value=count*100+inRange.length;
   if(count && value>score){tile=p;score=value}
@@ -59,7 +59,7 @@ for(let n=0;n<14;n++){
  assert.ok(b.deploy(p));
  for(let i=0;i<30*70&&!b.done;i++){
   if(i%30===0&&n%2&&b.mercs.length){
-    if(!b.cool.bloom)b.ability('bloom',best(b,b.bloomRadius));
+    if(!b.cool.bloom&&b.mercs.some(m=>!m.protection))b.ability('bloom',best(b,b.bloomRadius));
     b.ability('surge');
   }
   frame(b,1);
@@ -77,3 +77,4 @@ require('./evolution-test.cjs');
 require('./merc-test.cjs');
 require('./random-test.cjs');
 require('./class-test.cjs');
+require('./protection-test.cjs');

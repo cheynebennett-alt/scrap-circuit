@@ -23,6 +23,7 @@ function convert(b,u) {
   assert.equal(u.hp,0);
   assert.equal(u.incubate,5);
   b.turn(u);
+  u.protection=0; // Isolate the mature mutation from spawn protection.
   b.refresh();
   checkZombie(u);
 }
@@ -157,6 +158,7 @@ function pair(trait,distance) {
   assert.ok(reinforcements.length>0 && reinforcements.every(u=>u.star>5));
 
   const [z,donor]=reinforcements;
+  for(const m of [z,donor]){m.protection=0;m.entry=null} // Mature recruits.
   donor.star=53;
   b.units=[z,donor];
   convert(b,z);

@@ -46,6 +46,28 @@ function arcBolt(length){
   return path;
 }
 const guardHex=new Path2D('M-20 -11L0 -21L20 -11V10L0 21L-20 10Z');
+const spawnShield=new Path2D('M0 -11L10 -8V0Q10 7 0 12Q-10 7 -10 0V-8Z');
+// Prefer the lower right edge of the ring. At a busy entry choose an
+// unobstructed side, keeping the last choice until the group shifts.
+const shieldSpots=[[.82,.57],[-.82,.57],[1.05,.14],[-1.05,.14],[0,1.08]];
+function shieldSpot(u,r,units,placed,prev){
+  let lowest=Infinity,best;
+  for(const slot of shieldSpots){
+    const x=u.x+slot[0]*r,y=u.y+slot[1]*r;
+    let cost=slot===prev?-7:0;
+    for(const v of units){
+      const dx=Math.abs(x-v.x),dy=y-v.y;
+      if(v===u||dx>47||Math.abs(dy)>64)continue;
+      const scale=v.scale||1;
+      cost+=Math.max(0,14*scale+10-Math.hypot(dx,dy));
+      if(v.star&&dx<18*scale+9)cost+=Math.max(0,18-Math.abs(dy+(v.team==='merc'?20:24*scale)));
+    }
+    for(const p of placed)cost+=Math.max(0,22-Math.hypot(x-p.x,y-p.y));
+    if(cost<lowest){lowest=cost;best={slot,x,y}}
+    if(cost<=0&&(!prev||slot===prev))break;
+  }
+  return best;
+}
 const flank=new Path2D('M-22 6L-28 -2L-24 -10M-17 5L-22 -2L-18 -9');
 const iceMark=new Path2D('M0 -8V8M-7 -4L7 4M-7 4L7 -4');
 const weakenMark=new Path2D('M-7 -7L0 -2L7 -7M-7 1L0 6L7 1');
@@ -54,7 +76,7 @@ class View{
   constructor(canvas,b){
     this.cv=canvas;this.ctx=canvas.getContext('2d');this.b=b;
     this.terrain=new Terrain(b.f.map,b.info[3],b.seed);this.zoom=1;this.dx=this.dy=0;
-    this.fx=[];this.auras=new WeakMap();this.hit=0;this.clock=0;this.resize();
+    this.fx=[];this.auras=new WeakMap();this.badges=new WeakMap();this.hit=0;this.clock=0;this.resize();
   }
   resize(){
     const c=this.cv,f=this.b.f;
@@ -363,7 +385,7 @@ class View{
       }
       g.restore();
     }
-    for(const z of b.zeds)if(z.aura>0&&!z.dead){
+    for(const z of b.zeds)if(z.aura>0&&!z.dead&&!z.protection){
       const {x,y,r,path}=witchField(z,b,this.auras);
       g.save();g.translate(x,y);
       g.fillStyle='#a34ffe20';g.fill(path);
@@ -406,7 +428,7 @@ class View{
       g.globalAlpha=Math.min(1,e.life/e.max*1.75);
       reaction(e,1-e.life/e.max);g.globalAlpha=1;e.life-=dt;
     }
-    const wounded=[];
+    const wounded=[],visible=[],protectedUnits=[];
     for(let u of b.units){
       // Keep combat coordinates untouched during the short entrance animation.
       if(!reduce&&u.entry&&u.hp===u.max&&b.time<u.entry.at+u.entry.delay+.28){
@@ -419,6 +441,21 @@ class View{
         const y=p.y+approach*Math.cos(a)+(u.y-p.y)*fan;
         u={...u,x,y,moving:true,angle:travel<0?a+TAU/4:Math.atan2(u.y-p.y,u.x-p.x)};
       }
+      visible.push(u);
+      if(u.protection>0){
+        // Timers use simulation seconds. The ring stays behind the squad so
+        // that overlapping shields never cover neighbouring faces or ranks.
+        const r=(u.kind==='heavy'?26:23)*(u.scale||1);
+        const seconds=Math.ceil(u.protection);
+        const fraction=clamp((reduce?seconds:u.protection)/3,0,1);
+        disk(u,r,'#49edff18','#031d28',5.5);
+        disk(u,r,null,'#276174',2);
+        g.beginPath();g.arc(u.x,u.y,r,-TAU/4,TAU*(fraction-.25));
+        g.strokeStyle='#5cf5ff';g.lineWidth=3;g.stroke();
+        protectedUnits.push({u,r,seconds});
+      }
+    }
+    for(const u of visible){
       if(u.team==='merc'&&u.hp>0&&u.hp<u.max)wounded.push(u);
       if(u.team==='zombie'&&b.surge)glow(u,36,'#f1ff4d');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
@@ -492,6 +529,20 @@ class View{
       g.globalAlpha=1;e.life-=dt;
     }
     this.fx=this.fx.filter(e=>e.life>0);
+    // A numbered shield below the face distinguishes spawn protection
+    // from the hexagonal Bulwark charge above the merc's armour.
+    const placed=[];
+    for(const {u,r,seconds} of protectedUnits){
+      const size=clamp(.47/this.s,.85,1.18);
+      const spot=shieldSpot(u,r,visible,placed,this.badges.get(u));
+      this.badges.set(u,spot.slot);placed.push(spot);
+      g.save();g.translate(spot.x,spot.y);g.scale(size,size);
+      stroke(spawnShield,'#03141d',5);
+      g.fillStyle='#6af6ff';g.fill(spawnShield);
+      g.fillStyle='#021a26';g.font='bold 16px sans-serif';
+      g.textAlign='center';g.textBaseline='middle';g.fillText(seconds,0,0);
+      g.restore();
+    }
     for(const p of grenades){
       const k=reduce?1:clamp((p.max-p.life)/Math.min(.52,p.max),0,1),h=4*k*(1-k);
       const x=p.sx+(p.x-p.sx)*k,y=p.sy+(p.y-p.sy)*k;

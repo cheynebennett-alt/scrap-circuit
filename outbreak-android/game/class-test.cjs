@@ -27,6 +27,7 @@ for(const [kind,form] of Object.entries(forms)){
 function convert(b,u){
   b.hurtMerc(u,u.hp);
   b.turn(u);
+  u.protection=0; // These fixtures exercise combat after the shield has expired.
   assert.equal(u.team,'zombie');
   checkRolls(u);
 }
@@ -258,7 +259,9 @@ assert.deepEqual(seenClasses,new Set(Object.keys(forms)));
   assert.ok(b.mercs.every(m=>m.entry&&m.hp===m.max&&!m.firing),'Fighters arrive before dealing or receiving damage');
   for(let j=0;j<12;j++)b.step();
   assert.ok(b.mercs.length&&b.mercs.every(m=>!m.entry));
-  assert.ok(b.nearest(b.zeds[0],b.mercs).hit,'The squad becomes targetable as it fans out');
+  assert.equal(b.nearest(b.zeds[0],b.mercs).hit,null,'The squad keeps its shields after leaving the doors');
+  for(let j=19;j<90;j++)b.step();
+  assert.ok(b.nearest(b.zeds[0],b.mercs).hit,'The squad becomes targetable after three seconds');
 }
 {
   const b=new Battle();

@@ -22,7 +22,7 @@ function arena(mercs,zeds,traits={}){
       b.hurtMerc(u,u.hp);
       b.turn(u);
       // Neutralise secondary stats inherited from the seeded roll for these isolated fixtures.
-      Object.assign(u,{traits:{},cd:0,biteRange:34,lifeSteal:0,healing:0,stride:1,damageFactor:1,deathGas:0});
+      Object.assign(u,{protection:0,traits:{},cd:0,biteRange:34,lifeSteal:0,healing:0,stride:1,damageFactor:1,deathGas:0});
     }
   });
   b.refresh();

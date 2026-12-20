@@ -96,7 +96,7 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   const b = fixture(basic,heavy), [m,z]=b.mercs;
   b.started=true;
   b.hurtMerc(z,z.hp);
-  b.turn(z);
+  b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
   b.refresh();
   z.x=m.x+21;
   const previous=b.packs.length;
@@ -134,7 +134,7 @@ for(const source of ['bloom','carrier']){
     assert.ok(b.ability('bloom',m));
   }else{
     b.hurtMerc(z,z.hp);
-    b.turn(z);
+    b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
     b.refresh();
     b.hit(z,1e6,null);
   }
