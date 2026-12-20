@@ -1,25 +1,45 @@
+// Tactical mode fits a body to two tiles. True size follows the full growth
+// multiplier even when a single sprite would cover the map.
+function fieldBodyScale(u,trueSize=false){
+  const shape=u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
+  const size=u.scale||1;
+  return shape*(trueSize?size:Math.min(2,size));
+}
+const fieldRankY=u=>-Math.round(17*fieldBodyScale(u)+7);
+const fieldBarY=u=>Math.round(17*fieldBodyScale(u)+2);
+
 // Hand-inked field units. Cache the painted layers once per silhouette. Limbs,
 // heads, recoil, attack, conversion and rank move independently in world space.
 const drawActor = (() => {
   const art = new Map(), ink='#050f13', bone='#fff4d8', lime='#c1ff24', amber='#ff6727', tau=Math.PI*2;
   const guns={rifle:25,heavy:26,sniper:33,flame:24,scout:19,grenadier:26,medic:21};
+  const giantDensity=6, giantSide=128*giantDensity;
+  let giantCtx;
   function paint(key, x,y,w,h, fn){
     let a=art.get(key);
     if(a) return a;
-    const sheet=document.createElement('canvas');
-    sheet.width=w*3;sheet.height=h*3;
-    const c=sheet.getContext('2d'); c.scale(3,3); c.translate(-x,-y); c.lineJoin='round'; c.lineCap='round';
-    function path(d,color,width=0,edge=ink){
-      const p=new Path2D(d);
-      if(color){c.fillStyle=color; c.fill(p)}
-      if(width){c.strokeStyle=edge; c.lineWidth=width; c.stroke(p)}
+    function raster(density){
+      const sheet=document.createElement('canvas');
+      sheet.width=w*density;sheet.height=h*density;
+      const c=sheet.getContext('2d'); c.scale(density,density); c.translate(-x,-y); c.lineJoin='round'; c.lineCap='round';
+      function path(d,color,width=0,edge=ink){
+        const p=new Path2D(d);
+        if(color){c.fillStyle=color; c.fill(p)}
+        if(width){c.strokeStyle=edge; c.lineWidth=width; c.stroke(p)}
+      }
+      function dot(a,b,r,color,width=0){
+        c.beginPath(); c.arc(a,b,r,0,tau); c.fillStyle=color;c.fill();
+        if(width){c.strokeStyle=ink; c.lineWidth=width;c.stroke()}
+      }
+      fn(c,path,dot);
+      return sheet;
     }
-    function dot(a,b,r,color,width=0){
-      c.beginPath(); c.arc(a,b,r,0,tau); c.fillStyle=color;c.fill();
-      if(width){c.strokeStyle=ink; c.lineWidth=width;c.stroke()}
-    }
-    fn(c,path,dot);
-    a=(ctx,ox=0,oy=0)=>ctx.drawImage(sheet,x+ox,y+oy,w,h);
+    const normal=raster(3);
+    let enlarged;
+    a=(ctx,ox=0,oy=0)=>{
+      if(ctx===giantCtx&&!enlarged)enlarged=raster(giantDensity);
+      ctx.drawImage(ctx===giantCtx?enlarged:normal,x+ox,y+oy,w,h);
+    };
     art.set(key,a);return a
   }
   function make(kind,z){
@@ -508,18 +528,32 @@ const drawActor = (() => {
     // Uneven weight transfer leaves the trailing foot behind a little longer.
     return .8*Math.sin(gait.phase+.28*Math.sin(gait.phase));
   }
-  return function drawActor(g,u,time){
+  function drawActor(g,u,time,deferOverlay=false,trueSize=false){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
     const witch=z&&kind==='medic', bomber=z&&kind==='grenadier', scout=kind==='scout';
     const phase=time*(scout?21:kind==='sniper'?17:z?15:12)+(u.id||0)*9.1;
     const walk=witch?0:z?infectedStep(u,time,scout):u.moving?Math.sin(phase):0;
     const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
-    const size=(u.scale||1)*(kind==='heavy'?1.13:scout||kind==='sniper'? .94 : 1);
+    const size=fieldBodyScale(u,trueSize);
     const layers=make(kind,z),tr=z&&u.traits;
     const role=typeof roles==='undefined'?null:roles[kind], mutations=role?.mutations;
+    // Composite oversized actors once at a fixed resolution. Opacity can
+    // then be applied to the whole body without making its layers show
+    // through each other or allocating textures proportional to star count.
+    const field=g,giant=trueSize&&u.scale>4;
+    if(giant){
+      if(!giantCtx){
+        const buffer=document.createElement('canvas');
+        buffer.width=buffer.height=giantSide;
+        giantCtx=buffer.getContext('2d');
+        giantCtx.lineCap=giantCtx.lineJoin='round';
+      }
+      g=giantCtx;g.clearRect(0,0,giantSide,giantSide);
+    }
     g.save();
-    g.translate(u.x,u.y);g.scale(size,size);
+    if(giant){g.translate(giantSide/2,giantSide/2);g.scale(giantDensity,giantDensity)}
+    else{g.translate(u.x,u.y);g.scale(size,size)}
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
     if(z&&u.burn>0){
       unitHalo('burnGlow','#ff4614fa')(g);
@@ -605,43 +639,62 @@ const drawActor = (() => {
       g.restore()
     }
     if(z&&u.burn>0)embers((Math.floor(time*11)+(u.id||0))%8)(g);
-    if(infected){
-      g.save();g.translate(0,-1);
-      g.lineWidth=4.8;g.strokeStyle=ink;g.beginPath();g.arc(0,0,20,0,tau);g.stroke();
-      g.lineWidth=3;g.strokeStyle=lime;g.beginPath();g.arc(0,0,20,-tau/4,tau*(.75-Math.min(1,u.incubate/5)));g.stroke();
-      g.fillStyle=ink;g.beginPath();g.arc(0,-20,8,0,tau);g.fill();
-      g.fillStyle=lime;g.font='bold 13px sans-serif';g.textAlign='center';g.textBaseline='middle';
-      g.fillText(Math.ceil(u.incubate),0,-19.4);g.restore()
-    } else if(u.star>0){
-      if(z)badge(g,u.star,-24);
-      else{
-        // Reserve one row for the badge and one for HP on adjacent floor tiles.
-        g.save();g.translate(-dx*thrust,bob-dy*thrust);g.scale(1/size,1/size);
-        badge(g,u.star,-20);g.restore()
-      }
-    }
     if(z && u.mutated && visibleTrait(tr,mutations,u.lastTrait)){
       g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
       g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()
     }
-    if(z&&u.hp<u.max){
-      g.fillStyle=ink;g.fillRect(-14,18,28,5.5);
-      g.fillStyle=lime;g.fillRect(-13,19,26*Math.max(0,u.hp/u.max),3.5)
+    g.restore();
+    if(giant){
+      const radius=64*size;
+      g=field;g.save();
+      g.globalAlpha*=Math.min(1,Math.sqrt(6/u.scale));
+      g.drawImage(giantCtx.canvas,u.x-radius,u.y-radius,2*radius,2*radius);
+      g.restore();
     }
-    g.restore()
+    if(!deferOverlay){
+      if(infected)drawActor.countdown(g,u);
+      else if(u.star>0)drawActor.rank(g,u);
+    }
   };
+  // At very large sizes the face itself can be outside the viewport. Mark
+  // the real combat position with a small, consistently sized portrait.
+  drawActor.marker=(g,u)=>{
+    const z=u.team==='zombie';
+    g.save();g.translate(u.x,u.y);
+    g.fillStyle=ink;g.beginPath();g.arc(0,0,17,0,tau);g.fill();
+    g.strokeStyle=z?lime:amber;g.lineWidth=2;g.stroke();
+    if(Math.cos(u.angle||0)<0)g.scale(-1,1);
+    g.scale(1.28,1.28);make(u.kind,z).face(g);
+    g.restore();
+  };
+  // Anchor timers and indicators near the unit centre even in true size.
+  drawActor.countdown=(g,u)=>{
+    const r=20*fieldBodyScale(u);
+    g.save();g.translate(u.x,u.y);
+    g.lineWidth=4.8;g.strokeStyle=ink;g.beginPath();g.arc(0,0,r,0,tau);g.stroke();
+    g.lineWidth=3;g.strokeStyle=lime;g.beginPath();g.arc(0,0,r,-tau/4,tau*(.75-Math.min(1,u.incubate/5)));g.stroke();
+    g.fillStyle=ink;g.beginPath();g.arc(0,-r,9,0,tau);g.fill();
+    g.fillStyle=lime;g.font='bold 14px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(Math.ceil(u.incubate),0,.6-r);g.restore();
+  };
+  // Keep digits independent of the pose, recoil and rank multiplier.
+  drawActor.rank=(g,u,y=u.y+fieldRankY(u))=>{
+    g.save();g.translate(u.x,y);badge(g,u.star,0);g.restore();
+  };
+  return drawActor;
 })();
 
-// Merc bars stay level and pixel-aligned as the sprite moves, fires or recoils.
+// Health bars stay level and pixel-aligned as the sprite moves, fires or recoils.
 // Draw them above combat effects. At zero HP the countdown takes their place.
 function drawMercHealth(g,u,scale,ox,oy){
-  const w=Math.max(12,Math.round(30*scale)),h=Math.max(2,Math.round(4.5*scale));
+  const z=u.team==='zombie';
+  const w=Math.max(12,Math.round(30*Math.min(1.35,fieldBodyScale(u))*scale)),h=Math.max(2,Math.round(4.5*scale));
   const border=Math.max(1,Math.round(1.5*scale));
-  const x=Math.round(ox+u.x*scale-w/2),y=Math.round(oy+(u.y+15)*scale);
+  const x=Math.round(ox+u.x*scale-w/2),y=Math.round(oy+(u.y+fieldBarY(u))*scale);
   const ratio=u.hp/u.max,remaining=Math.max(1,Math.round(w*ratio));
   g.fillStyle='#050f13';g.fillRect(x-border,y-border,w+border*2,h+border*2);
   g.fillStyle='#47252a';g.fillRect(x,y,w,h);
-  g.fillStyle=u.flash>.59?'#fff3ce':ratio<=.35?'#ff503d':'#ffb34b';
+  g.fillStyle=u.flash>.59?'#fff3ce':z?'#c1ff24':ratio<=.35?'#ff503d':'#ffb34b';
   g.fillRect(x,y,remaining,h);
   if(u.exposed){
     // The lime edge travels with the remaining HP while gas is actively draining it.

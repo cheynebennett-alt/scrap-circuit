@@ -28,11 +28,19 @@ const isRunner=u=>u.kind==='scout';
 const RETREAT_CYCLE=2.5;
 const retreatDuration={heavy:.66,scout:.18,flame:.34};
 const zombieSpeed=kind=>kind==='scout'?RUNNER_SPEED:stats[kind][3]*SHAMBLE_RATIO;
-// Ranks are uncapped. Both sides gain health and output on the same curve,
-// including when the rank came from a pack instead of a previous battle.
-const veteran=n=>n<=5?n:5+2*Math.log1p((n-5)/2);
-const healthFactor=star=>1+.15*veteran(star);
-const strength=healthFactor;
+// Each star adds 10% of the base, regardless of how it was earned.
+// Always derive the multiplier from the current total. Never compound a
+// multiplier on promotion or rescale an already scaled hit on a bounce.
+const strength=star=>1+star/10;
+const healthFactor=strength;
+// Area, mobility and status effects also use the rank multiplier. Keep
+// practical limits on reach and crowd control so cover and Rally still work.
+// HP, damage and healing have no rank cap.
+const ranked=(u,base,limit=Infinity)=>Math.min(limit,base*strength(u.star));
+const area=(u,r)=>ranked(u,r,r*1.6);
+const control=(u,seconds)=>ranked(u,seconds,4);
+// Positive combat buffs keep their entire duration. A ward is spent after one hit.
+const boon=(u,seconds)=>ranked(u,seconds);
 // Resistance is a base stat, independent of class rolls and lab upgrades.
 // Recompute from the current star count so conversions and multi-star
 // pickups cannot carry over or double-apply protection.
@@ -41,9 +49,9 @@ const rankDamage=(u,raw)=>raw*(1-rankResistance(u.star));
 const genePower=(n,max)=>n?max*n/(n+2):0;
 // Faster reloads offset the defensive abilities that zombies stack over time.
 // The bonus tapers off so even very high ranks have a real attack interval.
-const handling={rifle:.145,heavy:.05,scout:.105,grenadier:.14,medic:.135,sniper:.11,flame:.07};
+const handling={rifle:.145,heavy:.05,scout:.055,grenadier:.14,medic:.135,sniper:.126,flame:.103};
 const biteSpeed={scout:.15,grenadier:.12,flame:.04};
-const reloadFactor=(star,kind)=>1-genePower(star,.053)-.076*star/(star+36)-handling[kind]*star/(star+7);
+const reloadFactor=(star,kind)=>1-genePower(star,.053)-.117*star/(star+36)-handling[kind]*star/(star+7);
 const mercBaseHP={rifle:100,heavy:124,sniper:94,flame:110,scout:96,grenadier:100,medic:95};
 const mercHealth=(kind,star)=>mercBaseHP[kind]*healthFactor(star);
 const hordeHealth=(kind,star,shell)=>stats[kind][4]*healthFactor(star)*(1+.13*shell);
@@ -51,7 +59,7 @@ const mercBackup=m=>m?.kind==='rifle'&&m.skills.command&&m.star>=3?Math.min(6,m.
 const specialties={
   ricochet:['Ricochet','#ffd061','Shots bounce to a second nearby zombie. Extra ranks shorten the wait.'],
   command:['Squad leader','#ffbf52','Moves faster to gear. From 3 stars, calls 2 extra mercs, then one more per star up to 6.'],
-  shield:['Bulwark','#72cfff','Halves a bite. Extra ranks recharge the shield faster.'],
+  shield:['Bulwark','#72cfff','Blocks 50% of a bite before star bonuses, up to 66%. Extra ranks recharge the shield faster.'],
   wire:['Razor wire','#f9904c','Sets stronger traps more frequently.'],
   dash:['Smoke dash','#efa0ff','Dashes away from close attackers. Ice blocks the dash. Extra ranks shorten the wait.'],
   reflex:['Quickstep','#72dcff','Moves faster when retreating from a zombie.'],
@@ -151,9 +159,9 @@ function evolveClass(u,rolls,random){
   }
   // Called immediately after evolveUnit, which resets the base modifiers.
   const g=u.genes;
-  if(u.kind==='heavy')u.damageFactor*=1-genePower(g.plate,.025);
-  if(u.kind==='sniper')u.biteRange+=14+genePower(g.barbs,11);
-  if(u.kind==='medic')u.aura=132+genePower(g.curse,78);
+  if(u.kind==='heavy')u.damageFactor*=1-ranked(u,genePower(g.plate,.025),.035);
+  if(u.kind==='sniper')u.biteRange+=14+ranked(u,genePower(g.barbs,11),12);
+  if(u.kind==='medic')u.aura=ranked(u,132+genePower(g.curse,78),217);
 }
 
 const gasInterval=6,gasDamage=5,openingDuration=4; // Player gas ticks five times per second at 30 Hz.
@@ -182,14 +190,13 @@ function evolveUnit(u,rolls,random){
     u.traits[trait]=(u.traits[trait]||0)+1;u.lastTrait=trait;
   }
   const {shell=0,swift=0,reach=0,siphon=0,regen=0,rupture=0}=u.traits;
-  u.damageFactor=1-genePower(shell,.035);
-  u.stride=1+genePower(swift,.09);
-  u.biteRange=34+genePower(reach,16);
+  u.damageFactor=1-ranked(u,genePower(shell,.035),.055);
+  u.stride=1+ranked(u,genePower(swift,.09),.14);
+  u.biteRange=34+ranked(u,genePower(reach,16),17);
   u.lifeSteal=genePower(siphon,3.5)*strength(u.star);
   u.healing=genePower(regen,.8)*strength(u.star);
-  u.deathGas=u.kind==='flame'?66+genePower(rupture,48):0;
-  // The sprite must still fit a corridor, even for a very high veteran rank.
-  u.scale=1+.52*u.star/(u.star+4);
+  u.deathGas=u.kind==='flame'?area(u,66+genePower(rupture,48)):0;
+  u.scale=strength(u.star);
   u.mutated=true;
 }
 function rng(seed){
@@ -352,7 +359,7 @@ class Battle {
     const elite=this.endless&&specialist&&wave%5===0?Math.max(5,specialist+2):0;
     const star=Math.max(leader,specialist,elite,(lv>=4&&n%3===0?1:0)+Math.floor(wave/3));
     const max=mercHealth(kind,star);
-    let u={...pos(p),team:'merc',kind,id:++this.uid,hp:max,max,angle:this.r()*Math.PI*2,scale:1,star,incubate:0,exposed:false,protection:wave?SPAWN_PROTECTION:0,
+    let u={...pos(p),team:'merc',kind,id:++this.uid,hp:max,max,angle:this.r()*Math.PI*2,scale:strength(star),star,incubate:0,exposed:false,protection:wave?SPAWN_PROTECTION:0,
       flash:0,firing:0,cd:.1+this.r()*.68,vx:0,vy:0,kills:0,gear:0,moving:false,build:3+this.r()*5,slow:0,order:'guard',advance:wave?7:0,
       signatureCD:0,ward:0,weak:0,wither:0,grenadeCD:0,burn:0,fireLock:0,skills:{},specs:[],medicCD:0,guardCD:0,retreatTime:0,ricochetCD:0,dashCD:0,chill:0};
     this.rankSpecialties(u);
@@ -396,9 +403,9 @@ class Battle {
   promote(u,stars){
     if(u.team!=='merc'||u.incubate||u.dead||stars<=0)return;
     const before=mercHealth(u.kind,u.star);
-    u.star+=stars;
-    const extra=mercHealth(u.kind,u.star)-before;
-    u.max+=extra;u.hp=Math.min(u.max,u.hp+extra);
+    u.star+=stars;u.scale=strength(u.star);
+    const next=mercHealth(u.kind,u.star);
+    u.hp=Math.min(next,u.hp+(next-before));u.max=next;
     this.rankSpecialties(u);
     const [name,color]=specialties[u.lastSpec];
     this.event('promote',u,{msg:u.star+'★ '+name.toUpperCase(),color});
@@ -502,9 +509,9 @@ class Battle {
     const count=elite?2:1;
     const scale=strength(u.star)*(merc?1-u.weak:1);
     const health=a=>a.hp/a.max;
-    const nearby=(list,origin,r,filter=()=>true,priority=()=>0)=>{
+    const nearby=(list,origin,r,filter=()=>true,priority=()=>0,radius=area(u,r))=>{
       const choices=list.filter(a=>a!==u&&a!==primary&&!a.dead&&!a.incubate&&!a.entry&&!shielded(a)&&
-        dist(origin,a)<=r&&filter(a)&&this.f.visible(u,a)&&(origin===u||this.f.visible(origin,a)));
+        dist(origin,a)<=radius&&filter(a)&&this.f.visible(u,a)&&(origin===u||this.f.visible(origin,a)));
       choices.sort((a,b)=>priority(a)-priority(b)||dist(origin,a)-dist(origin,b)||a.id-b.id);
       return choices;
     };
@@ -513,41 +520,42 @@ class Battle {
     const hit=(v,h)=>{v.flash=1;this.hit(v,h*scale,u)};
     if(k==='rifle'){
       targets=nearby(allies,u,125,a=>!merc||a.cd>0).slice(0,count);
-      if(merc)apply=a=>{a.cd=Math.max(0,a.cd-(elite ? .7:.4))};
-      else apply=a=>{a.slow=0;a.frenzy=Math.max(a.frenzy,elite?2.5:1.5)};
+      if(merc)apply=a=>{a.cd=Math.max(0,a.cd-ranked(u,elite ? .7:.4))};
+      else apply=a=>{a.slow=0;a.frenzy=Math.max(a.frenzy,boon(u,elite?2.5:1.5))};
     }else if(merc&&k==='heavy'){
       targets=nearby(allies,u,115,a=>!a.ward,health).slice(0,count);
-      apply=a=>{a.ward=3;a.blockFraction=elite ? .55:.4};
+      apply=a=>{a.ward=boon(u,3);a.blockFraction=ranked(u,elite ? .55:.4,.85)};
     }else if(!merc&&k==='heavy'){
       r=45;
       targets=nearby(enemies,primary,100).slice(0,count);
       apply=a=>{
         hit(a,10);
-        if(!a.incubate){a.cd=Math.max(a.cd,.55);if(elite)a.slow=Math.max(a.slow,1.2)}
+        if(!a.incubate){a.cd=Math.max(a.cd,ranked(u,.55,1.5));if(elite)a.slow=Math.max(a.slow,control(u,1.2))}
       };
     }else if(k==='scout'){
       targets=nearby(enemies,primary,merc?100:73).slice(0,count);
-      if(merc)apply=a=>{a.slow=Math.max(a.slow,elite?1.6:1.1);a.sprinting=0};
+      if(merc)apply=a=>{a.slow=Math.max(a.slow,control(u,elite?1.6:1.1));a.sprinting=0};
       else{
-        if(targets.length)u.classCD=Math.max(0,u.classCD-count);
+        if(targets.length)u.classCD=Math.max(0,u.classCD-ranked(u,count));
         apply=a=>hit(a,15);
       }
     }else if(k==='grenadier'){
       targets=nearby(enemies,primary,92).slice(0,merc?2*count:count);
       if(merc)apply=a=>hit(a,elite&&a.slow>0?16:10);
       else{
-        r=45;
+        r=area(u,45);
         // Tiny clouds are separate from the passive explosion on death.
-        apply=a=>this.cloud(a,r,1.4,false,elite ? .4:0,2*scale,true);
+        apply=a=>this.cloud(a,r,1.4,false,elite?control(u,.4):0,2*scale,true);
       }
     }else if(merc&&k==='medic'){
       targets=nearby(allies,u,148,a=>a.hp<a.max,health).slice(0,count);
-      if(targets.length&&elite)u.medicCD=Math.max(0,u.medicCD-1);
-      apply=a=>{a.chill=0;a.slow=0;heal(a,18*scale)};
+      if(targets.length&&elite)u.medicCD=Math.max(0,u.medicCD-ranked(u,1));
+      apply=a=>{a.chill=0;a.slow=0;heal(a,ranked(u,18))};
     }else if(!merc&&k==='medic'){
       const patient=nearby(allies,u,135,a=>a.hp<a.max,health)[0];
       if(!patient)return false;
-      targets=nearby(enemies,u,u.aura||132).slice(0,count);
+      // The aura already includes the Witch’s range bonus.
+      targets=nearby(enemies,u,132,undefined,undefined,u.aura).slice(0,count);
       apply=a=>{
         const hp=a.hp;
         hit(a,12);
@@ -566,7 +574,7 @@ class Battle {
       apply=a=>hit(a,13);
     }else if(!merc&&k==='flame'){
       targets=nearby(enemies,primary,98,()=>true,a=>a.exposed?-1:0).slice(0,elite?3:1);
-      apply=a=>{hit(a,a.exposed?20:10);if(elite&&!a.incubate)a.slow=Math.max(1,a.slow)};
+      apply=a=>{hit(a,a.exposed?20:10);if(elite&&!a.incubate)a.slow=Math.max(control(u,1),a.slow)};
     }
     if(!targets?.length)return false;
     u.signatureCD=signatureCooldown(u.star);
@@ -603,7 +611,7 @@ class Battle {
     if(u.dead)return;
     u.hp-=rankDamage(u,dmg)*(u.damageFactor||1)*(this.surge>0 ? .57 : 1);
     if(!periodic)u.flash=1;
-    if(!periodic&&u.traits.thorns&&by?.team==='merc'&&!by.incubate&&!shielded(by)&&dist(u,by)<=76&&this.f.visible(u,by)){
+    if(!periodic&&u.traits.thorns&&by?.team==='merc'&&!by.incubate&&!shielded(by)&&dist(u,by)<=area(u,76)&&this.f.visible(u,by)){
       this.hurtMerc(by,genePower(u.traits.thorns,2)*strength(u.star));by.flash=1;
     }
     if(u.hp>1e-8)return;
@@ -611,15 +619,15 @@ class Battle {
     this.pools.push({...pos(u),rank:1+u.star,life:32,ready:this.time+.6});
     if(by&&by.team==='merc'&&!by.incubate&&++by.kills%2===0)this.promote(by,1);
     if(u.kind==='grenadier'){
-      const {volatile,fallout}=u.genes,r=92+genePower(volatile,51);
+      const {volatile,fallout}=u.genes,r=area(u,92+genePower(volatile,51));
       this.stats.plagues++;this.event('plague',u,{r});
       for(const m of this.covers(u,r)){
         const falloff=1-.5*dist(u,m)/r,armour=m.kind==='heavy' ? .65 : 1;
         this.hurtMerc(m,(40+genePower(volatile,11))*falloff*armour*strength(u.star));
-        if(u.traits.blast&&!m.incubate)m.slow=Math.max(m.slow,genePower(u.traits.blast,2));
+        if(u.traits.blast&&!m.incubate)m.slow=Math.max(m.slow,control(u,genePower(u.traits.blast,2)));
       }
-      this.cloud(u,78+genePower(fallout,72),2+genePower(fallout,1.2),false,0,2*strength(u.star),true);
-    }else if(u.deathGas)this.cloud(u,u.deathGas,2.6,false,genePower(u.genes.choke,2.1),gasDamage*strength(u.star),true);
+      this.cloud(u,area(u,78+genePower(fallout,72)),2+control(u,genePower(fallout,1.2)),false,0,2*strength(u.star),true);
+    }else if(u.deathGas)this.cloud(u,u.deathGas,2.6,false,control(u,genePower(u.genes.choke,2.1)),gasDamage*strength(u.star),true);
   }
   auras(){
     // Recompute from active witches after movement. Each merc uses the strongest
@@ -628,8 +636,8 @@ class Battle {
     for(const z of this.zeds)if(z.aura&&!z.dead&&!shielded(z)){
       const victims=this.covers(z,z.aura);
       for(const m of victims){
-        m.weak=Math.max(m.weak,.30+genePower(z.genes.curse,.03));
-        m.wither=Math.max(m.wither,genePower(z.genes.wither,.09));
+        m.weak=Math.max(m.weak,ranked(z,.30+genePower(z.genes.curse,.03),.35));
+        m.wither=Math.max(m.wither,ranked(z,genePower(z.genes.wither,.09),.14));
       }
       if(victims.length&&!z.cursing)this.event('hex',z,{r:z.aura});
       z.cursing=!!victims.length;
@@ -637,7 +645,7 @@ class Battle {
   }
   classBite(z,m,damage){
     const g=z.genes;
-    if(z.kind==='rifle'&&this.nearest(z,this.zeds,(v,d)=>d<=82&&this.f.visible(z,v)).hit)
+    if(z.kind==='rifle'&&this.nearest(z,this.zeds,(v,d)=>d<=area(z,82)&&this.f.visible(z,v)).hit)
       damage+=6+genePower(g.maul,24);
     if(z.kind==='scout'&&z.sprinting>0){
       damage+=genePower(g.ambush,7);
@@ -650,26 +658,26 @@ class Battle {
     if(shielded(z)||shielded(m))return;
     const g=z.genes;
     if(z.kind==='rifle'&&m.incubate&&g.feast){
-      for(const ally of this.zeds)if(!ally.dead&&dist(z,ally)<=82&&this.f.visible(z,ally)&&ally.hp<ally.max){
+      for(const ally of this.zeds)if(!ally.dead&&dist(z,ally)<=area(z,82)&&this.f.visible(z,ally)&&ally.hp<ally.max){
         ally.hp=Math.min(ally.max,ally.hp+genePower(g.feast,30)*strength(z.star));
         if(ally!==z)this.event('medic',z,{tx:ally.x,ty:ally.y});
       }
     }
     if(z.classCD>0)return;
     if(z.kind==='heavy'){
-      const r=77+genePower(g.quake,54);
+      const r=area(z,77+genePower(g.quake,54));
       this.stats.smashes++;this.event('smash',z,{r});z.classCD=3;
       for(const other of this.covers(z,r)){
-        if(g.quake)other.slow=Math.max(other.slow,genePower(g.quake,2.1));
+        if(g.quake)other.slow=Math.max(other.slow,control(z,genePower(g.quake,2.1)));
         if(other!==m)this.hurtMerc(other,18*strength(z.star));
       }
     }else if(z.kind==='sniper'){
       this.stats.rends++;this.event('rend',z,{tx:m.x,ty:m.y});z.classCD=3;
-      if(!m.incubate)m.slow=Math.max(m.slow,.65+genePower(g.barbs,1.5));
+      if(!m.incubate)m.slow=Math.max(m.slow,control(z,.65+genePower(g.barbs,1.5)));
     }else if(z.kind==='flame'){
-      const r=49+genePower(g.seep,42);
+      const r=area(z,49+genePower(g.seep,42));
       this.event('miasma',z,{r});z.classCD=5-genePower(g.seep,2.7);
-      this.cloud(z,r,1,false,genePower(g.choke,2.1),gasDamage*strength(z.star));
+      this.cloud(z,r,1,false,control(z,genePower(g.choke,2.1)),gasDamage*strength(z.star));
     }
   }
   shock(from,m,damage,scale=1){
@@ -689,14 +697,14 @@ class Battle {
     if(frost&&z.frostCD<=0){
       z.frostCD=recharge(3.4,frost);this.stats.frosts++;
       this.event('frost',z,{tx:m.x,ty:m.y});
-      if(!m.incubate)m.chill=2.5;
+      if(!m.incubate)m.chill=Math.max(m.chill,control(z,2.5));
       let steam=false;
-      for(const v of this.zeds)if(v.burn>0&&!v.dead&&dist(v,z)<=95&&this.f.visible(z,v)){
+      for(const v of this.zeds)if(v.burn>0&&!v.dead&&dist(v,z)<=area(z,95)&&this.f.visible(z,v)){
         v.burn=0;v.fireLock=3;v.fireSource=null;steam=true;
       }
       if(steam){
-        this.event('steam',z,{r:95});this.stats.steam++;
-        for(const target of this.covers(z,95))this.hurtMerc(target,12*strength(z.star));
+        this.event('steam',z,{r:area(z,95)});this.stats.steam++;
+        for(const target of this.covers(z,area(z,95)))this.hurtMerc(target,12*strength(z.star));
       }
     }
     if(arc&&z.arcCD<=0){
@@ -705,7 +713,7 @@ class Battle {
       let prev=m;
       const seen=new Set([m]);
       for(let i=0;i<2;i++){
-        const target=this.nearest(prev,this.mercs,(v,d)=>d<=100&&!seen.has(v)&&this.f.visible(prev,v)).hit;
+        const target=this.nearest(prev,this.mercs,(v,d)=>d<=area(z,100)&&!seen.has(v)&&this.f.visible(prev,v)).hit;
         if(!target)break;
         this.shock(prev,target,i===0?16:11,strength(z.star));
         seen.add(target);prev=target;
@@ -713,15 +721,15 @@ class Battle {
     }
     if(howl&&z.howlCD<=0){
       z.howlCD=recharge(6,howl);this.stats.howls++;
-      this.event('howl',z,{r:130});
-      for(const v of this.zeds)if(!v.dead&&dist(v,z)<=130&&this.f.visible(z,v)){
-        v.slow=0;v.frenzy=2.25;
+      this.event('howl',z,{r:area(z,130)});
+      for(const v of this.zeds)if(!v.dead&&dist(v,z)<=area(z,130)&&this.f.visible(z,v)){
+        v.slow=0;v.frenzy=Math.max(v.frenzy,boon(z,2.25));
       }
     }
   }
   pounce(z,target){
     const d=dist(z,target),n=z.traits.spring;
-    if(!isRunner(z)||shielded(z)||shielded(target)||!n||z.springCD>0||z.slow>0||d<68||d>118||!this.f.visible(z,target,10))return false;
+    if(!isRunner(z)||shielded(z)||shielded(target)||!n||z.springCD>0||z.slow>0||d<68||d>ranked(z,118,127)||!this.f.visible(z,target,10))return false;
     const k=(d-28)/d;
     const land={x:z.x+(target.x-z.x)*k,y:z.y+(target.y-z.y)*k};
     if(!this.f.clear(land.x,land.y))return false;
@@ -735,31 +743,36 @@ class Battle {
     const n=z.traits.scrap;
     if(shielded(z)||!n||z.scrapCD>0||z.dead)return;
     for(const g of this.grenades){
-      if(g.hacked||g.life<=.5||g.life>g.max-.5||dist(g,z)>75||!this.f.visible(z,g))continue;
-      const victim=this.nearest(g,this.mercs,(m,d)=>d<=200&&this.f.visible(g,m)).hit;
+      if(g.hacked||g.life<=.5||g.life>g.max-.5||dist(g,z)>area(z,75)||!this.f.visible(z,g))continue;
+      const victim=this.nearest(g,this.mercs,(m,d)=>d<=area(z,200)&&this.f.visible(g,m)).hit;
       if(!victim)continue;
       this.event('scrap',g,{tx:victim.x,ty:victim.y});
+      // Rewiring replaces the thrower's rank, once, at the instant of theft.
+      g.damage=ranked(z,g.baseDamage??g.damage);
+      g.radius=area(z,g.baseRadius??g.radius);
       g.hacked=true;g.sx=g.x;g.sy=g.y;g.x=victim.x;g.y=victim.y;g.life=g.max=1;
       z.scrapCD=recharge(5,n);this.stats.hacks++;return;
     }
     for(const t of this.traps){
-      if(t.hacked||t.arm>0||t.life<=0||dist(t,z)>61||!this.f.visible(z,t))continue;
+      if(t.hacked||t.arm>0||t.life<=0||dist(t,z)>area(z,61)||!this.f.visible(z,t))continue;
       t.hacked=true;t.hackerRank=z.star;t.arm=0;
       if(t.owner?.team==='merc'&&!t.owner.incubate&&!shielded(t.owner))t.owner.cd=0;
       this.event('scrap',z,{tx:t.x,ty:t.y});
       z.scrapCD=recharge(5,n);this.stats.hacks++;return;
     }
   }
-  ignite(z,owner,hops=0){
+  ignite(z,owner,hops=0,sourcePulse){
     if(z.team!=='zombie'||z.dead||shielded(z)||hops>2)return;
     if(hops&&z.fireLock>0)return;
     if(z.traits.cinder&&z.cinderCD<=0){
       z.cinderCD=recharge(5,z.traits.cinder);z.burn=0;z.fireLock=2;z.fireSource=null;
-      this.event('cinder',z,{r:95});this.stats.cinders++;
-      for(const m of this.covers(z,95))this.hurtMerc(m,(m.kind==='flame'?4:22)*strength(z.star));
+      this.event('cinder',z,{r:area(z,95)});this.stats.cinders++;
+      for(const m of this.covers(z,area(z,95)))this.hurtMerc(m,(m.kind==='flame'?4:22)*strength(z.star));
       return;
     }
-    const burnDamage=(3+genePower(owner?.skills?.napalm,1))*strength(owner?.star||0);
+    // Fire can outlive its owner. A later promotion or conversion must
+    // not change an earlier flame or multiply power again on each jump.
+    const burnDamage=sourcePulse??((3+genePower(owner?.skills?.napalm,1))*strength(owner?.star||0));
     if(z.burn>0){
       // Direct flame refreshes the burn without stacking damage or postponing its next tick.
       if(hops===0){z.burn=3;z.fireHops=0;z.fireSource=owner;z.burnDamage=burnDamage}
@@ -775,7 +788,7 @@ class Battle {
     for(const t of this.traps)if(t.hacked&&t.life>0){
       const victim=this.nearest(t,this.mercs,(m,d)=>d<26&&this.f.visible(t,m)).hit;
       if(victim){
-        t.life=0;victim.slow=victim.kind==='heavy' ? .55 : 1.4;
+        t.life=0;victim.slow=Math.max(victim.slow,Math.min(4,(victim.kind==='heavy' ? .55 : 1.4)*strength(t.hackerRank||0)));
         this.event('snare',t,{r:30,hacked:true});this.hurtMerc(victim,(victim.kind==='heavy'?8:26)*strength(t.hackerRank||0));
       }
     }
@@ -785,7 +798,7 @@ class Battle {
       if(g.life>1e-6)continue;
       this.event('blast',g,{r:g.radius,color:'#ff7438',hacked:!!g.hacked});
       if(g.hacked){
-        for(const m of this.covers(g,g.radius))this.hurtMerc(m,Math.round(g.damage*(1-.55*dist(m,g)/g.radius)));
+        for(const m of this.covers(g,g.radius))this.hurtMerc(m,g.damage*(1-.55*dist(m,g)/g.radius));
         continue;
       }
       for(const z of this.zeds){
@@ -808,7 +821,7 @@ class Battle {
         this.hit(z,z.burnDamage||3,z.fireSource,true);
         if(!z.dead&&z.fireHops<2)for(const other of this.zeds){
           if(other===z||other.dead||shielded(other)||other.burn>0||other.fireLock>0||dist(z,other)>50)continue;
-          if(this.f.visible(z,other))spread.push([other,z.fireSource,z.fireHops+1]);
+          if(this.f.visible(z,other))spread.push([other,z.fireSource,z.fireHops+1,z.burnDamage]);
         }
       }
       if(z.burn<=1e-6){z.burn=0;z.fireLock=3.5;z.fireSource=null}
@@ -830,7 +843,10 @@ class Battle {
     // Lead a running group a short distance. The warning ring stays fixed for the full fuse.
     const lead={x:target.x+(target.vx||0)*.55,y:target.y+(target.vy||0)*.55};
     const p=this.valid(lead)&&dist(target,lead)<=55&&this.f.visible(u,lead)&&this.f.visible(target,lead)?lead:target;
-    this.grenades.push({...pos(p),sx:u.x,sy:u.y,life:GRENADE_FUSE,max:GRENADE_FUSE,radius:86+genePower(u.skills.fuse,20),damage:(39+genePower(u.skills.shrapnel,24))*strength(u.star),owner:u});
+    const baseRadius=86+genePower(u.skills.fuse,20),baseDamage=39+genePower(u.skills.shrapnel,24);
+    // A Brute can walk 110 units before the 4.2s fuse expires.
+    this.grenades.push({...pos(p),sx:u.x,sy:u.y,life:GRENADE_FUSE,max:GRENADE_FUSE,
+      baseRadius,baseDamage,radius:ranked(u,baseRadius,106),damage:ranked(u,baseDamage),owner:u});
     u.grenadeCD=12-genePower(u.skills.fuse,5);u.cd=Math.max(.55,u.cd);u.angle=Math.atan2(p.y-u.y,p.x-u.x);
     this.stats.grenades++;this.event('grenade',p,{r:24,color:'#ff6542'});
     return true;
@@ -894,7 +910,7 @@ class Battle {
   }
   dash(m,z){
     const a=Math.atan2(m.y-z.y,m.x-z.x);
-    for(const len of [39,26,14])for(const turn of [0,.65,-.65,1.14,-1.14]){
+    for(const len of [ranked(m,39,49),ranked(m,26,34),14])for(const turn of [0,.65,-.65,1.14,-1.14]){
       const p={x:m.x+Math.cos(a+turn)*len,y:m.y+Math.sin(a+turn)*len};
       if(!this.f.visible(m,p,10)||this.gas.some(g=>dist(g,p)<g.radius&&this.f.visible(g,p)))continue;
       this.event('dash',m,{tx:p.x,ty:p.y});
@@ -907,12 +923,12 @@ class Battle {
     if(u.incubate||u.dead||u.team!=='merc')return;
     let [range,damage,rate,sp]=stats[u.kind];
     const near=this.threat(u,this.zeds,94),z=near.hit;
-    const skill=u.skills,rank=veteran(u.star);
+    const skill=u.skills,rank=u.star;
     if(u.wither>0)sp*=1-u.wither;
     if(u.chill>0)sp*=.55;
     if(u.slow>0)sp*=.42;
-    const salvageSpeed=sp*(1.25+genePower(skill.command,.5));
-    if(u.kind==='flame')range+=genePower(skill.bellows,15);
+    const salvageSpeed=sp*(1.25+ranked(u,genePower(skill.command,.5),.85));
+    if(u.kind==='flame')range+=ranked(u,genePower(skill.bellows,15),26);
     if(shielded(u)){
       // The entry animation uses a reserved tile. It already counts toward
       // these three seconds, and a pack on the tile is immediately usable.
@@ -929,7 +945,7 @@ class Battle {
     }
     const medic=u.kind==='medic';
     if(z&&medic&&!u.medicCD){
-      const ally=this.nearest(u,this.mercs,(m,d)=>d<=140+genePower(skill.stimulant,60)&&m.hp<m.max&&this.f.visible(u,m)).hit;
+      const ally=this.nearest(u,this.mercs,(m,d)=>d<=140+ranked(u,genePower(skill.stimulant,60),130)&&m.hp<m.max&&this.f.visible(u,m)).hit;
       if(ally){
         ally.hp=Math.min(ally.max,ally.hp+(30+genePower(skill.medic,30))*strength(u.star));u.medicCD=5-genePower(skill.stimulant,2.5);this.stats.heals++;
         this.event('medic',u,{tx:ally.x,ty:ally.y});
@@ -954,7 +970,7 @@ class Battle {
         const burst=retreatDuration[u.kind]??.4;
         if(u.retreatTime<=0)u.retreatTime=RETREAT_CYCLE;
         if(isRunner(z)||u.retreatTime>RETREAT_CYCLE-burst){
-          this.retreat(u,z,sp*(1+genePower(skill.reflex,.08)));
+          this.retreat(u,z,sp*(1+ranked(u,genePower(skill.reflex,.08),.13)));
         }else u.order='fire';
       }
     }else if(u.loot&&!u.loot.used){
@@ -981,14 +997,14 @@ class Battle {
         const shot=closeFlame?'flame':u.kind==='heavy'||u.kind==='sniper'?u.kind:'rifle';
         this.event(shot,u,{tx:target.x,ty:target.y});
         if(closeFlame){
-          for(let v of this.zeds)if(!v.dead&&!shielded(v)&&dist(u,v)<range+15&&Math.cos(Math.atan2(v.y-u.y,v.x-u.x)-u.angle)>.84-genePower(skill.bellows,.12)&&this.f.visible(u,v)){
+          for(let v of this.zeds)if(!v.dead&&!shielded(v)&&dist(u,v)<range+15&&Math.cos(Math.atan2(v.y-u.y,v.x-u.x)-u.angle)>.84-ranked(u,genePower(skill.bellows,.12),.22)&&this.f.visible(u,v)){
             this.hit(v,power,u);this.ignite(v,u);
             if(u.incubate)break;
           }
         }else{
           this.hit(target,power,u);
           if(!u.incubate&&skill.pierce){
-            const hit=this.nearest(target,this.zeds,(v,d)=>d<=105&&
+            const hit=this.nearest(target,this.zeds,(v,d)=>d<=area(u,105)&&
               Math.cos(Math.atan2(v.y-target.y,v.x-target.x)-u.angle)>.90&&this.f.visible(target,v)).hit;
             if(hit){
               this.event('sniper',target,{tx:hit.x,ty:hit.y});
@@ -996,7 +1012,7 @@ class Battle {
             }
           }
           if(!u.incubate&&skill.ricochet&&!u.ricochetCD){
-            const next=this.nearest(target,this.zeds,(other,d)=>d<=85&&this.f.visible(target,other)).hit;
+            const next=this.nearest(target,this.zeds,(other,d)=>d<=area(u,85)&&this.f.visible(target,other)).hit;
             if(next){
               u.ricochetCD=recharge(3,skill.ricochet);this.stats.ricochets++;
               this.event('ricochet',target,{tx:next.x,ty:next.y});
@@ -1044,7 +1060,7 @@ class Battle {
         u.firing=1;prey.flash=1;
         let damage=this.classBite(u,prey,bitePower[u.kind])*(.80+.40*this.combatRoll());
         if(prey.skills.shield&&!prey.guardCD){
-          prey.guardCD=recharge(6,prey.skills.shield);damage/=2;
+          prey.guardCD=recharge(6,prey.skills.shield);damage*=1-ranked(prey,.5,.66);
           this.stats.blocks++;this.event('block',prey,{r:32});
         }
         this.hurtMerc(prey,damage);
@@ -1063,7 +1079,7 @@ class Battle {
       if(!goal&&!prey&&!this.mark&&this.call)goal=this.nearest(u,this.f.exits).hit;
       if(runner&&prey&&goal===prey&&u.slow<=0){
         if(u.classCD<=0&&enemy.d>=64&&enemy.d<=220&&this.f.visible(u,prey,10)){
-          u.classCD=4-genePower(u.genes.wind,2.4);u.sprinting=1.15+genePower(u.genes.wind,1.2);
+          u.classCD=4-genePower(u.genes.wind,2.4);u.sprinting=ranked(u,1.15+genePower(u.genes.wind,1.2),8);
           this.stats.sprints++;this.event('sprint',u,{angle:Math.atan2(prey.y-u.y,prey.x-u.x)});
         }
         if(u.sprinting>0)speed*=1.38;
@@ -1086,7 +1102,7 @@ class Battle {
     u.vx=(u.x-x)/STEP;u.vy=(u.y-y)/STEP;
     if(shielded(u))return;
     for(let p of this.traps)if(!p.hacked&&p.life>0&&p.arm<=0&&dist(u,p)<26&&this.f.visible(u,p)){
-      u.slow=1.4+.7*p.rank/(p.rank+4);u.sprinting=0;p.life=0;
+      u.slow=Math.max(u.slow,Math.min(4,1.4*strength(p.rank||0)));u.sprinting=0;p.life=0;
       this.event('snare',p,{r:30,color:ICE});this.hit(u,p.damage||15,p.owner);break;
     }
   }
@@ -1228,4 +1244,4 @@ class Battle {
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,rankResistance,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,strength,rankResistance,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

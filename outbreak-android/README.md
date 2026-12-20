@@ -4,12 +4,22 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug106` | 0.106-debug · 106 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.106 · 106 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug107` | 0.107-debug · 107 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.107 · 107 | Unsigned unless a private upload key is supplied |
 
-The v106 preview has its own package and saves so v96 through v105 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v107 preview has its own package and saves so v96 through v106 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Mayhem in v106
+## Veteran growth in v107
+
+Both teams gain 10% of base HP, damage, class power and size per star. The multiplier is 1 + stars / 10, including after 5★. A 3★ unit gets 1.3× and a 200★ unit gets 21×. Level-ups give the extra HP immediately. A 200★ Walker without lab armour has 3,339 HP. A 200★ Runner has 1,795.5 HP.
+
+Rank multiplies ability damage, healing and support effects. Fire retains its original damage when it spreads. A stolen grenade uses the saboteur’s rank instead of multiplying two ranks. Defensive fractions, combat range, movement and control durations have limits so attacks cannot heal enemies, units can still dodge and the map stays playable. The three-second spawn shield and five-second turn time are unchanged.
+
+Tap a fighter in Horde or Mercs to compare size and stats. Map sprites grow to twice their unranked size by default. Settings → Full-size veterans shows uncapped growth with a small marker to locate giants. Both views use the same movement, collision, combat and pathfinding rules.
+
+Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-recruit regressions. The new checks are part of the standard test run.
+
+## Class signatures and chains
 
 At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Class-exclusive random rolls still happen at every star. A conversion clears the merc ability and its cooldown. Every signature starts with a five-second cooldown at 2★ and approaches three seconds at higher ranks. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
 
@@ -31,7 +41,7 @@ Pathfinding now distinguishes visible local threats from opponents behind walls.
 
 ## Class evolution and reinforcements
 
-In v106, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v107, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. A 4.2-second grenade warning gives even Brutes time to leave the blast circle with a prompt Rally.
 
@@ -43,9 +53,9 @@ When a merc turns, it loses all merc skills and inherits half its stars rounded 
 
 After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
 
-Every star adds current and maximum HP to both mercs and zombies. Each of the first five stars adds 15% of the unit’s base HP. Later stars continue to add HP at a slower rate. Damage follows the same growth curve. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
+Every star adds current and maximum HP to both mercs and zombies. Each star adds 10% of the unit’s base HP and damage, with the same gain at every rank. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
 
-Rank resistance reduces incoming damage by `30 × stars / (stars + 10)` percent, including hits, fire, gas and explosions. At five stars a Rifleman has 175 HP and takes 10% less damage. Resistance uses the unit’s current stars, including after conversion. Class armour and Surge apply independently. Tap a ranked unit in Mercs or Horde to inspect its star bonuses.
+Rank resistance reduces incoming damage by `30 × stars / (stars + 10)` percent, including hits, fire, gas and explosions. At five stars a Rifleman has 150 HP and takes 10% less damage. Resistance uses the unit’s current stars, including after conversion. Class armour and Surge apply independently. Tap a ranked unit in Mercs or Horde to inspect its star bonuses.
 
 Rank also improves reload times and the bite rate of Runners, Plague Bombers and Carriers. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
 

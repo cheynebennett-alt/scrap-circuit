@@ -1,0 +1,75 @@
+// Rank scaling must survive promotions, conversions, gear and essence.
+const assert=require('node:assert/strict');
+const {Battle,Field,STEP,healthFactor,rankResistance}=require('./sim.js');
+const slots=[0,2,1,7,4,10,13];
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,'Expected '+b+', got '+a);
+const line='#'+'.'.repeat(15)+'#',wall='#'.repeat(line.length);
+const lane=new Field([wall,line,line,line,wall]);
+function arena(seed=4154529){
+  const b=new Battle(2,false,{},seed);
+  b.units=[];b.f=lane;b.next=Infinity;b.started=true;b.refresh();
+  return b;
+}
+function infect(b,z){
+  b.hurtMerc(z,2*z.max);b.turn(z);z.protection=0;
+  b.packs=[];b.refresh();
+  assert.equal(z.team,'zombie');
+}
+for(let n=1;n<=10000;n++)close(healthFactor(n)-healthFactor(n-1),.1);
+for(const slot of slots){
+  const b=arena(),m=b.spawn({x:90,y:120},slot),z=b.spawn({x:690,y:120},slot);
+  const baseM=m.max;
+  infect(b,z);const baseZ=z.max;
+  m.hp-=12;z.protection=3;
+  for(const rank of [1,2,3,5,6,9,10,50,199,200,201,10000]){
+    const p={x:m.x,y:m.y,rank:rank-m.star,ready:0,life:10};
+    b.packs.push(p);b.collectPack(m);
+    b.pools.push({...p,used:false,x:z.x,y:z.y});b.zombie(z);
+    assert.equal(m.star,rank);assert.equal(z.star,rank);
+    close(m.max,baseM*(1+rank/10));close(z.max,baseZ*(1+rank/10));
+    close(m.hp,m.max-12);close(z.hp,z.max);
+    for(const u of [m,z])close(u.scale,1+rank/10);
+    // A bite's base damage is independent of the number of class rolls.
+    close(b.classBite(z,m,10),10+rank);
+  }
+  infect(b,m);
+  assert.equal(m.star,5000);close(m.scale,501);close(m.hp,501*baseZ);
+}
+// Full-health veterans in open lanes with a five-second rally. The merc can
+// shoot first, so a win requires actual survival, not just high bite damage.
+for(const i of slots)for(const j of slots){
+  const b=arena(),m=b.spawn({x:560,y:120},i),z=b.spawn({x:250,y:120},j);
+  b.promote(m,3);b.promote(z,400);infect(b,z);m.cd=0;
+  assert.equal(z.star,200);assert.equal(m.star,3);
+  assert.ok(b.ability('rally',z));
+  for(let t=0;t<35/STEP&&!z.dead&&!m.incubate;t++)b.step();
+  assert.ok(!z.dead&&z.hp>z.max*.5&&m.incubate,m.kind+' vs '+z.kind);
+}
+// Burn jumps use the original pulse even if the shooter has levelled up.
+{
+  const b=arena(),m=b.spawn({x:100,y:120},13),a=b.spawn({x:250,y:120},0),c=b.spawn({x:290,y:120},0);
+  b.promote(m,3);infect(b,a);infect(b,c);b.ignite(a,m);
+  const pulse=a.burnDamage;
+  close(pulse,(3+(m.skills.napalm||0)/((m.skills.napalm||0)+2))*1.3);
+  b.promote(m,197);
+  for(let i=0;i<15;i++)b.hazards();
+  close(c.burnDamage,pulse);
+}
+// A higher-ranked saboteur can return a lower-ranked grenade. Only the
+// saboteur's multiplier is used, even when the thrower has gained stars.
+{
+  const b=arena(),m=b.spawn({x:100,y:120},7),z=b.spawn({x:250,y:120},7),a=b.spawn({x:280,y:120},0);
+  b.promote(m,3);b.promote(z,400);infect(b,z);infect(b,a);
+  assert.ok(b.throwGrenade(m));const g=b.grenades[0];
+  close(g.damage,g.baseDamage*1.3);g.life-=.75;
+  b.sabotage(z);assert.ok(g.hacked);close(g.damage,g.baseDamage*21);
+  b.sabotage(z);close(g.damage,g.baseDamage*21);
+}
+// The same ranked attack against the same defender has a fixed slope.
+for(const n of [0,1,3,5,6,20,200,1000]){
+  const b=arena(),m=b.spawn({x:100,y:120},0),z=b.spawn({x:205,y:120},0);
+  b.promote(m,n);b.promote(z,400);infect(b,z);m.cd=0;
+  b.combatRoll=()=>.5;b.merc(m);
+  close(z.max-z.hp,21.4*(1+n/10)*(1-rankResistance(200)));
+}
+console.log('PASS: +10% base growth per star, all 49 veteran matchups, delayed fire and hacked grenades.');

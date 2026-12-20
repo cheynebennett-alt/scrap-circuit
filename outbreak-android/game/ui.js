@@ -60,7 +60,7 @@ document.querySelectorAll('i[data-i]').forEach(el=>el.innerHTML=svg(el.dataset.i
 const pad=n=>String(n).padStart(2,'0'),clock=n=>pad(Math.floor(n/60))+':'+pad(Math.floor(n%60));
 const stars=n=>[1,2,3].map(i=>'<i class="'+(n>=i?'lit':'')+'">'+svg('star')+'</i>').join('');
 const key='outbreak-protocol-v96',sound=new SoundTrack(),cv=$('cv');
-const data={dna:0,rank:[0,0,0,0,0,0],stage:0,best:0,record:0,music:true,fx:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,tier:{shell:0,pace:0,cloud:0,pulse:0}};
+const data={dna:0,rank:[0,0,0,0,0,0],stage:0,best:0,record:0,music:true,fx:true,trueSize:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,tier:{shell:0,pace:0,cloud:0,pulse:0}};
 let persistent=true;
 try{
   const saved=JSON.parse(localStorage.getItem(key)||'null');
@@ -73,6 +73,7 @@ try{
 function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{persistent=false}}
 function settings(){
   sound.configure(data);document.body.classList.toggle('reduced',data.reduced);
+  if(b)b.trueSize=data.trueSize;
 }
 for(let i=0;i<26;i++){
   const el=document.createElement('span');
@@ -184,7 +185,8 @@ function guide(part='basics'){
     ['Stop the call','Backup enters through all four outer doors at once. Drop the marked caller to zero HP during the three-second countdown to stop the whole wave.'],
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Each class can only learn its own abilities.'],
-    ['Combat stars','Mercs and zombies gain current and maximum HP with every star. They hit harder and take less damage, including from gas. Mercs also reload faster. Tap Mercs or Horde to see each unit’s star bonuses.'],
+    ['Combat stars','Mercs and zombies gain current and maximum HP with every star. Each star adds 10% of base HP, damage, class power and size. At 3★ that’s 1.3×. At 200★ it’s 21×. Rank also reduces incoming damage. Shields, movement, control effects and area have limits.'],
+    ['Veteran size','Open Horde or Mercs and tap a fighter to compare sizes. Map figures stop growing at 2× to keep corridors visible. Switch on Full-size veterans in Settings to see their full growth. This only changes how they look.'],
     ['Class signatures','At 2★ each class gains a signature ability. It triggers automatically on attack when it has a suitable target. At 5★ it gains an elite effect. Extra stars shorten the cooldown from 5s towards 3s. Tap Mercs or Horde to check cooldowns and see what unlocks next.'],
     ['Conversion chains','Turn another merc within 4s to grow your chain. Every third turn in the chain awards 1 DNA and cuts 2s from both Bloom and Surge cooldowns. Time Bloom to catch the next group.'],
     ['Keeping stars','Ranks have no cap. Zombies inherit half their former rank, rounded up. Each pool grants the fallen zombie’s rank plus one.'],
@@ -195,12 +197,12 @@ function guide(part='basics'){
     html+='<p>Turning replaces merc skills with traits unique to the zombie’s class. Compare base powers and 2★ signatures here. Open <b>Mercs</b> or <b>Traits</b> for elite effects.</p>';
     html+=classOrder.map(classCard).join('');
   }else if(part==='mutations'){
-    html+='<p>Zombies start with a random mutation and gene from their class. Every star adds a mutation. Every second star also adds a gene. Inherited stars count. Repeats stack.</p>';
+    html+='<p>Zombies start with a random mutation and gene. Every star adds a mutation. Every second star also adds a gene. Repeats stack. Figures below show base effects before star bonuses.</p>';
     html+=classOrder.map(kind=>classGuide(kind,false)).join('');
     html+='<div class="catalogTitle">Team combos</div>';
     html+=intel('shatter','Shatter','#9fe5ff','Hit chilled mercs with Volt for extra damage. Ice also stops Smoke dash.')+intel('steam','Steam burst','#dbecec','Frostbite puts out flames on nearby zombies and scalds mercs in the burst.');
   }else if(part==='mercs'){
-    html+='<p>Mercs earn stars from gold packs and every second kill. Each star adds a random skill from their class. Repeats stack. Equipment stays with its class.</p>';
+    html+='<p>Mercs earn stars from gold packs and every second kill. Each star adds a random skill from their class. Repeats stack. Figures below show base effects before star bonuses.</p>';
     html+=classOrder.map(kind=>classGuide(kind,true)).join('');
     html+='<div class="catalogTitle">Countermeasures</div>';
     html+=items([
@@ -212,7 +214,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v106','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v107','Field guide',html+button('close','Understood','attack'));
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
     portraits(pairs,'.pair canvas');
@@ -222,8 +224,11 @@ function guide(part='basics'){
   }
 }
 function options(){
-  const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
-  panel('settings','Outbreak Protocol / v106','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion'],['trueSize','Full-size veterans']];
+  const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
+    '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
+  const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
+  panel('settings','Outbreak Protocol / v107','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -277,13 +282,29 @@ function abilityDetail(u,k,entry){
 // Percentage boosts can leave a tiny fraction above a whole HP value.
 const displayHP=n=>n>0?Math.max(1,Math.ceil(n-1e-8)):0;
 const showPercent=ratio=>Math.round(ratio*1000)/10+'%';
+function rankDetails(u,reduction){
+  const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
+  const raw=(merc?stats[u.kind][1]:bitePower[u.kind])*power;
+  const hit=Math.round(raw*10)/10;
+  const boost=showPercent(healthFactor(u.star)-1);
+  const factor=Math.round(size*10)/10;
+  // Use the same pose for both sizes. Keep the comparison proportional
+  // even when a very large sprite would obscure the tactical map.
+  const comparison='<div class="sizePair" style="--baseSize:'+(100/size)+'%" aria-label="Body size '+factor+' times base">'+
+    '<div><img alt=""><small>0★</small></div><div><img alt=""><small>'+u.star+'★</small></div></div>';
+  return '<div class="rankBonus">'+comparison+'<div class="rankValues">'+
+    '<strong>'+factor+'× size</strong>'+
+    '<span>+'+boost+' max HP</span><span>'+reduction+' less damage taken</span>'+
+    '<span>'+hit+' '+(merc?'shot':'bite')+' damage</span><span>'+Math.round(power*10)/10+'× class power</span>'+
+    '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
+}
 function unitRow(u,name,tags,info){
   let resistance='';
   info=signaturePanel(u.kind,u.team,u)+info;
   if(u.star>0){
-    const hp=showPercent(healthFactor(u.star)-1),reduction=showPercent(rankResistance(u.star));
+    const reduction=showPercent(rankResistance(u.star));
     resistance='<small class="rankResist" aria-label="'+reduction+' less damage taken due to rank">'+icon('shell')+'−'+reduction+'</small>';
-    info='<p class="rankBonus"><b>'+icon('star')+'Star bonus</b><span>+'+hp+' max HP</span><span>'+reduction+' less damage taken</span></p>'+info;
+    info=rankDetails(u,reduction)+info;
   }
   if(u.protection>0){
     const pickup=u.team==='merc'?'gear packs':'essence';
@@ -300,6 +321,16 @@ function portraits(units,selector='.unitRow canvas'){
     const scale=u.traits?2.15:u.kind==='sniper'?2.25:2.45;
     ctx.translate(73,78);ctx.scale(scale,scale);
     drawActor(ctx,{...u,x:0,y:0,scale:1,star:0,angle:0,moving:false,flash:0,firing:0,hp:u.max},0);
+    const row=canvas.closest('details');
+    if(row?.querySelector('.sizePair')){
+      const compare=()=>{
+        if(!row.open)return;
+        const sprite=canvas.toDataURL();
+        for(const img of row.querySelectorAll('.sizePair img'))img.src=sprite;
+        row.removeEventListener('toggle',compare);
+      };
+      row.addEventListener('toggle',compare);
+    }
   });
 }
 function openingTargets(){
@@ -445,9 +476,10 @@ function launch(i){
   if(i!==6&&i>0&&!data.rank[i-1])return;
   data.stage=i;save();seed=(Date.now()>>>0)%1000000;
   b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
+  b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V106';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V107';
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
   $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();

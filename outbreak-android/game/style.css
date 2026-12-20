@@ -159,15 +159,24 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .intel p{line-height:1.38}
 .adapt{border-left-color:var(--ink);background:#21302d}
 .unitRow .grow{min-width:0}
-.vitals,.unitRow small.health,.rankResist,.rankBonus b{display:flex;align-items:center}
-.vitals{gap:7px}
+.vitals,.unitRow small.health,.rankResist{display:flex;align-items:center}
+.vitals{gap:3px 7px;flex-wrap:wrap}
 .unitRow small.health{gap:6px;letter-spacing:.2px;white-space:nowrap}
-.rankResist,.rankBonus b{gap:3px;color:#ffd676}
+.rankResist{gap:3px;color:#ffd676}
 .unitRow .rankResist{font-size:11px;letter-spacing:0;white-space:nowrap}
-.unitRow .rankBonus{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;padding:5px 0 7px;border-bottom:1px solid #344b4b;margin-bottom:5px}
-.rankBonus b{grid-row:span 2;font:16px Bar,sans-serif;text-transform:uppercase;letter-spacing:.35px}
-.rankBonus i{font-size:12px}
-@media(max-width:350px){.unitRow .rankBonus{column-gap:7px}.rankBonus b{font-size:14px}}
+.rankBonus{display:grid;grid-template-columns:minmax(0,45%) minmax(0,1fr);align-items:center;gap:10px;padding:3px 0 5px;--team:var(--lime)}
+.mercPanel .rankBonus{--team:var(--amber)}
+.rankValues{display:grid;gap:3px;color:#d2dfda;font:13px/1.2 Arial,sans-serif;overflow-wrap:anywhere}
+.rankValues strong{font-size:21px;color:var(--team)}
+.sizePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background-color:#0a1619;background-image:linear-gradient(#32424455 1px,transparent 1px),linear-gradient(90deg,#32424455 1px,transparent 1px);background-size:12px 12px}
+.sizePair>div{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 18px;position:relative;min-height:91px}
+.sizePair>div:first-child:after{content:"";position:absolute;right:0;inset-block:0;border-right:1px dashed #345153}
+.sizePair img{display:block;width:100%;aspect-ratio:1}
+.sizePair>div:first-child img{width:var(--baseSize)}
+.sizePair small{position:absolute;bottom:0;width:100%;line-height:18px;text-align:center;letter-spacing:0;background:#203236;overflow-wrap:anywhere}
+.sizePair>div:last-child small{color:var(--team)}
+.unitRow .baseNote{font-size:12px;color:#adbfb9;padding:0}
+@media(max-width:370px){.rankBonus{gap:7px;grid-template-columns:40% 1fr}.rankValues{font-size:12px}.rankValues strong{font-size:18px}}
 .healthTrack{background:#071112;width:clamp(30px,10vw,55px);min-width:12px;height:4px;display:block}
 .healthTrack>span{height:100%;background:var(--lime);display:block}
 .mercPanel .healthTrack>span{background:var(--amber)}

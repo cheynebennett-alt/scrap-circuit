@@ -26,7 +26,8 @@ function group(kind,side,rank){
   const allies=[spawn(side,182,121),spawn(side,182,167)];
   const enemies=[spawn(other,254,136),spawn(other,251,164),spawn(other,282,145),spawn(other,275,173)];
   for(const a of allies){a.hp=a.max*.5;a.cd=1;a.slow=.7;a.chill=.8}
-  for(const v of enemies){v.chill=.8;if(other==='zombie')b.ignite(v,u)}
+  // Enough HP to observe statuses even when the test attacker has 200 stars.
+  for(const v of enemies){v.hp=v.max=5000;v.chill=.8;if(other==='zombie')b.ignite(v,u)}
   u.classCD=4;u.medicCD=3;u.hp=u.max*.75;
   b.refresh();b.packs=[];b.events=[];
   return {b,u,target,allies,enemies};
@@ -35,37 +36,37 @@ function group(kind,side,rank){
 // Count the affected fighters, not just the animations. A single volley
 // may generate several effects, but only spends one cooldown.
 function checkImpact({b,u,allies,enemies},elite){
-  const merc=u.team==='merc',count=elite?2:1;
+  const merc=u.team==='merc',count=elite?2:1,scale=1+u.star/10;
   const hurt=enemies.filter(a=>a.hp<a.max);
   const healed=allies.filter(a=>a.hp>a.max*.5);
   switch(u.kind){
     case 'rifle':
-      if(merc)assert.equal(allies.filter(a=>a.cd<1).length,count);
-      else assert.equal(allies.filter(a=>!a.slow && a.frenzy===(elite?2.5:1.5)).length,count);
+      if(merc)assert.equal(allies.filter(a=>a.cd===Math.max(0,1-(elite ? .7:.4)*scale)).length,count);
+      else assert.equal(allies.filter(a=>!a.slow && a.frenzy===(elite?2.5:1.5)*scale).length,count);
       break;
     case 'heavy':
-      if(merc)assert.equal(allies.filter(a=>a.ward===3 && a.blockFraction===(elite ? .55 : .4)).length,count);
+      if(merc)assert.equal(allies.filter(a=>a.ward===3*scale && a.blockFraction===Math.min(.85,(elite ? .55 : .4)*scale)).length,count);
       else{
         assert.equal(hurt.length,count);
-        assert.ok(hurt.every(a=>a.cd>=.55 && (a.slow>0)===elite));
+        assert.ok(hurt.every(a=>!a.incubate && a.cd===Math.min(1.5,.55*scale) && (elite?a.slow===Math.min(4,1.2*scale):!a.slow)));
       }
       break;
     case 'scout':
-      if(merc)assert.equal(enemies.filter(a=>a.slow===(elite?1.6:1.1)).length,count);
-      else{assert.equal(hurt.length,count);assert.equal(u.classCD,4-count)}
+      if(merc)assert.equal(enemies.filter(a=>a.slow===Math.min(4,(elite?1.6:1.1)*scale)).length,count);
+      else{assert.equal(hurt.length,count);assert.equal(u.classCD,Math.max(0,4-count*scale))}
       break;
     case 'grenadier':
       if(merc)assert.equal(hurt.length,2*count);
       else{
         assert.equal(b.gas.length,count);
-        assert.ok(b.gas.every(g=>g.life===1.4 && (g.choke>0)===elite));
+        assert.ok(b.gas.every(g=>g.life===1.4 && g.damage===2*scale && (g.choke>0)===elite));
       }
       break;
     case 'medic':
       assert.equal(healed.length,merc?count:1);
       if(merc){
         assert.ok(healed.every(a=>!a.chill && !a.slow));
-        assert.equal(u.medicCD,elite?2:3);
+        assert.equal(u.medicCD,elite?Math.max(0,3-scale):3);
       }else{
         assert.equal(hurt.length,count);
         assert.equal(u.hp>u.max*.75,elite);
@@ -77,7 +78,7 @@ function checkImpact({b,u,allies,enemies},elite){
       break;
     case 'flame':
       assert.equal(hurt.length,elite?3:1);
-      if(!merc)assert.ok(hurt.every(a=>(a.slow>0)===elite));
+      if(!merc)assert.ok(hurt.every(a=>!a.incubate && (elite?a.slow===Math.min(4,scale):!a.slow)));
       break;
   }
 }
@@ -91,7 +92,7 @@ for(const kind of Object.keys(slots))for(const side of sides){
   const {name,desc,elite}=signatures[kind][side];
   assert.ok(name && desc && elite && !names.has(name),label+' unique signature and tier descriptions');
   names.add(name);
-  for(const rank of [1,2,4,5,100]){
+  for(const rank of [1,2,3,4,5,100,200]){
     const fixture=group(kind,side,rank);
     const {b,u,target,allies,enemies}=fixture;
     const context=label+' at '+rank+' stars';
@@ -178,8 +179,8 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
   const {b,u,target,allies}=group('heavy','merc',5);
   assert.ok(b.signature(u,target));
   const a=allies[0],hp=a.hp;
-  b.hurtMerc(a,20);assert.equal(a.hp,hp-9);
-  b.hurtMerc(a,20);assert.equal(a.hp,hp-29);
+  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*(1-.55*1.5));
+  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*(1-.55*1.5)-20);
   convert(b,u);
   assert.ok(!u.signatureCD && u.protection===3);
   convert(b,allies[1]);

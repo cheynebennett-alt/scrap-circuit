@@ -59,9 +59,9 @@ function shieldSpot(u,r,units,placed,prev){
     for(const v of units){
       const dx=Math.abs(x-v.x),dy=y-v.y;
       if(v===u||dx>47||Math.abs(dy)>64)continue;
-      const scale=v.scale||1;
+      const scale=fieldBodyScale(v);
       cost+=Math.max(0,14*scale+10-Math.hypot(dx,dy));
-      if(v.star&&dx<18*scale+9)cost+=Math.max(0,18-Math.abs(dy+(v.team==='merc'?20:24*scale)));
+      if(v.star&&dx<31)cost+=Math.max(0,18-Math.abs(dy-fieldRankY(v)));
     }
     for(const p of placed)cost+=Math.max(0,22-Math.hypot(x-p.x,y-p.y));
     if(cost<lowest){lowest=cost;best={slot,x,y}}
@@ -85,6 +85,23 @@ const signatureMarks={
   flame:[new Path2D('M-7 -5Q3 -7 8 0Q1 -2 2 5Q-6 6 -7 -5Z'),new Path2D('M-9 4Q-1 -12 6 -2Q9 5 0 4')]
 };
 const rankChevron=new Path2D('M-8 2L0 -2L8 2');
+// Above 10 stars the body has reached the field display limit. Paired
+// crescents widen with the remaining growth and split at each power of ten.
+// Use a fixed stroke budget irrespective of how many stars a unit inherits.
+function veteranRim(g,u){
+  const growth=Math.log10(u.scale/2);
+  const r=fieldBodyScale(u)*(20+6*growth/(1+growth));
+  const n=Math.min(4,Math.floor(Math.log10(u.star)));
+  const span=1.28/n;
+  g.beginPath();
+  for(const side of [0,Math.PI])for(let i=0;i<n;i++){
+    const a=side-.64+i*span+.06;
+    g.moveTo(u.x+r*Math.cos(a),u.y+r*Math.sin(a));
+    g.arc(u.x,u.y,r,a,a+span-.12);
+  }
+  g.lineWidth=6;g.strokeStyle='#071317ce';g.stroke();
+  g.lineWidth=3;g.strokeStyle=u.team==='merc'?'#ffbd5d':'#c3ff41';g.stroke();
+}
 const chainBolt=new Path2D('M-1 -9H6L1 -2H6L-4 10L-1 2H-6Z');
 class View{
   constructor(canvas,b){
@@ -489,7 +506,7 @@ class View{
       targets=b.valid(aim)?b.covers(aim,radius):[];
       const col=targets.some(u=>b.started||b.willTurn(u))?GREEN:GOLD;
       ring(aim,radius,col);
-      for(let p of targets)disk(p,23,b.started||b.willTurn(p)?'#d5ff423b':'#ffab342e');
+      for(let p of targets)disk(p,23*fieldBodyScale(p),b.started||b.willTurn(p)?'#d5ff423b':'#ffab342e');
       for(let d of [-1,1]){line(aim.x+4*d,aim.y,aim.x+13*d,aim.y,col,3);line(aim.x,aim.y+4*d,aim.x,aim.y+13*d,col,3)}
     }
     // Ground impacts stay below actors so that bites, HP and aiming remain
@@ -512,10 +529,19 @@ class View{
         u={...u,x,y,moving:true,angle:travel<0?a+TAU/4:Math.atan2(u.y-p.y,u.x-p.x)};
       }
       visible.push(u);
+    }
+    // Draw oversized fighters before tactical indicators and small enemies.
+    // Sort only this frame's visible list, never the simulation update order.
+    if(b.trueSize){
+      visible.sort((a,c)=>c.scale-a.scale);
+      for(const u of visible)if(u.scale>2)drawActor(g,u,t,true,true);
+    }
+    for(const u of visible){
+      if(u.scale>(b.trueSize?4:2)&&!u.incubate&&!u.protection)veteranRim(g,u);
       if(u.protection>0){
         // Timers use simulation seconds. The ring stays behind the squad so
         // that overlapping shields never cover neighbouring faces or ranks.
-        const r=(u.kind==='heavy'?26:23)*(u.scale||1);
+        const r=23*fieldBodyScale(u);
         const seconds=Math.ceil(u.protection);
         const fraction=clamp((reduce?seconds:u.protection)/3,0,1);
         disk(u,r,'#49edff18','#031d28',5.5);
@@ -529,7 +555,7 @@ class View{
     // a chevron may disappear, but never another unit's rank or health bar.
     for(const u of visible)if(u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
       const zombie=u.team==='zombie',ready=!(u.signatureCD>0);
-      const offset=zombie?28*(u.scale||1)*(u.kind==='heavy'?1.13:1):25;
+      const offset=fieldBarY(u)+10;
       g.save();g.translate(u.x,u.y+offset);
       for(let i=0;i<(u.star>=5?2:1);i++){
         stroke(rankChevron,'#081116',6);
@@ -539,27 +565,28 @@ class View{
       g.restore();
     }
     for(const u of visible){
-      if(u.team==='merc'&&u.hp>0&&u.hp<u.max)wounded.push(u);
-      if(u.team==='zombie'&&b.surge)glow(u,36,'#f1ff4d');
+      const size=fieldBodyScale(u);
+      if(u.hp>0&&u.hp<u.max)wounded.push(u);
+      if(u.team==='zombie'&&b.surge)glow(u,36*size,'#f1ff4d');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
       if(u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
-        g.save();g.translate(u.x,u.y);
+        g.save();g.translate(u.x,u.y);g.scale(size,size);
         stroke(guardHex,'#0a274a',5);stroke(guardHex,'#73cfff',2.5);g.restore();
       }
-      drawActor(g,u,t);
-      if(u.slow>0)disk(u,20,'#81edff55',ICE,3);
+      if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.slow>0)disk(u,20*size,'#81edff55',ICE,3);
       if(u.team==='merc'&&!u.incubate&&u.weak>0){
-        g.save();g.translate(u.x-17,u.y-4+Math.sin(5*t)*1.5);
+        g.save();g.translate(u.x-17*size,u.y-4*size+Math.sin(5*t)*1.5);
         stroke(weakenMark,'#281337',7);stroke(weakenMark,'#e6a3ff',3.5);g.restore();
       }
       if(u.team==='merc'&&!u.incubate&&u.chill>0){
-        disk(u,18,'#61dfff44');
-        g.save();g.translate(u.x+15,u.y-7);
+        disk(u,18*size,'#61dfff44');
+        g.save();g.translate(u.x+15*size,u.y-7*size);
         stroke(iceMark,'#103a58',6);stroke(iceMark,'#acffff',3);g.restore();
       }
       if(u.team==='zombie'&&u.frenzy>0){
         g.save();g.translate(u.x,u.y);g.rotate(u.angle);
-        const size=u.scale||1;g.scale(size,size);g.translate(-2*Math.sin(t*9),0);
+        g.scale(size,size);g.translate(-2*Math.sin(t*9),0);
         stroke(flank,'#241644',6);stroke(flank,'#d9a0ff',3);g.restore();
       }
     }
@@ -661,7 +688,7 @@ class View{
         const survives=!b.started&&!b.willTurn(p);
         g.setLineDash(survives?[8,10]:[]);
         const gap=p.star ? .87 : 0;
-        g.beginPath();g.arc(p.x,p.y,23,-TAU/4+gap,TAU*.75-gap);
+        g.beginPath();g.arc(p.x,p.y,23*fieldBodyScale(p),-TAU/4+gap,TAU*.75-gap);
         g.strokeStyle='#051416df';g.lineWidth=5;g.stroke();
         g.strokeStyle=survives?GOLD:GREEN;g.lineWidth=3;g.stroke();
       }
@@ -670,8 +697,8 @@ class View{
     if(b.call){
       const u=b.call.caller;
       if(u){
-        ring(u,33,'#ff9054');
-        label({x:clamp(u.x,58,f.W-58),y:u.y-43},'CALLER +'+b.call.amount,'#ffbd53',20);
+        ring(u,Math.max(33,23*fieldBodyScale(u)),'#ff9054');
+        label({x:clamp(u.x,58,f.W-58),y:u.y+fieldRankY(u)-21},'CALLER +'+b.call.amount,'#ffbd53',20);
       }
       for(const {pad:p,amount} of inbound)if(amount){
         const vertical=p.x<96||p.x>f.W-96;
@@ -688,6 +715,25 @@ class View{
         else line(-w,h-3,-w+2*w*remaining,h-3,'#ffaf53',3);
         g.restore();
       }
+    }
+    // Draw rank and HP last. Neither a bigger neighbour nor a point-blank
+    // explosion should conceal the difference between 3 and 200 stars.
+    const occupied=wounded.map(u=>({x:u.x,y:u.y+fieldBarY(u)+2,h:5}));
+    if(b.trueSize)for(const u of visible)if(u.scale>6)drawActor.marker(g,u);
+    for(const u of visible)if(u.incubate>0){
+      drawActor.countdown(g,u);
+      occupied.push({x:u.x,y:u.y-20*fieldBodyScale(u),h:9});
+    }
+    for(const u of visible)if(u.star>0&&!u.incubate&&!u.dead){
+      const base=u.y+fieldRankY(u);
+      let y=base;
+      for(let i=0;i<2;i++){
+        if(!occupied.some(p=>Math.abs(p.x-u.x)<42&&Math.abs(p.y-y)<p.h+8))break;
+        if(oy+(y-24)*scale<25*this.dpr)break;
+        y-=16;
+      }
+      occupied.push({x:u.x,y,h:8});
+      drawActor.rank(g,u,y);
     }
     g.resetTransform();
     for(const u of wounded)drawMercHealth(g,u,scale,ox,oy);
