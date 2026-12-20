@@ -1,4 +1,4 @@
-name: Check the v96 APK on Android
+name: Check the v97 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -11,11 +11,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Fetch this branch's v96 debug build
+      - name: Wait for preview verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50587109059' --jq '.conclusion // "running"')"
+            if [ "$state" = success ]; then exit 0; fi
+            if [ "$state" != running ]; then echo "$state"; exit 1; fi
+            sleep 6
+          done
+          exit 1
+      - name: Fetch this branch's v97 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50577926200
+          run-id: 50587109059
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -38,13 +49,13 @@ jobs:
           sleep 4
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug97/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
           sleep 16
           adb shell input tap 924 598
           sleep 3
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug97
           adb exec-out screencap -p > captures/01-title.png
           adb shell input tap 540 1570
           sleep 8
@@ -75,10 +86,15 @@ jobs:
           adb exec-out screencap -p > captures/04-cloud.png
           sleep 8
           adb exec-out screencap -p > captures/05-horde.png
+          adb shell input tap 225 216
+          sleep 3
+          adb exec-out screencap -p > captures/06-evolution.png
+          adb shell input keyevent 4
+          sleep 2
           adb shell input keyevent 4
           sleep 4
-          adb exec-out screencap -p > captures/06-pause.png
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
+          adb exec-out screencap -p > captures/07-pause.png
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug97
           python3 - <<'PY'
           from PIL import Image,ImageChops
           def get(s): return Image.open('captures/'+s+'.png').convert('RGB')
@@ -86,7 +102,8 @@ jobs:
           assert lime(get('01-title'))>50000
           assert lime(get('04-cloud').crop((30,230,1050,1590)))>1100
           assert ImageChops.difference(get('04-cloud'),get('05-horde')).getbbox()
-          assert lime(get('06-pause'))>16000
+          assert lime(get('07-pause'))>16000
+          assert ImageChops.difference(get('05-horde'),get('06-evolution')).getbbox()
           print('PASS. Device launched offline, deployed the cloud, changed battle state and paused with Android Back.')
           PY
           CHECK
