@@ -4,12 +4,16 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug104` | 0.104-debug · 104 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.104 · 104 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug105` | 0.105-debug · 105 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.105 · 105 | Unsigned unless a private upload key is supplied |
 
-The v104 preview has its own package and saves so v96 through v103 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v105 preview has its own package and saves so v96 through v104 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Class evolution and reinforcements
+
+In v105, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+
+Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. A 4.2-second grenade warning gives even Brutes time to leave the blast circle with a prompt Rally.
 
 Newly turned zombies and incoming mercs have three seconds of protection in game time. They can move and collect essence or packs, but cannot attack or take damage. The cyan countdown is visible in battle and in the two rosters. The starting garrison is unprotected.
 

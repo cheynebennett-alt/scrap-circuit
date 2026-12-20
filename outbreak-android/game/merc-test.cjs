@@ -96,12 +96,12 @@ for(const kind of Object.keys(roles)){
   b.merc(m);
   assert.equal(b.grenades.length,1);
   const g=b.grenades[0];
-  assert.equal(g.life,1.8);
+  assert.equal(g.life,4.2);
   assert.ok(g.radius>0 && m.grenadeCD>0);
   b.merc(m);
   assert.equal(b.grenades.length,1,'Throw cooldown');
   const hp=[a.hp,c.hp,d.hp];
-  hazards(b,Math.round(1.8/STEP)-1);
+  hazards(b,Math.round(4.2/STEP)-1);
   assert.deepEqual([a.hp,c.hp,d.hp],hp,'No blast damage during fuse');
   hazards(b,1);
   assert.equal(b.grenades.length,0);
@@ -119,7 +119,7 @@ for(const kind of Object.keys(roles)){
   Object.assign(c,{x:257,y:133});
   assert.ok(!b.f.visible(g,c) && Math.hypot(g.x-c.x,g.y-c.y)<g.radius);
   const before=[a.hp,c.hp];
-  hazards(b,Math.round(1.8/STEP));
+  hazards(b,Math.round(4.2/STEP));
   assert.ok(a.hp<before[0]);
   assert.equal(c.hp,before[1]);
 }
@@ -129,7 +129,7 @@ for(const kind of Object.keys(roles)){
   const hp=[a.hp,c.hp];
   a.x+=170;
   b.hurtMerc(m,2*m.hp);
-  hazards(b,Math.round(1.8/STEP));
+  hazards(b,Math.round(4.2/STEP));
   assert.equal(a.hp,hp[0],'A zombie that leaves the warning ring escapes damage');
   assert.ok(c.hp<hp[1],'A thrown grenade still explodes after its owner falls');
 }
@@ -147,7 +147,7 @@ for(const kind of Object.keys(roles)){
   b.step();
   assert.ok(a.x>g.x && a.vx>0,'Rally moves a zombie out of danger even in melee');
   assert.equal(m.hp,before[1],'The zombie should abandon its bite to dodge');
-  for(let i=1;i<Math.round(1.8/STEP);i++)b.step();
+  for(let i=1;i<Math.round(4.2/STEP);i++)b.step();
   assert.equal(b.grenades.length,0);
   assert.ok(Math.hypot(a.x-g.x,a.y-g.y)>g.radius);
   assert.equal(a.hp,before[0],'Timely rally avoids the blast');
@@ -278,7 +278,7 @@ function trained(key,positions){
     const {b,m,z:[u]}=trained(key,cluster);
     assert.ok(b.throwGrenade(m));
     const {radius}=b.grenades[0];
-    hazards(b,Math.round(1.8/STEP));
+    hazards(b,Math.round(4.2/STEP));
     return {damage:u.max-u.hp,radius,delay:m.grenadeCD};
   };
   const power=toss('shrapnel'),area=toss('fuse');

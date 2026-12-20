@@ -66,6 +66,8 @@ function turn(b,u){
   const b=arena(),m=b.spawn(at(355),0),z=turn(b,b.spawn(at(100),0));
   b.stance='feed';b.pools.push({...at(174),life:10,ready:0,rank:2});
   ticks(b,35);
+  assert.equal(b.absorbed,0,'The Walker is still outside pickup range');
+  ticks(b,10);
   assert.ok(z.x>130 && b.absorbed===1 && z.star===2 && z.protection>0);
   assert.equal(z.hp,z.max);
   assert.equal(Object.values(z.genes).reduce((a,n)=>a+n,0),2);

@@ -83,14 +83,14 @@ let b=null,v=null,aim=null,command='',speed=1,screen='',last=0,acc=0,lastHUD=0,t
 let result=null,seed=0,modalFocus=null;
 const upgrades=[
  ['shell','shell','Horde armour','+13% base horde health per rank.'],
- ['pace','run','Fast twitch','+6% horde speed per rank.'],
+ ['pace','run','Fast twitch','+6% Runner speed and +6% bite rate for other zombies per rank.'],
  ['cloud','cloud','Wide release','+8 range for your opening cloud.'],
  ['pulse','surge','Catalyst','Cut Surge by 1s and Bloom by 1.5s per rank.']
 ];
 const groupEffects=[
  ['mist','cloud','Dense mist','Bloom recharged and its radius grew by 38%.'],
  ['leech','feed','Leech','Every bite restores 46 health to the attacker.'],
- ['rush','run','Stampede','Horde speed increased by 27% and Surge recharged.'],
+ ['rush','run','Stampede','Runners move 27% faster. Other zombies bite 27% faster. Surge recharges immediately.'],
  ['overcharge','arc','Overcharge','Surge recharges and shocks each merc within 132 units of a zombie for 23 damage.'],
  ['rescue','medic','Second wind','Rally recharges and heals up to 26 HP for each zombie within 155 units of the flag.'],
  ['winter','frost','Cold front','Bloom recharges and chills mercs in the cloud. The chill lingers for 1.6 seconds.']
@@ -176,7 +176,8 @@ function guide(part='basics'){
     ['Three-second shield','A cyan ring counts down from the moment a zombie turns or reinforcements arrive at the doors. Protected units can move and collect gear or essence. They can’t attack, use combat abilities or take damage until the ring expires.'],
     ['Gas damage','Bloom drains up to 25 HP per second for 3.2 seconds. Gas from Carriers and Plague Bombers scales with their stars. Mercs can retreat from a cloud after a zombie dies.'],
     ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
-    ['Surge & Bloom','Surge boosts speed and reduces incoming damage for four seconds. Time it as the cyan shields expire. Select Bloom and tap a group to release more gas.'],
+    ['Horde movement','Runners can sprint and outrun mercs. Other zombies move at 75% of their former class’s normal speed, even during Rally and spawn protection. Snares still slow them. Mercs fall back in short bursts to fire.'],
+    ['Surge & Bloom','For four seconds, Surge reduces incoming damage and makes Runners move 60% faster. Other zombies bite 60% faster instead. Select Bloom and tap a group to release more gas.'],
     ['Stop the call','Backup enters through all four outer doors at once. Drop the marked caller to zero HP during the three-second countdown to stop the whole wave.'],
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Each class can only learn its own abilities.'],
@@ -199,14 +200,14 @@ function guide(part='basics'){
     html+='<div class="catalogTitle">Countermeasures</div>';
     html+=items([
     ['Radio calls','Any merc can call a wave through all four outer doors. At 3★ or higher, a Rifleman with '+specialties.command[0]+' can bring extra troops. Stop the caller within three seconds to cancel the wave.'],
-    ['Traps and grenades','A Heavy drops traps while retreating. When a Grenadier throws, rally outside the blast circle within 1.8s. Pink traps and grenades have been turned against the mercs.'],
+    ['Traps and grenades','A Heavy drops traps while retreating. When a Grenadier throws, rally outside the blast circle within 4.2s. Pink traps and grenades have been turned against the mercs.'],
     ['Spreading fire','Flamers ignite zombies at close range. Spread out or use cover to stop fire jumping through the horde.']
     ]);
   }else{
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v104','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v105','Field guide',html+button('close','Understood','attack'));
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
     portraits(pairs,'.pair canvas');
@@ -217,7 +218,7 @@ function guide(part='basics'){
 }
 function options(){
   const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
-  panel('settings','Outbreak Protocol / v104','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v105','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -334,7 +335,8 @@ function inspect(){
     const geneTags=genes.map(k=>tag('dna',stackLabel(classGenes[k][0],u.genes[k]),classGenes[k][1])).join('');
     const types=role.mutations.filter(k=>u.traits[k]>0).sort((a,c)=>Number(c===u.lastTrait)-Number(a===u.lastTrait)||u.traits[c]-u.traits[a]);
     const pills=types.map(k=>tag(k,stackLabel(traits[k][0],u.traits[k]),traits[k][1])).join('');
-    const info=classPower(u,role)+
+    const pace=isRunner(u)?'Runner · Movement boosts and sprint':('Movement · '+SHAMBLE_RATIO*100+'% of '+role.merc+' speed');
+    const info=classPower(u,role)+'<p class="record">'+pace+'</p>'+
       genes.map(k=>abilityDetail(u,k,classGenes[k])).join('')+
       types.map(k=>abilityDetail(u,k,traits[k])).join('');
     const fire=u.burn>0?tag('cinder','On fire '+Math.ceil(u.burn*10)/10+'s','#ff986d'):'';
@@ -408,7 +410,7 @@ function launch(i){
   b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V104';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V105';
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
   $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();

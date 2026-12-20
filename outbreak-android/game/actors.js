@@ -487,11 +487,32 @@ const drawActor = (() => {
       })(ctx,-width/2+19+8*i,offset)
     }
   }
+  // Use travelled distance for footfalls so a snare slows the animation and
+  // a wall stops it. Keep the render phase separate from combat and portraits.
+  const strides=new WeakMap();
+  function infectedStep(u,time,runner){
+    let gait=strides.get(u);
+    if(!gait){
+      gait={phase:(u.id||0)*9.1,time};
+      strides.set(u,gait);
+    }
+    const dt=Math.max(0,time-gait.time);
+    gait.time=time;
+    if(!u.moving)return 0;
+    const speed=Math.hypot(u.vx||0,u.vy||0);
+    if(!speed)return 0;
+    // One shambling cycle spans 22 world units. Runners extend their
+    // stride at speed, with a cadence limit for sprints and pounces.
+    gait.phase=(gait.phase+dt*Math.min(30,speed*tau/(runner?29:22)))%tau;
+    if(runner)return Math.sin(gait.phase);
+    // Uneven weight transfer leaves the trailing foot behind a little longer.
+    return .8*Math.sin(gait.phase+.28*Math.sin(gait.phase));
+  }
   return function drawActor(g,u,time){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
     const witch=z&&kind==='medic', bomber=z&&kind==='grenadier', scout=kind==='scout';
     const phase=time*(scout?21:kind==='sniper'?17:z?15:12)+(u.id||0)*9.1;
-    const walk=u.moving&&!witch?Math.sin(phase):0;
+    const walk=witch?0:z?infectedStep(u,time,scout):u.moving?Math.sin(phase):0;
     const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=(u.scale||1)*(kind==='heavy'?1.13:scout||kind==='sniper'? .94 : 1);
@@ -519,7 +540,7 @@ const drawActor = (() => {
     }
     g.translate(dx*thrust,dy*thrust-bob);
     g.save();g.rotate(a+walk*.065);
-    if(z&&scout&&u.moving)slipstream()(g,-3*Math.abs(walk),0);
+    if(z&&scout&&u.moving&&(u.vx||u.vy))slipstream()(g,-3*Math.abs(walk),0);
     if(witch)for(const s of [-1,1]){
       g.save();g.scale(1,s);g.rotate(.19*Math.sin(phase*.36+s));
       tendril()(g);g.restore();

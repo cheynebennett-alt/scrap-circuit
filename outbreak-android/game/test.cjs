@@ -80,3 +80,4 @@ require('./class-test.cjs');
 require('./protection-test.cjs');
 require('./duel-test.cjs');
 require('./durability-test.cjs');
+require('./movement-test.cjs');
