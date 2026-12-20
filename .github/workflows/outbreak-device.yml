@@ -40,11 +40,14 @@ jobs:
           adb install -t "$APK"
           adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
-          sleep 7
+          # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
+          sleep 16
+          adb shell input tap 924 598
+          sleep 3
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
           adb exec-out screencap -p > captures/01-title.png
           adb shell input tap 540 1570
-          sleep 3
+          sleep 8
           adb exec-out screencap -p > captures/02-map.png
           python3 - <<'PY'
           import subprocess
@@ -65,15 +68,15 @@ jobs:
           print('Touch in formation',best)
           subprocess.check_call(['adb','shell','input','tap',str(best[0]),str(best[1])])
           PY
-          sleep 1
+          sleep 3
           adb exec-out screencap -p > captures/03-target.png
           adb shell input tap 845 1748
-          sleep 1
+          sleep 2
           adb exec-out screencap -p > captures/04-cloud.png
-          sleep 6
+          sleep 8
           adb exec-out screencap -p > captures/05-horde.png
           adb shell input keyevent 4
-          sleep 2
+          sleep 4
           adb exec-out screencap -p > captures/06-pause.png
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
           python3 - <<'PY'
