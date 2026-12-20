@@ -90,6 +90,7 @@ jobs:
               adb('shell','input','keyevent','4')
               im=shot(name,1.25)
               assert not border(im) and not border(im,True)
+              return im
           def enabled(im):
               return lime(im.crop((700,1600,1040,1800)))>15000
           
@@ -109,9 +110,12 @@ jobs:
               title=shot('01-title-retry',3)
           assert lime(title)>42000,'Title did not render'
           tap(540,1540)
-          base=shot('02-map',4)
+          # A cold WebView can keep displaying the title while drawing its first map.
+          for _ in range(7):
+              base=shot('02-map',1.7)
+              if lime(base.crop((55,1415,1040,1640)))<22000:break
           panel(632,'02-merc-ranks',True)
-          back('02-return')
+          base=back('02-return')
           pix=base.load()
           points=[]
           for y in range(323,1515):
