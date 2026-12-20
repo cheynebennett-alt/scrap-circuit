@@ -81,3 +81,5 @@ require('./protection-test.cjs');
 require('./duel-test.cjs');
 require('./durability-test.cjs');
 require('./movement-test.cjs');
+require('./signature-test.cjs');
+require('./tactics-test.cjs');

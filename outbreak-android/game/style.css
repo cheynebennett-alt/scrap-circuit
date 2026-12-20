@@ -216,3 +216,31 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .unitRow .classPower{padding:8px;background:#0b181a;border-left:2px solid var(--ink)}
 @media(max-width:360px){.pair>div:not(.turnArrow){padding:4px 5px 8px}.pair canvas{width:64px;height:64px}.pair strong{font-size:17px}.turnArrow{top:19px}.genes{padding:8px}}
 @media(max-width:335px){.tabs button{font-size:13px;letter-spacing:0}}
+
+/* Class signatures share the two-star and elite milestones across both teams. */
+.pair>div:not(.turnArrow){display:flex;flex-direction:column;align-items:center}
+.pair canvas{margin:0 auto}
+.pair>div:not(.turnArrow) small{margin-top:auto;padding-top:7px;color:currentColor;font:15px/1.1 Bar,sans-serif;letter-spacing:.3px}
+.signature{margin:8px 0;padding:8px 10px 9px;background:#0a1619;border-top:2px solid var(--ink);clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.signature strong{display:block;color:var(--ink);font-size:19px;margin-top:3px}
+.sigLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.sigLine b,.sigLine small{font:11px/1.3 DM,monospace;text-transform:uppercase;letter-spacing:.25px;margin:0}
+.sigLine b{color:var(--white)}
+.sigLine .available{color:var(--lime)}
+.sigLine .shielded{color:var(--aqua)}
+.sigLine .earned{color:#ffd676}
+.sigElite{border-top:1px solid #34484b;padding-top:6px;margin-top:6px}
+.sigElite b{color:#ffd676}
+@media(max-width:380px){.sigLine b,.sigLine small{font-size:10px;letter-spacing:0}}
+
+/* Conversion window stays in the status strip, clear of the battlefield. */
+.micro{gap:8px}
+#mapName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chainMeter{flex:none;position:relative;line-height:18px;color:var(--lime);letter-spacing:.35px;background:#192d1a;padding:0 7px 1px;margin-left:auto}
+#chainMeter.paid{color:var(--amber);background:#312619}
+#chainMeter::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:currentColor;transform-origin:left;transform:scaleX(var(--left))}
+#elapsed{flex:none}
+.tile .goals{color:var(--aqua);letter-spacing:0;line-height:1.35}
+.streakResult{display:flex;align-items:center;gap:8px;border-left:3px solid var(--lime);color:var(--lime);background:linear-gradient(90deg,#243517,#101c1c);padding:9px 11px}
+.streakResult strong{font-size:20px}
+.streakResult small{color:var(--white);margin-left:auto;font-size:10px}

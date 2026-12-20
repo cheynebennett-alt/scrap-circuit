@@ -300,6 +300,7 @@ function trained(key,positions){
 {
   const shoot=(key,x)=>{
     const {b,m,z:[a,c,d]}=trained(key,[[x,264],[x+48,264],[x+4,218]]);
+    m.signatureCD=1; // Isolate Piercing round from the independent Crossfire shot.
     b.merc(m);
     assert.equal(d.hp,d.max,'Piercing shots must stay in line with the target');
     return {first:a.max-a.hp,behind:c.max-c.hp};

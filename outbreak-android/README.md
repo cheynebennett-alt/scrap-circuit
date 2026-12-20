@@ -4,14 +4,34 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug105` | 0.105-debug · 105 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.105 · 105 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug106` | 0.106-debug · 106 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.106 · 106 | Unsigned unless a private upload key is supplied |
 
-The v105 preview has its own package and saves so v96 through v104 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v106 preview has its own package and saves so v96 through v105 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+
+## Mayhem in v106
+
+At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Class-exclusive random rolls still happen at every star. A conversion clears the merc ability and its cooldown. Every signature starts with a five-second cooldown at 2★ and approaches three seconds at higher ranks. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
+
+| Merc | Signature | Zombie | Signature |
+| --- | --- | --- | --- |
+| Rifleman | Fire command | Walker | Blood scent |
+| Heavy | Covering shield | Brute | Fault line |
+| Scout | Bola shot | Runner | Drive-by slash |
+| Grenadier | Splinter round | Plague Bomber | Spore mine |
+| Medic | Field surgery | Witch | Soul drain |
+| Sniper | Crossfire | Stalker | Storm claws |
+| Flamer | Flashover | Carrier | Acid rain |
+
+A new conversion within four seconds of the previous one keeps the chain alive. The third turn and every third turn thereafter give one extra DNA at the end of the run and remove up to two seconds from both Bloom and Surge cooldowns. The meter tracks game time and freezes on pause.
+
+The first wave brings ordinary recruits. Starting with wave two, a specialist joins each wave. Every fifth Lockdown wave has an elite leader. All entrants keep their three seconds of protection. The two optional medal goals scale from 55 seconds and six losses in Intake Depot to 80 seconds and 16 losses in The Citadel.
+
+Pathfinding now distinguishes visible local threats from opponents behind walls. Mercs check their firing line again after moving. Movement penalties apply when collecting gear.
 
 ## Class evolution and reinforcements
 
-In v105, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v106, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. A 4.2-second grenade warning gives even Brutes time to leave the blast circle with a prompt Rally.
 

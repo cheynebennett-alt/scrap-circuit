@@ -3,7 +3,8 @@ const hackPink='#ff77dc';
 const reactionLife={
   arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
-  plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1
+  plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
+  signature:.62,chain:.98
 };
 // Keep area effects on the visible side of cover. Use the same occlusion
 // mask for the Witch aura, Brute shockwave and Plague Bomber detonation.
@@ -72,6 +73,19 @@ const flank=new Path2D('M-22 6L-28 -2L-24 -10M-17 5L-22 -2L-18 -9');
 const iceMark=new Path2D('M0 -8V8M-7 -4L7 4M-7 4L7 -4');
 const weakenMark=new Path2D('M-7 -7L0 -2L7 -7M-7 1L0 6L7 1');
 const blades=new Path2D('M-14 -14Q-1 -8 14 14Q-3 -2 -14 -7Z');
+// Small, reusable silhouettes on the edge of an impact ring. Merc effects
+// use straight, engineered shapes and their infected forms have curved tips.
+const signatureMarks={
+  rifle:[new Path2D('M-5 -6L0 0L-5 6M2 -6L7 0L2 6'),new Path2D('M-7 -7Q-2 -2 6 -3L-4 1M-4 1Q-1 5 7 4L-5 8')],
+  heavy:[new Path2D('M-6 -7L4 -6L8 0L4 6L-6 7Z'),new Path2D('M-9 0L-3 -4L-4 2L6 -3L4 1L9 0')],
+  scout:[new Path2D('M-6 -7H4V-3M-6 7H4V3'),new Path2D('M-7 -7Q4 -5 8 4M-8 -1Q2 1 4 8')],
+  grenadier:[new Path2D('M-6 0L3 -4L7 0L3 4Z'),new Path2D('M-3 -4a4 4 0 1 1 0 8a4 4 0 1 1 0 -8M5 -5h1M4 6h1')],
+  medic:[new Path2D('M-6 0H6M0 -6V6'),new Path2D('M-8 0Q0 -10 8 0Q0 10 -8 0ZM0 -1V1')],
+  sniper:[new Path2D('M-11 0H8M0 -5V5'),new Path2D('M-9 3L1 -5L-1 3L9 -3')],
+  flame:[new Path2D('M-7 -5Q3 -7 8 0Q1 -2 2 5Q-6 6 -7 -5Z'),new Path2D('M-9 4Q-1 -12 6 -2Q9 5 0 4')]
+};
+const rankChevron=new Path2D('M-8 2L0 -2L8 2');
+const chainBolt=new Path2D('M-1 -9H6L1 -2H6L-4 10L-1 2H-6Z');
 class View{
   constructor(canvas,b){
     this.cv=canvas;this.ctx=canvas.getContext('2d');this.b=b;
@@ -101,12 +115,24 @@ class View{
   push(e){
     const shot=e.tx!==undefined;
     if(e.key==='grenade'||e.key==='trap'||e.key==='ignite'||e.key==='hex')return; // State is drawn directly.
+    // Conversions on a single gas pulse can share a frame. Keep only the
+    // latest count so the horde isn't covered in overlapping numbers.
+    if(e.key==='chain'){
+      if(e.n<3)return;
+      this.fx=this.fx.filter(old=>old.key!=='chain');
+    }
     if(e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
-      e.floor=['smash','plague','miasma','sprint','entry'].includes(e.key);
+      e.floor=['smash','plague','miasma','sprint','entry','signature'].includes(e.key);
+      if(e.key==='signature'){
+        // Keep big, multi-target casts compact and clip from the impact,
+        // not the caster. Build one occlusion path for the whole effect.
+        e.radius=clamp(e.r||40,31,64);
+        e.impact=fieldMask({x:e.tx??e.x,y:e.ty??e.y},e.radius+10,this.b.f);
+      }
       if(e.key==='smash'||e.key==='plague')e.mask=fieldMask(e,e.r+3,this.b.f);
       if(e.key==='arc')e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
@@ -154,6 +180,50 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'signature':{
+          const infected=e.side==='zombie',color=e.color||(infected?GREEN:GOLD);
+          const mark=(signatureMarks[e.kind]||signatureMarks.rifle)[infected?1:0];
+          if(l>12){
+            line(0,0,l,0,'#05151dba',8);
+            line(0,0,l,0,color,3);
+            if(!reduce){
+              const head=Math.min(1,.3+1.8*a);
+              line(l*(head-.3),0,l*head,0,'#ffffed',3.5);
+            }
+          }
+          g.translate(l,0);g.rotate(-e.direction);g.clip(e.impact);
+          const k=e.radius*(reduce?1:1-.53*(1-a)**3);
+          disk(cx,k,color+'20',color,e.elite?3.5:2.5);
+          if(e.elite)disk(cx,k-6,null,'#fffdcfcc',2);
+          // Fixed mark budget, even at 10,000 stars. No particle simulation.
+          const count=infected?3:4;
+          g.rotate(infected?-.55-a:.78);
+          for(let i=0;i<count;i++){
+            g.rotate(TAU/count);
+            g.save();g.translate(k,0);
+            stroke(mark,'#071418',7);
+            stroke(mark,e.elite?'#fffdd4':color,3.5);
+            g.restore();
+          }
+          break;
+        }
+        case 'chain':{
+          const s=clamp(.59/this.s,.75,1.6),bonus=e.bonus>0;
+          const color=e.color||GREEN,text='×'+e.n;
+          g.font='bold 24px Bar, sans-serif';
+          const w=Math.ceil(g.measureText(text).width/2)+16;
+          const rise=41+s*(15+20*a);
+          const above=oy+(e.y-rise-15*s)*scale>25*this.dpr;
+          g.translate(clamp(e.x,w*s+6,f.W-w*s-6)-e.x,above?-rise:rise);
+          g.scale(s,s);
+          g.beginPath();g.moveTo(-w+5,-14);g.lineTo(w,-14);
+          g.lineTo(w-5,14);g.lineTo(-w,14);g.closePath();
+          g.fillStyle='#061419f5';g.fill();g.strokeStyle=color;g.lineWidth=2;g.stroke();
+          g.textAlign='center';g.textBaseline='middle';
+          g.fillStyle='#faffea';g.fillText(text,7,0);
+          g.translate(-w+13,0);g.fillStyle=bonus?GOLD:color;g.fill(chainBolt);
+          break;
+        }
         case 'entry':
           // Spent smoke trails the team onto the striped threshold.
           g.rotate(gateFacing(e,f));
@@ -454,6 +524,19 @@ class View{
         g.strokeStyle='#5cf5ff';g.lineWidth=3;g.stroke();
         protectedUnits.push({u,r,seconds});
       }
+    }
+    // Draw every readiness marker underneath the fighters. In a crowded lane
+    // a chevron may disappear, but never another unit's rank or health bar.
+    for(const u of visible)if(u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
+      const zombie=u.team==='zombie',ready=!(u.signatureCD>0);
+      const offset=zombie?28*(u.scale||1)*(u.kind==='heavy'?1.13:1):25;
+      g.save();g.translate(u.x,u.y+offset);
+      for(let i=0;i<(u.star>=5?2:1);i++){
+        stroke(rankChevron,'#081116',6);
+        stroke(rankChevron,ready?(zombie?GREEN:GOLD):'#82939a',3);
+        g.translate(0,6);
+      }
+      g.restore();
     }
     for(const u of visible){
       if(u.team==='merc'&&u.hp>0&&u.hp<u.max)wounded.push(u);
