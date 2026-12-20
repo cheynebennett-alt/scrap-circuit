@@ -1,12 +1,17 @@
 // Tactical mode fits a body to two tiles. True size follows the full growth
 // multiplier even when a single sprite would cover the map.
 function fieldBodyScale(u,trueSize=false){
-  const shape=u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
+  const shape=u.boss?1.8:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
   const size=u.scale||1;
   return shape*(trueSize?size:Math.min(2,size));
 }
 const fieldRankY=u=>-Math.round(17*fieldBodyScale(u)+7);
 const fieldBarY=u=>Math.round(17*fieldBodyScale(u)+2);
+// Both the tracer and the recoiling barrel use the same local mounts.
+function mechMuzzle(side,angle,fire){
+  const reach=13-2*fire,dx=Math.cos(angle),dy=Math.sin(angle);
+  return {x:12*side*dy+reach*dx,y:-2-11*side*dx+reach*dy};
+}
 
 // Hand-inked field units. Cache the painted layers once per silhouette. Limbs,
 // heads, recoil, attack, conversion and rank move independently in world space.
@@ -528,6 +533,83 @@ const drawActor = (() => {
     // Uneven weight transfer leaves the trailing foot behind a little longer.
     return .8*Math.sin(gait.phase+.28*Math.sin(gait.phase));
   }
+  // The mech has an independent gait, a stabilised cockpit, and a cannon on
+  // each shoulder. Cache the steelwork and animate only its joints and lights.
+  function mechArt(){
+    if(art.has('mech'))return art.get('mech');
+    const red='#f33e27',dark='#981d24',steel='#7394a5',edge='#d3faff';
+    const foot=paint('mechFoot',-6,-7,13,14,(_,p,d)=>{
+      p('M-2 -6H4V-2L5 1V5H-5V1L-2 -2Z','#3c5368',1.8);
+      p('M-4 1H4V4H-4Z',steel);
+      p('M-4 1H4V2.5H-4Z',edge);
+      p('M-1 3H2V5H-1Z',ink);
+      d(1,-2,2.2,'#ff8830',1.1);
+    });
+    const frame=paint('mechFrame',-21,-18,42,32,(c,p,d)=>{
+      p('M-10 -8H10V4L5 10H-5L-10 4Z','#3b5066',2.3);
+      p('M-6 6L0 8L6 6L4 9H-4Z','#93b3c0');
+      for(const side of [-1,1]){
+        c.save();c.scale(side,1);
+        p('M7 -6V-15H12V-7Z',steel,1.7);
+        p('M8 -14H11V-12H8Z',bone);
+        p('M6 -10L10 -12H15L18 -8V3L14 6H8L6 -1Z',dark,2);
+        p('M8 -9L11 -11H15L17 -8V-5H8Z',red);
+        p('M10 -10L11 -11H15L16 -9H9Z','#ffca8d');
+        p('M8 1H17L14 5H9Z','#ffae27');
+        p('M10 1H12L10 5H8ZM14 1H16L14 5H12Z',ink);
+        d(12,-3,5,'#536a81',1.6);
+        d(12,-3,3.2,ink);
+        c.restore();
+      }
+    });
+    const gun=paint('mechGun',-6,-6,22,12,(_,p,d)=>{
+      p('M-2 -3H8L9 -4H13V4H9L8 3H-2Z','#304a61',1.8);
+      p('M0 -2H8V-1H0ZM9 -3H12V-1H9Z',edge);
+      p('M4 -1H8V1H4Z',ink);
+      p('M9 -1H12V3H9Z',steel);
+      p('M12 -2H13V2H12Z','#ff8424');
+      d(-.5,0,3.9,steel,1.6);d(-.5,0,2,ink);d(-.5,0,1,'#ffca5c');
+    });
+    const hull=paint('mechHull',-12,-17,24,29,(_,p,d)=>{
+      p('M-9 -9L-5 -14H5L9 -9V2L4 8H-4L-9 2Z',dark,2.2);
+      p('M-8 -8L-5 -13H5L8 -8V-2L4 6H-4L-8 -2Z',red);
+      p('M-8 -8L-5 -13H5L7 -10H-4L-8 -5Z','#ffac76');
+      p('M-2 -14H2L3 -10H-3Z',bone);
+      p('M-8 -9L0 -7L8 -9L6 -3L0 -1L-6 -3Z',ink,1.2);
+      p('M-6 -7L0 -6L6 -7L4 -5L0 -4L-4 -5Z','#ff5435');
+      p('M-8 -2L-5 0L-3 5L-8 2ZM8 -2L5 0L3 5L8 2Z',steel);
+      d(0,3,5.4,steel,1.6);d(0,3,4,ink);d(0,3,3,'#ff8a1f');
+      d(0,3,1.7,'#ffffd9');
+    });
+    const result={foot,frame,gun,hull};art.set('mech',result);return result;
+  }
+  function drawMech(g,u,time){
+    const {foot,frame,gun,hull}=mechArt(),a=u.angle||0,fire=u.firing||0;
+    const gait=time&&u.moving?Math.sin(time*8):0,dx=Math.cos(a),dy=Math.sin(a);
+    g.fillStyle='#010711a8';g.beginPath();g.ellipse(0,10,16,6,0,0,tau);g.fill();
+    for(const s of [-1,1]){
+      foot(g,s*(7+gait*dx*2),10+s*gait*dy*2-Math.max(0,s*gait*2));
+    }
+    g.save();g.translate(0,-Math.abs(gait));frame(g);
+    for(const s of [-1,1]){
+      const mount=mechMuzzle(s,a,0);
+      g.save();g.translate(mount.x,mount.y);g.rotate(a);gun(g,-13-2*fire,0);g.restore();
+    }
+    // Leave the central optic visible even when the far gun crosses it.
+    g.translate(dx*.88,dy*.8);hull(g);
+    g.fillStyle='#fffcde';g.fillRect(-1.6+dx*2.8,-6.5,3.2,2.2);
+    const charging=u.protection>0;
+    g.save();g.translate(0,3);
+    const brightness=.38+.07*Math.sin(time*(charging?7:4));
+    g.scale(brightness,brightness);
+    unitHalo(charging?'mechShield':'mechHeat',charging?'#32f8ffff':'#ff7522e0')(g);
+    g.fillStyle='#fffde3';g.beginPath();g.arc(0,0,4,0,tau);g.fill();g.restore();
+    if(u.flash>0){
+      g.globalAlpha*=Math.min(.8,u.flash);
+      unitHalo('hit','#ffffefff')(g);
+    }
+    g.restore();
+  }
   function drawActor(g,u,time,deferOverlay=false,trueSize=false){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
     const witch=z&&kind==='medic', bomber=z&&kind==='grenadier', scout=kind==='scout';
@@ -536,7 +618,7 @@ const drawActor = (() => {
     const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=fieldBodyScale(u,trueSize);
-    const layers=make(kind,z),tr=z&&u.traits;
+    const layers=u.boss?null:make(kind,z),tr=z&&u.traits;
     const role=typeof roles==='undefined'?null:roles[kind], mutations=role?.mutations;
     // Composite oversized actors once at a fixed resolution. Opacity can
     // then be applied to the whole body without making its layers show
@@ -554,6 +636,9 @@ const drawActor = (() => {
     g.save();
     if(giant){g.translate(giantSide/2,giantSide/2);g.scale(giantDensity,giantDensity)}
     else{g.translate(u.x,u.y);g.scale(size,size)}
+    if(u.boss){
+      drawMech(g,u,time);
+    }else{
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
     if(z&&u.burn>0){
       unitHalo('burnGlow','#ff4614fa')(g);
@@ -643,6 +728,7 @@ const drawActor = (() => {
       g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
       g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()
     }
+    }
     g.restore();
     if(giant){
       const radius=64*size;
@@ -664,7 +750,8 @@ const drawActor = (() => {
     g.fillStyle=ink;g.beginPath();g.arc(0,0,17,0,tau);g.fill();
     g.strokeStyle=z?lime:amber;g.lineWidth=2;g.stroke();
     if(Math.cos(u.angle||0)<0)g.scale(-1,1);
-    g.scale(1.28,1.28);make(u.kind,z).face(g);
+    if(u.boss)mechArt().hull(g);
+    else{g.scale(1.28,1.28);make(u.kind,z).face(g)}
     g.restore();
   };
   // Anchor timers and indicators near the unit centre even in true size.
@@ -679,7 +766,15 @@ const drawActor = (() => {
   };
   // Keep digits independent of the pose, recoil and rank multiplier.
   drawActor.rank=(g,u,y=u.y+fieldRankY(u))=>{
-    g.save();g.translate(u.x,y);badge(g,u.star,0);g.restore();
+    g.save();g.translate(u.x,y);
+    if(u.boss){
+      const left=Math.min(6,String(u.star).length)*4;
+      g.fillStyle=ink;g.fillRect(-54-left,-10,108+2*left,20);
+      g.fillStyle='#ff543d';g.fillRect(-54-left,-10,5,20);g.fillRect(49+left,-10,5,20);
+      g.font='bold 15px sans-serif';g.fillStyle=bone;g.textAlign='center';g.textBaseline='middle';
+      g.fillText('MECH',-21-left,1);g.translate(23,0);
+    }
+    badge(g,u.star,0);g.restore();
   };
   return drawActor;
 })();
@@ -688,14 +783,18 @@ const drawActor = (() => {
 // Draw them above combat effects. At zero HP the countdown takes their place.
 function drawMercHealth(g,u,scale,ox,oy){
   const z=u.team==='zombie';
-  const w=Math.max(12,Math.round(30*Math.min(1.35,fieldBodyScale(u))*scale)),h=Math.max(2,Math.round(4.5*scale));
+  const w=Math.max(12,Math.round((u.boss?88:30*Math.min(1.35,fieldBodyScale(u)))*scale)),h=Math.max(2,Math.round((u.boss?8:4.5)*scale));
   const border=Math.max(1,Math.round(1.5*scale));
   const x=Math.round(ox+u.x*scale-w/2),y=Math.round(oy+(u.y+fieldBarY(u))*scale);
   const ratio=u.hp/u.max,remaining=Math.max(1,Math.round(w*ratio));
   g.fillStyle='#050f13';g.fillRect(x-border,y-border,w+border*2,h+border*2);
   g.fillStyle='#47252a';g.fillRect(x,y,w,h);
-  g.fillStyle=u.flash>.59?'#fff3ce':z?'#c1ff24':ratio<=.35?'#ff503d':'#ffb34b';
+  g.fillStyle=u.flash>.59?'#fff3ce':z?'#c1ff24':u.boss?'#ff5940':ratio<=.35?'#ff503d':'#ffb34b';
   g.fillRect(x,y,remaining,h);
+  if(u.boss){
+    g.fillStyle='#ffdf96';g.fillRect(x,y,remaining,Math.max(1,Math.round(h*.24)));
+    g.fillStyle='#151923';for(let n=1;n<5;n++)g.fillRect(x+Math.round(w*n/5),y,border,h);
+  }
   if(u.exposed){
     // The lime edge travels with the remaining HP while gas is actively draining it.
     const tip=Math.min(remaining,Math.max(1,Math.round(3*scale)));

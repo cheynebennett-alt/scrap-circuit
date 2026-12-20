@@ -4,7 +4,7 @@ const reactionLife={
   arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
-  signature:.62,chain:.98
+  signature:.62,chain:.98,mech:1.18,wreck:.85,claw:.23
 };
 // Keep area effects on the visible side of cover. Use the same occlusion
 // mask for the Witch aura, Brute shockwave and Plague Bomber detonation.
@@ -138,12 +138,17 @@ class View{
       if(e.n<3)return;
       this.fx=this.fx.filter(old=>old.key!=='chain');
     }
-    if(e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
+    if(e.key==='mech'||e.key==='wreck'||e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
-      e.floor=['smash','plague','miasma','sprint','entry','signature'].includes(e.key);
+      if(e.key==='mech'){
+        // Bound the visual load independently from the number consumed.
+        const packs=e.packs||[];
+        e.packs=packs.length<=36?packs:Array.from({length:36},(_,i)=>packs[Math.floor(i*packs.length/36)]);
+      }
+      e.floor=['mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
       if(e.key==='signature'){
         // Keep big, multi-target casts compact and clip from the impact,
         // not the caster. Build one occlusion path for the whole effect.
@@ -197,6 +202,63 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'claw':{
+          // A tapered sickle follows the strike, then splits into three
+          // scratches. Its curve stays distinct from a straight gun tracer.
+          const reach=l*(reduce?1:Math.min(1,.65+a*2));
+          const bow=Math.min(35,reach*.34),start=Math.min(22,reach*.22);
+          g.beginPath();g.moveTo(start,0);
+          g.quadraticCurveTo(reach*.56,-bow,reach,0);
+          g.quadraticCurveTo(reach*.65,-bow+14,start,0);
+          g.closePath();g.strokeStyle='#142c1d';g.lineWidth=3;g.stroke();
+          g.fillStyle='#bcff34';g.fill();
+          g.translate(reach,0);g.rotate(1.42);
+          for(let i=-1;i<=1;i++){
+            g.save();g.translate(-i*4,i*6);g.scale(.81,.74);
+            stroke(blades,'#092115',4);g.fillStyle='#edff98';g.fill(blades);
+            g.restore();
+          }
+          break;
+        }
+        case 'mech':{
+          // Pack transfer is atomic in the simulation. These are short-lived
+          // copies, so they never show up as targets or move actual pickups.
+          const radius=70+72*(1-(1-a)**3);
+          disk(cx,radius,'#ff5c1915','#ff7940',4);
+          for(let i=0;i<8;i++){
+            g.rotate(TAU/8);
+            line(radius-14,-9,radius,0,'#ffce74',4);
+            line(radius,0,radius-14,9,'#ffce74',4);
+          }
+          for(let i=0;i<e.packs.length;i++){
+            const p=e.packs[i],x=p.x-e.x,y=p.y-e.y;
+            const progress=reduce?.5:clamp((a-.035*(i%6))*1.5,0,1);
+            if(progress>=1)continue;
+            const k=1-progress**2;
+            line(x,y,0,0,'#19110b95',5);line(x,y,0,0,'#ffad46a9',2);
+            line(x*k,y*k,x*Math.max(0,k-.13),y*Math.max(0,k-.13),'#fff7a6',4);
+            if(!reduce)pack(x*k,y*k);
+          }
+          break;
+        }
+        case 'wreck':{
+          // Fling out the broken plates separately from the bright core.
+          const k=1-(1-a)**3;
+          disk(cx,38+72*k,'#e3471822','#ff6538',4);
+          glow(cx,116-a*40,'#ff5519');
+          disk(cx,44*(1-a),'#ffd069','#ff9241',6);
+          disk(cx,27*(1-a),'#fffac9');
+          for(let i=0;i<14;i++){
+            g.rotate(TAU/14);
+            const d=28+k*(34+(i*17)%63);
+            line(d*.52,0,d,0,i%2?'#ff8b32':'#ffdf84',3);
+            g.save();g.translate(d,0);g.rotate(i+4*a);
+            g.fillStyle='#08101a';g.fillRect(-6,-5,12,10);
+            g.fillStyle=i%2?'#ec4430':'#aac8ce';g.fillRect(-4,-3,8,5);
+            g.restore();
+          }
+          break;
+        }
         case 'signature':{
           const infected=e.side==='zombie',color=e.color||(infected?GREEN:GOLD);
           const mark=(signatureMarks[e.kind]||signatureMarks.rifle)[infected?1:0];
@@ -442,10 +504,11 @@ class View{
       }
       disk(p,6,'#d6f65f','#48642e');disk(p,2,'#ffffff');
     }
-    for(let p of b.packs)if(!p.used){
-      g.save();g.translate(p.x,p.y+Math.sin(t*3)*2);g.fillStyle='#081213';g.fillRect(-14,-11,28,22);g.fillRect(-7,-15,14,5);
+    const pack=(x,y)=>{
+      g.save();g.translate(x,y);g.fillStyle='#081213';g.fillRect(-14,-11,28,22);g.fillRect(-7,-15,14,5);
       g.fillStyle=GOLD;g.fillRect(-11,-8,22,16);g.fillStyle='#54381c';g.fillRect(-9,-1,18,3);g.fillRect(-3,-4,6,9);g.restore();
-    }
+    };
+    for(const p of b.packs)if(!p.used)pack(p.x,p.y+Math.sin(t*3)*2);
     for(const p of b.traps){
       if(p.life<=0)continue;
       const armed=p.arm<=0,edge=p.hacked?hackPink:armed?ICE:'#8c9fa4';
@@ -489,6 +552,26 @@ class View{
       g.restore();
     }
     for(const {pad,amount} of inbound)if(amount)ring(pad,32+2*Math.cos(t*6),'#ff8752');
+    if(b.endless&&b.call&&(b.wave+1)%5===0){
+      const p=b.mechPoint(),remaining=clamp(until/3,0,1);
+      const r=76+(reduce?0:remaining*30);
+      g.save();g.translate(p.x,p.y);
+      const centre={x:0,y:0};
+      disk(centre,r,'#fb33161f','#4b171b',7);
+      disk(centre,r,null,'#ff653e',3);
+      g.beginPath();g.arc(0,0,r-9,-TAU/4,(remaining-.25)*TAU);
+      g.lineWidth=5;g.strokeStyle='#ffdb7c';g.stroke();
+      for(let i=0;i<4;i++){
+        g.rotate(TAU/4);g.save();g.translate(r+5,0);
+        for(const color of ['#140e12','#ff573d']){
+          g.beginPath();g.moveTo(10,-12);g.lineTo(-1,0);g.lineTo(10,12);
+          g.lineWidth=color==='#140e12'?10:5;g.strokeStyle=color;g.stroke();
+        }
+        g.restore();
+      }
+      g.restore();
+      label({x:p.x,y:p.y-r-22},'MECH IN '+Math.ceil(until)+'s','#ffb385',22);
+    }
     if(b.mark)ring(b.mark,33,ICE);
     const grenades=b.grenades||[];
     for(const p of grenades){
@@ -537,13 +620,17 @@ class View{
       for(const u of visible)if(u.scale>2)drawActor(g,u,t,true,true);
     }
     for(const u of visible){
-      if(u.scale>(b.trueSize?4:2)&&!u.incubate&&!u.protection)veteranRim(g,u);
+      if(!u.boss&&u.scale>(b.trueSize?4:2)&&!u.incubate&&!u.protection)veteranRim(g,u);
       if(u.protection>0){
         // Timers use simulation seconds. The ring stays behind the squad so
         // that overlapping shields never cover neighbouring faces or ranks.
         const r=23*fieldBodyScale(u);
         const seconds=Math.ceil(u.protection);
-        const fraction=clamp((reduce?seconds:u.protection)/3,0,1);
+        const fraction=clamp((reduce?seconds:u.protection)/(u.boss?5:3),0,1);
+        if(u.boss){
+          g.save();g.setLineDash([r*.34,r*.18]);g.lineDashOffset=-t*18;
+          disk(u,r+6,'#32d9ff18','#8bf5ffac',3);g.restore();
+        }
         disk(u,r,'#49edff18','#031d28',5.5);
         disk(u,r,null,'#276174',2);
         g.beginPath();g.arc(u.x,u.y,r,-TAU/4,TAU*(fraction-.25));
@@ -553,7 +640,7 @@ class View{
     }
     // Draw every readiness marker underneath the fighters. In a crowded lane
     // a chevron may disappear, but never another unit's rank or health bar.
-    for(const u of visible)if(u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
+    for(const u of visible)if(!u.boss&&u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
       const zombie=u.team==='zombie',ready=!(u.signatureCD>0);
       const offset=fieldBarY(u)+10;
       g.save();g.translate(u.x,u.y+offset);
@@ -566,10 +653,10 @@ class View{
     }
     for(const u of visible){
       const size=fieldBodyScale(u);
-      if(u.hp>0&&u.hp<u.max)wounded.push(u);
+      if(u.hp>0&&(u.hp<u.max||u.boss))wounded.push(u);
       if(u.team==='zombie'&&b.surge)glow(u,36*size,'#f1ff4d');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
-      if(u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
+      if(!u.boss&&u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
         g.save();g.translate(u.x,u.y);g.scale(size,size);
         stroke(guardHex,'#0a274a',5);stroke(guardHex,'#73cfff',2.5);g.restore();
       }
@@ -613,6 +700,24 @@ class View{
         }
         line(start,0,start+(front-start)*.74,0,'#fff69d',5);
         g.restore();
+      }else if(e.boss&&e.tx!==undefined){
+        const angle=e.angle??Math.atan2(e.ty-e.y,e.tx-e.x);
+        const side=e.barrel||1;
+        const body=fieldBodyScale(e,b.trueSize&&e.scale<=6);
+        const mount=mechMuzzle(side,angle,1-age);
+        const x=e.x+mount.x*body,y=e.y+mount.y*body;
+        line(x,y,e.tx,e.ty,'#ff3a1966',10);
+        line(x,y,e.tx,e.ty,'#ff8134',5);
+        line(x,y,e.tx,e.ty,'#fff9cc',2);
+        disk({x:e.tx,y:e.ty},5+age*7,'#fff2b5','#ff5439',2);
+        if(!reduce){
+          glow({x,y},25,'#ff700e');
+          g.save();g.translate(x,y);g.rotate(angle);
+          const s=1-age;
+          for(const d of [-1,1])line(0,0,12*s,13*s*d,'#ffb94d',5*s);
+          line(0,0,s*30,0,'#fff5c7',7*s);
+          g.restore();
+        }
       }else if(e.tx!==undefined){
         const c=e.key==='sniper'?ICE:'#ffce67';
         line(e.x,e.y,e.tx,e.ty,c+'56',7);line(e.x,e.y,e.tx,e.ty,c,2.7);
@@ -643,7 +748,7 @@ class View{
     // from the hexagonal Bulwark charge above the merc's armour.
     const placed=[];
     for(const {u,r,seconds} of protectedUnits){
-      const size=clamp(.47/this.s,.85,1.18);
+      const size=u.boss?1.62:clamp(.47/this.s,.85,1.18);
       const spot=shieldSpot(u,r,visible,placed,this.badges.get(u));
       this.badges.set(u,spot.slot);placed.push(spot);
       g.save();g.translate(spot.x,spot.y);g.scale(size,size);
@@ -718,21 +823,21 @@ class View{
     }
     // Draw rank and HP last. Neither a bigger neighbour nor a point-blank
     // explosion should conceal the difference between 3 and 200 stars.
-    const occupied=wounded.map(u=>({x:u.x,y:u.y+fieldBarY(u)+2,h:5}));
+    const occupied=wounded.map(u=>({x:u.x,y:u.y+fieldBarY(u)+2,h:u.boss?9:5,w:u.boss?44:21}));
     if(b.trueSize)for(const u of visible)if(u.scale>6)drawActor.marker(g,u);
     for(const u of visible)if(u.incubate>0){
       drawActor.countdown(g,u);
       occupied.push({x:u.x,y:u.y-20*fieldBodyScale(u),h:9});
     }
-    for(const u of visible)if(u.star>0&&!u.incubate&&!u.dead){
-      const base=u.y+fieldRankY(u);
+    for(const u of visible)if((u.boss||u.star>0)&&!u.incubate&&!u.dead){
+      const base=u.y+fieldRankY(u)-(u.boss?4:0),w=u.boss?62:21;
       let y=base;
       for(let i=0;i<2;i++){
-        if(!occupied.some(p=>Math.abs(p.x-u.x)<42&&Math.abs(p.y-y)<p.h+8))break;
+        if(!occupied.some(p=>Math.abs(p.x-u.x)<(p.w||21)+w&&Math.abs(p.y-y)<p.h+8))break;
         if(oy+(y-24)*scale<25*this.dpr)break;
         y-=16;
       }
-      occupied.push({x:u.x,y,h:8});
+      occupied.push({x:u.x,y,h:u.boss?10:8,w});
       drawActor.rank(g,u,y);
     }
     g.resetTransform();

@@ -15,7 +15,7 @@ class SoundTrack {
     const skills = { arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
       frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7,
       plague:.4, smash:.39, sprint:.37, rend:.34, miasma:.68, hex:1.25, entry:.85,
-      signature:.44, chain:.18 };
+      signature:.44, chain:.18, mech:1.2, wreck:.6 };
     this.skills = new Set(Object.keys(skills));
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
       grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
@@ -129,7 +129,7 @@ class SoundTrack {
       return;
     }
     // Preserve headroom for danger cues even during a crowded firefight.
-    const danger = name === 'grenade' || name === 'blast';
+    const danger = name === 'grenade' || name === 'blast' || name === 'mech' || name === 'wreck';
     const skill = this.skills.has(name);
     const combat = danger || skill || ['rifle','heavy','sniper','flame','ignite','trap','snare','death','bite','turn','pickup','breach'].includes(name);
     if (combat && this.mode === 'pause') return;
@@ -510,6 +510,24 @@ class SoundTrack {
           tone(t,.124,.094,442-i*43,281-i*26,.002,3.9,2.43,1.06);
         }
         hiss(.05,.236,.19,1046,.76,.049,2.4);
+        break;
+      case 'mech':
+        // Two clamps seat, then the core spins up and the lock engages.
+        tone(0,.84,.38,156,34,.003,3.6,1.7,.84);
+        for(const t of [0,.135]){
+          hiss(t,.19,.34,1120,.87);
+          tone(t,.28,.15,330,82,.003,4,2.33,1.5);
+        }
+        tone(.18,1.24,.135,63,368,.27,1.3,1.48,.56);
+        tone(1.05,.34,.11,730,727,.008,3,2,.6);
+        hiss(1.08,.39,.24,1630);
+        break;
+      case 'wreck':
+        hiss(0,.77,.55,534,.67);
+        tone(.01,.85,.32,148,34,.009,3.1,2,.93);
+        tone(.04,.68,.13,672,63,.009,3,2.67,1.8);
+        for(const t of [.19,.31,.54])hiss(t,.18,.23,2900-2200*t,1.14);
+        chime(.62,554,.18,.18);chime(.76,831,.23,.19);
         break;
       case 'wave':
         tone(0,.77,.172,220,137,.04,2.2,1,.96);

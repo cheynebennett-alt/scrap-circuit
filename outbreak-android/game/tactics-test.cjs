@@ -63,10 +63,12 @@ for(const wave of [1,2,5,10,15]){
   const b=new Battle(6);
   b.units=[];b.refresh();b.wave=wave-1;b.time=b.next;b.reinforcements();
   const {arrival,amount}=b.call;b.time=arrival;b.reinforcements();
-  assert.equal(b.mercs.length,amount);
+  const squad=b.mercs.filter(m=>!m.boss);
+  assert.equal(squad.length,amount);
+  assert.equal(b.mercs.length-squad.length,Number(wave%5===0));
   assert.equal(b.events.filter(e=>e.key==='entry').length,4);
-  assert.ok(b.mercs.every(m=>m.protection===3));
-  const leader=b.mercs[0];
+  assert.ok(squad.every(m=>m.protection===3));
+  const leader=squad[0];
   if(wave===1)assert.equal(leader.star,0);
   else assert.ok(leader.star>=(wave%5===0?5:2));
   assert.equal(b.events.find(e=>e.key==='wave').elite,wave%5===0);

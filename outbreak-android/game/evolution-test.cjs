@@ -178,7 +178,7 @@ function pair(trait,distance) {
   const reinforcements=b.units.slice(oldCount);
   assert.ok(reinforcements.length>0 && reinforcements.every(u=>u.star>5));
 
-  const [z,donor]=reinforcements;
+  const [z,donor]=reinforcements.filter(m=>!m.boss);
   for(const m of [z,donor]){m.protection=0;m.entry=null} // Mature recruits.
   b.promote(donor,53-donor.star);
   b.units=[z,donor];

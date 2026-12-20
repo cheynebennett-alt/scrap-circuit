@@ -4,12 +4,18 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug107` | 0.107-debug · 107 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.107 · 107 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug108` | 0.108-debug · 108 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.108 · 108 | Unsigned unless a private upload key is supplied |
 
-The v107 preview has its own package and saves so v96 through v106 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v108 preview has its own package and saves so v96 through v107 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Veteran growth in v107
+## Lockdown in v108
+
+Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
+
+Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts with one star per wave and immediately consumes all unclaimed equipment packs, gaining their combined stars. Fresh drops count. Zombie essence and equipment dropped later remain on the map. The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. Destroying the machine grants 500 points and leaves its rank in essence. It cannot turn into a zombie.
+
+## Veteran growth in v108
 
 Both teams gain 10% of base HP, damage, class power and size per star. The multiplier is 1 + stars / 10, including after 5★. A 3★ unit gets 1.3× and a 200★ unit gets 21×. Level-ups give the extra HP immediately. A 200★ Walker without lab armour has 3,339 HP. A 200★ Runner has 1,795.5 HP.
 
@@ -21,7 +27,7 @@ Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-rec
 
 ## Class signatures and chains
 
-At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Class-exclusive random rolls still happen at every star. A conversion clears the merc ability and its cooldown. Every signature starts with a five-second cooldown at 2★ and approaches three seconds at higher ranks. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
+At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Class-exclusive random rolls still happen at every star. A conversion clears the merc ability and its cooldown. The signature cooldown is five seconds divided by the star multiplier, giving 2.5 seconds at 10★ and 1 second at 40★. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
 
 | Merc | Signature | Zombie | Signature |
 | --- | --- | --- | --- |
@@ -35,13 +41,13 @@ At 2★ each class unlocks an automatic signature when it attacks with a suitabl
 
 A new conversion within four seconds of the previous one keeps the chain alive. The third turn and every third turn thereafter give one extra DNA at the end of the run and remove up to two seconds from both Bloom and Surge cooldowns. The meter tracks game time and freezes on pause.
 
-The first wave brings ordinary recruits. Starting with wave two, a specialist joins each wave. Every fifth Lockdown wave has an elite leader. All entrants keep their three seconds of protection. The two optional medal goals scale from 55 seconds and six losses in Intake Depot to 80 seconds and 16 losses in The Citadel.
+The first wave brings ordinary recruits. Starting with wave two, a specialist joins each wave. Every fifth Lockdown wave has an elite leader. Fighters arriving through the doors keep their three seconds of protection. The two optional medal goals scale from 55 seconds and six losses in Intake Depot to 80 seconds and 16 losses in The Citadel.
 
 Pathfinding now distinguishes visible local threats from opponents behind walls. Mercs check their firing line again after moving. Movement penalties apply when collecting gear.
 
 ## Class evolution and reinforcements
 
-In v107, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v108, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. A 4.2-second grenade warning gives even Brutes time to leave the blast circle with a prompt Rally.
 
@@ -57,9 +63,9 @@ Every star adds current and maximum HP to both mercs and zombies. Each star adds
 
 Rank resistance reduces incoming damage by `30 × stars / (stars + 10)` percent, including hits, fire, gas and explosions. At five stars a Rifleman has 150 HP and takes 10% less damage. Resistance uses the unit’s current stars, including after conversion. Class armour and Surge apply independently. Tap a ranked unit in Mercs or Horde to inspect its star bonuses.
 
-Rank also improves reload times and the bite rate of Runners, Plague Bombers and Carriers. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
+Each star adds 10% of the base firing, biting and class ability recharge rates. The time between uses is the original interval divided by the star multiplier. Existing cooldown progress carries through promotion. Status durations, conversion, shields and player command cooldowns keep their own timers. Larger zombies gain melee reach with a clear line of sight. Long strikes leave green claw trails. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
 
-Each completed radio call splits its squad across the four exterior doors. The countdown shows how many mercs will arrive at each door. Defeat the caller before the countdown ends to cancel the entire wave. The game waits for four free spaces before announcing the next squad.
+Each completed radio call splits its squad across the four exterior doors. The countdown shows how many mercs will arrive at each door. Defeat the caller before the countdown ends to cancel the entire wave. The game waits for one free space per door and an additional space on a boss wave.
 
 ## Build on a development machine
 
@@ -94,7 +100,7 @@ node game/test.cjs
 python3 game/pack.py
 ```
 
-Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
+Run `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 
