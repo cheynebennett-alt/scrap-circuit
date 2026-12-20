@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080f10">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Outbreak Protocol · v96</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="rough" x="-10%" y="-15%" width="120%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".27 .55" seed="19" numOctaves="3" result="grit"/>
+<feColorMatrix in="grit" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5 0 0 0 -1.36" result="ink"/>
+<feComposite in="SourceGraphic" in2="ink" operator="in"/>
+</filter>
+</defs></svg>
+<main id="home">
+<div class="poster"></div><div class="ashes" id="ashes"></div>
+<div class="homebar">
+<div class="badge"><i data-i="bio"></i>OP <b> / </b> V96</div>
+<div class="grow"></div>
+<button class="currency" data-a="lab"><i data-i="dna"></i><span id="bank">0</span> DNA</button>
+<button class="square" data-a="settings" aria-label="Settings"><i data-i="settings"></i></button>
+</div>
+<div class="base">
+<div class="logo" aria-label="Outbreak Protocol">
+<div class="word">OUTBREAK</div>
+<div class="under"><span></span>PROTOCOL<span></span></div>
+</div>
+<div class="controls">
+<button class="select" data-a="sectors"><div class="sig"><i data-i="map"></i></div><div class="left"><small id="mode"></small><strong id="sector"></strong></div><div class="grow"></div><div id="stars"></div><i data-i="next"></i></button>
+<button class="attack" data-a="start"><i data-i="bio"></i><span id="startLabel">START OUTBREAK</span><i data-i="run"></i></button>
+<div class="foot"><button data-a="lab"><i data-i="flask"></i>Mutation lab<span id="flag"></span></button><button data-a="guide"><i data-i="book"></i>Field guide</button></div>
+</div></div>
+</main>
+<section id="game" hidden>
+<div class="hud">
+<button class="square" data-a="pause" aria-label="Pause"><i data-i="pause"></i></button>
+<div class="col"><small>HORDE</small><strong class="lime" id="horde">0</strong></div>
+<div class="col"><small>TURNING</small><strong class="aqua" id="turning">0</strong></div>
+<div class="col"><small>MERCS</small><strong class="orange" id="mercs">16</strong></div>
+<div class="col timer"><small id="wave">WAVE 01</small><strong id="clock">00:20</strong></div>
+<button class="square" data-a="speed" id="speed" aria-label="Change game speed">1×</button>
+</div>
+<div id="arena">
+<canvas id="cv" aria-label="Facility tactical map. Tap a location to aim."></canvas>
+<div class="micro"><span id="mapName"></span><span id="elapsed"></span></div>
+<div id="toast" role="status"></div>
+<div class="zoom"><button class="square" data-a="zoom" id="zoom" aria-label="Zoom map"><i data-i="zoom"></i></button></div>
+</div>
+<div id="toolbar">
+<div id="plan">
+<div class="brief"><small class="lime" id="deployInfo">INITIAL CLOUD</small><strong id="hint">Tap a group of mercs to aim</strong></div>
+<button data-a="deploy" class="attack" id="deploy"><i data-i="bio"></i>Deploy gas</button>
+</div>
+<div id="fight" hidden>
+<div id="cmdline"><span id="instructions">Hunting mercs</span><span id="points">0 PTS</span></div>
+<div id="commands"></div>
+</div>
+</div>
+</section>
+<div id="shade" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+<template id="ofl"><pre><!--CREDITS--></pre></template>
+<script>'use strict';
+(()=>{
+/*GAME*/
+})();
+</script>
+</body></html>

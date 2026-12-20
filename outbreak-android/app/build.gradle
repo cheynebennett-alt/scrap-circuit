@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Supply these only to a private release build. No keys are bundled in source.
+def signingEnv = [
+    store: System.getenv('OUTBREAK_KEYSTORE'),
+    storePass: System.getenv('OUTBREAK_STORE_PASSWORD'),
+    aliasName: System.getenv('OUTBREAK_KEY_ALIAS'),
+    keyPass: System.getenv('OUTBREAK_KEY_PASSWORD')
+]
+def signRelease = signingEnv.values().every { it }
+if (!signRelease && signingEnv.values().any { it }) {
+    throw new GradleException('Set all four Outbreak signing variables or leave all unset.')
+}
+
+android {
+    namespace 'au.com.cheynebennett.outbreakprotocol'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'au.com.cheynebennett.outbreakprotocol'
+        minSdk 26
+        targetSdk 36
+        versionCode 96
+        versionName '0.96'
+    }
+
+    signingConfigs {
+        if (signRelease) {
+            upload {
+                storeFile rootProject.file(signingEnv.store)
+                storePassword signingEnv.storePass
+                keyAlias signingEnv.aliasName
+                keyPassword signingEnv.keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            if (signRelease) {
+                signingConfig signingConfigs.upload
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+def packagedGame = layout.projectDirectory.file('src/main/assets/index.html')
+tasks.register('verifyPackagedGame') {
+    inputs.file(packagedGame)
+    doLast {
+        def page = packagedGame.asFile.getText('UTF-8')
+        if (!(page =~ /(?i)canvas\b/) || !page.contains('gameBack') || !page.contains('gamePause')) {
+            throw new GradleException('Expected the complete game, including Android lifecycle callbacks.')
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'verifyPackagedGame' }

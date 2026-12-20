@@ -1,0 +1,57 @@
+# Outbreak Protocol for Android
+
+The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/src/main/res/drawable-nodpi/mark.png`. Builds package these two files directly and require no web server. The Android host uses the installed Android System WebView with hardware acceleration. No Internet permission, accounts, advertising or analytics SDKs are included.
+
+| Build | Application ID | Version | Intended use |
+| --- | --- | --- | --- |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug` | 0.96-debug · 96 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.96 · 96 | Signed Google Play candidate |
+
+A separate standalone preview, if supplied, uses the .preview suffix. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+
+## Build on a development machine
+
+Use JDK 17, Android SDK Platform 36, SDK Build Tools 35.0.0 and current Android SDK Platform Tools. Set `JAVA_HOME` and `ANDROID_HOME` or configure the SDK in Android Studio. The minimum device version is Android 8.0 (API 26). Use an updated Android System WebView.
+
+From the folder containing `settings.gradle`, run one of these commands.
+
+```sh
+# Python 3 downloads and verifies Gradle 8.13 on the first run
+python3 build.py
+
+# Equivalent if Gradle 8.13 is already on your PATH
+gradle --no-daemon :app:lint :app:assembleDebug :app:bundleRelease
+```
+
+On Windows use `py -3 build.py`. An initial build needs internet access to fetch build dependencies. To generate the standard Gradle wrapper before opening the project in Android Studio, run `python3 build.py wrapper --gradle-version 8.13 --gradle-distribution-sha256-sum 20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78`.
+
+| Path | Output |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | Installable debug build after a successful build |
+| `app/build/outputs/bundle/release/app-release.aab` | Unsigned by default |
+| `app/build/reports/` | Android lint reports |
+
+For an attached USB debugging device, run `adb install -r app/build/outputs/apk/debug/app-debug.apk`. The equivalent Gradle task is `python3 build.py :app:installDebug`.
+
+The optional manual Actions workflow expects this folder to be the repository root. It builds, checks the debug signature, compares packaged assets to source and retains outputs for seven days. It does not publish to a store or require a release key.
+
+## Sign a release privately
+
+Before creating the Play listing, confirm the application ID and choose a version code higher than any prior upload. Keep the upload keystore and passwords outside this project. Back them up securely.
+
+1. Open the project in Android Studio. Use **Build → Generate Signed Bundle / APK → Android App Bundle**.
+2. Use your existing upload key or create one for this app. Select the `release` variant.
+3. For a command-line build, set the four private environment variables `OUTBREAK_KEYSTORE` (absolute path), `OUTBREAK_STORE_PASSWORD`, `OUTBREAK_KEY_ALIAS` and `OUTBREAK_KEY_PASSWORD` in a secure local environment. Run `python3 build.py :app:bundleRelease`. Skip this step when signing in Android Studio.
+4. Run `jarsigner -verify -verbose -certs` against the resulting AAB and check the signer. Validate the bundle with `java -jar bundletool.jar validate --bundle=app/build/outputs/bundle/release/app-release.aab` using your local bundletool and actual output path.
+5. Use Play Console internal testing to test the delivered APKs. Complete device testing, content rating, privacy, store declarations and eligibility review before an approved launch.
+
+## Device checks
+
+- Launch in airplane mode, verify that all art, sound and controls load, and deploy the opening gas cloud.
+- Rotate mid-battle in both directions and check camera cutouts, gesture edges and the system bars. Verify that the mission stays in progress.
+- Use Back during combat and while a panel is open. Use Home or lock the phone. Verify that the game pauses and the battle waits for the player after returning.
+- Finish a mission, change a setting, close and relaunch. Check that saved progress and settings survive.
+- Play through several reinforcement waves on the target phone and an older supported device. Check for blocked controls, unstable frame timing and audio problems.
+- Test the separately signed release on the internal track. Verify that an update with an increased version code retains progress.
+
+The host calls `window.gamePause()` on pause. Back calls `window.gameBack()` and backgrounds the task if the game does not consume the action. The HTTPS base URL supplies only a stable local storage origin. The single-file build contains every playable resource.

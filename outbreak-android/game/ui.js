@@ -1,0 +1,333 @@
+const $=id=>document.getElementById(id);
+const signs={
+ bio:'M10 4a5 5 0 1 0 4 0M20 11a5 5 0 1 0-4 9M8 20a5 5 0 1 0-4-9M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 7l-2 2M18 7l2 2M10 19h4',
+ dna:'M4 2c0 10 16 10 16 20M20 2C20 12 4 12 4 22M6 5h12M6 19h12M9 9h6M9 15h6',
+ settings:'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M8 16v4',
+ map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
+ next:'M9 5l7 7-7 7',run:'M4 5l7 7-7 7M13 5l7 7-7 7',
+ flask:'M8 3h8M10 3v7l-6 9 1 2h14l1-2-6-9V3M7 15h10',
+ book:'M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v15',
+ pause:'M6 4h3v16H6zM15 4h3v16h-3z',
+ zoom:'M20.5 20.5L16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M7 10.5h7M10.5 7v7',
+ out:'M4 9h5V4M15 4v5h5M4 15h5v5M15 20v-5h5',
+ star:'M12 2l3 6.5 7 .8-5.1 5 1.4 7L12 18l-6.3 3.3 1.4-7-5.1-5 7-.8z',
+ close:'M5 5l14 14M19 5L5 19',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+ surge:'M14 2L4 14h7l-1 8 10-13h-7z',
+ rally:'M5 22V3l13 2-3 5 3 5-13-2',
+ hunt:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v6M12 17v6M1 12h6M17 12h6',
+ feed:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13M9 14q-1 3 2 4',
+ shell:'M12 2l8 4v6q-1 6-8 10-7-4-8-10V6zM12 7v10',
+ cloud:'M6 19a4 4 0 1 1 0-8 6 6 0 0 1 12-2 5 5 0 0 1 0 10zM10 14h4',
+ infinity:'M12 12C9 8 8 6 5 7c-5 1-4 10 1 10 4 0 8-10 12-10 5 0 6 9 1 10-3 1-5-2-7-5'
+};
+function svg(k){
+ return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="'+(k==='star'||k==='pause'?'currentColor':'none')+'" aria-hidden="true"><path d="'+signs[k]+'"/></svg>'
+}
+const icon=k=>'<i>'+svg(k)+'</i>';
+document.querySelectorAll('i[data-i]').forEach(el=>el.innerHTML=svg(el.dataset.i));
+const pad=n=>String(n).padStart(2,'0'),clock=n=>pad(Math.floor(n/60))+':'+pad(Math.floor(n%60));
+const stars=n=>[1,2,3].map(i=>'<i class="'+(n>=i?'lit':'')+'">'+svg('star')+'</i>').join('');
+const key='outbreak-protocol-v96',sound=new SoundTrack(),cv=$('cv');
+const data={dna:0,rank:[0,0,0,0,0,0],stage:0,best:0,record:0,music:true,fx:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,tier:{shell:0,pace:0,cloud:0,pulse:0}};
+let persistent=true;
+try{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(saved&&Array.isArray(saved.rank)&&saved.rank.length===6&&saved.tier){
+    for(let k in data)if(typeof saved[k]===typeof data[k]&&k!=='tier')data[k]=saved[k];
+    for(let k in data.tier)data.tier[k]=clamp(saved.tier[k]|0,0,4);
+    data.stage=clamp(data.stage|0,0,6);
+  }
+}catch{persistent=false}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{persistent=false}}
+function settings(){
+  sound.configure(data);document.body.classList.toggle('reduced',data.reduced);
+}
+for(let i=0;i<26;i++){
+  const el=document.createElement('span');
+  el.style.cssText='left:'+Math.random()*100+'%;animation-delay:-'+Math.random()*13+'s;animation-duration:'+(6+Math.random()*15)+'s';
+  $('ashes').append(el);
+}
+let b=null,v=null,aim=null,command='',speed=1,screen='',last=0,acc=0,lastHUD=0,toastUntil=0,toastColor=GREEN;
+let result=null,seed=0,modalFocus=null;
+const upgrades=[
+ ['shell','shell','Carapace','+13% base horde health per rank.'],
+ ['pace','run','Fast twitch','+6% horde speed per rank.'],
+ ['cloud','cloud','Wide release','+8 range for your opening cloud.'],
+ ['pulse','surge','Catalyst','Cut Surge by 1s and Bloom by 1.5s per rank.']
+];
+const choices=[
+ ['mist','cloud','Dense mist','Refresh Bloom now and expand its radius by 38%.'],
+ ['leech','feed','Leech','Every bite restores 46 health to the attacker.'],
+ ['rush','run','Stampede','Move 27% faster and refresh Surge now.']
+];
+const cost=k=>35+35*data.tier[k];
+function homeUI(){
+  let i=data.stage;
+  $('mode').textContent=i===6?'Endless  /  Best wave '+pad(data.best):'Campaign / '+pad(i+1)+' of 06';
+  $('sector').textContent=sectors[i][1];$('stars').innerHTML=i===6?icon('infinity'):stars(data.rank[i]);
+  $('startLabel').textContent=i===6?'Start lockdown':'Start outbreak';
+  $('bank').textContent=data.dna;$('flag').className=upgrades.some(([k])=>cost(k)<=data.dna&&data.tier[k]<4)?'active':'';
+}
+function scene(){
+  sound.scene(document.hidden?'hidden':!b?'menu':b.done?'end':screen?'pause':b.started?'battle':'plan');
+}
+function close(){
+  screen='';$('shade').hidden=true;last=0;acc=0;scene();
+  if(modalFocus&&modalFocus.isConnected)modalFocus.focus({preventScroll:true});
+  modalFocus=null;
+}
+function home(){
+  touches.clear();press=null;b=v=result=aim=null;command='';$('game').hidden=true;$('home').hidden=false;homeUI();close();
+}
+function button(a,label,style='secondary'){
+  return '<button data-a="'+a+'" class="'+style+'">'+label+'</button>'
+}
+function panel(k,eyebrow,title,body,canClose=true){
+  if(!screen)modalFocus=document.activeElement;
+  touches.clear();press=null;screen=k;scene();$('shade').hidden=false;
+  $('dialog').innerHTML='<div class="title"><div class="grow"><div class="over">'+eyebrow+'</div><h2 id="heading">'+title+'</h2></div>'+(canClose?'<button class="square" aria-label="Close" data-a="close">'+icon('close')+'</button>':'')+'</div><div class="content">'+body+'</div>';
+  $('dialog').querySelector('button')?.focus({preventScroll:true});
+}
+function levels(){
+  let html=sectors.map((r,i)=>{
+    let lock=i>0&&i!==6&&!data.rank[i-1];
+    return '<button class="tile '+(i===data.stage?'active':'')+'" data-a="level-'+i+'" '+(lock?'disabled':'')+'><span class="num">'+(i===6?icon('infinity'):pad(i+1))+'</span><div class="left grow"><strong>'+r[1]+'</strong><small>'+(i===6?'Endless · wave '+pad(data.best):r[4]+' mercs · radio '+r[5]+'s')+'</small></div>'+(lock?icon('lock'):i===6?icon('next'):'<div class="stars">'+stars(data.rank[i])+'</div>')+'</button>'
+  }).join('');
+  panel('sectors','Campaign + endless','Choose sector',html);
+}
+function lab(){
+  panel('lab',data.dna+' DNA available','Mutation lab','<p>Upgrade the entire horde for future outbreaks. Earn DNA from conversions and cleared sectors.</p>'+upgrades.map(([k,s,title,copy])=>{
+    const lv=data.tier[k],c=cost(k);
+    return '<button class="skill" data-a="buy-'+k+'" '+(lv>=4||data.dna<c?'disabled':'')+'>'+icon(s)+'<div class="left"><strong>'+title+'</strong><p>'+copy+'</p><div class="pips">'+[0,1,2,3].map(i=>'<b class="'+(i<lv?'full':'')+'"></b>').join('')+'</div></div><span>'+(lv===4?'MAX':c+' DNA')+'</span></button>';
+  }).join('')+button('close','Done','secondary'));
+}
+function guide(){
+  panel('guide','Outbreak Protocol / v96','Field guide',[
+    ['Deploy the cloud','Aim over a cluster of mercenaries, then press Deploy gas. Walls block the cloud. A bite or gas starts a five-second countdown. Turn every merc to win.'],
+    ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
+    ['Surge & Bloom','Surge boosts speed and reduces damage for four seconds. For a second cloud, select Bloom and tap a group. Interrupt a radio call by infecting the marked caller before the countdown expires.'],
+    ['Know your units','Riflemen become walkers. Snipers become runners. Heavies become brutes that smash doors. Flamethrowers become carriers that release gas when killed.'],
+    ['Veterans','White helmets are mercs. They retrieve gold gear, gain ranks, fire harder and set blue slowing traps. Fallen zombies leave green pools that heal and mutate the horde.'],
+    ['Earn three stars','Clear the sector for one star. Earn a second by finishing within 45 seconds and a third by losing no more than six zombies. Each bonus is independent.'],
+    ['Lockdown','Select the endless sector from the home screen. Reinforcements keep coming, even without a caller. Between waves, surplus zombies beyond the strongest 32 leave the field. End the run from Pause to bank DNA.']
+  ].map(([h,d])=>'<strong>'+h+'</strong><p>'+d+'</p>').join('')+button('close','Understood','attack'));
+}
+function options(){
+  const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
+  panel('settings','Outbreak Protocol / v96','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+}
+function privacy(){
+  panel('privacy','Offline game','Privacy & credits','<p>Outbreak Protocol stores settings, upgrades and mission records on this device. Clearing the app’s storage removes them. No ads, accounts, analytics, or data sharing.</p><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
+}
+function evolve(){
+  panel('mutation','7 conversions / choose one','Horde mutation','<p>This adaptation lasts for the current outbreak.</p>'+choices.map(([k,i,n,d])=>button('mutate-'+k,icon(i)+'<div class="left"><strong>'+n+'</strong><p>'+d+'</p></div>'+icon('next'),'choice')).join(''),false);
+}
+function pause(){
+  if(!b||b.done||screen==='mutation')return;
+  panel('pause',b.info[1]+' / '+clock(b.time),'Paused',button('resume','Resume','attack')+button('guide','Field guide')+button('settings','Settings')+button('restart','Restart sector')+button('quit',b.started?'End run & bank DNA':'Main menu'));
+}
+function back(){
+  if(screen==='mutation')return true;
+  if(screen==='privacy'){options();return true}
+  if(screen==='lab'&&b&&b.done){summary();return true}
+  if(screen==='end'){home();return true}
+  if(screen&&screen!=='pause'&&b&&!b.done){pause();return true}
+  if(screen){close();return true}
+  if(b){if(command){command='';aim=null;hud()}else pause();return true}
+  return false;
+}
+window.gameBack=back;
+window.gamePause=()=>{if(b&&!b.done&&!screen)pause()};
+function finish(){
+  if(result)return;
+  const win=b.done==='win',i=b.stage;
+  const rank=win?1+Number(b.time<=45)+Number(b.dead<=6):0;
+  const dna=Math.min(200,Math.floor(b.converted*1.6)+b.jams*3+(win?14+rank*6:0));
+  result={rank,dna,win};
+  if(win){
+    data.rank[i]=Math.max(rank,data.rank[i]);
+    if(i<5)data.stage=i+1;
+  }
+  if(b.endless){data.best=Math.max(data.best,b.wave);data.record=Math.max(b.score,data.record)}
+  data.dna+=dna;save();summary();sound.play(win?'win':'loss');
+}
+function summary(){
+  const {win,rank,dna}=result;
+  let body=win?'<div class="resultstars">'+stars(rank)+'</div>':'';
+  body+='<div class="report">'+[['Turned',b.converted],['Lost',b.dead],['Waves',b.wave],['DNA','+'+dna]].map(([k,n])=>'<div><strong class="'+(k==='DNA'?'lime':'')+'">'+n+'</strong><small>'+k+'</small></div>').join('')+'</div>';
+  body+='<p>'+b.score+' points · '+b.jams+' calls stopped · '+b.absorbed+' pools absorbed</p>';
+  if(win)body+='<p>'+(b.time<=45?'✓':'–')+' Clear within 45s &nbsp; '+(b.dead<=6?'✓':'–')+' Lose 6 or fewer</p>';
+  if(!win&&!b.endless)body+='<p>Try a larger opening group or send a cloud behind the firing line.</p>';
+  if(b.endless)body+='<p>Personal best · Wave '+pad(data.best)+' / '+data.record+' points</p>';
+  body+=button(win&&b.stage<5?'start':'restart',win&&b.stage<5?'Next sector':'Play again','attack')+'<div class="actionrow">'+button('lab','Mutation lab')+button('home','Main menu')+'</div>';
+  panel('end',b.info[1]+' / '+clock(b.time),win?(b.stage===5?'Campaign clear':'Sector cleared'):b.done==='exit'?'Run ended':'Horde wiped out',body,false);
+}
+function launch(i){
+  if(i!==6&&i>0&&!data.rank[i-1])return;
+  data.stage=i;save();seed=(Date.now()>>>0)%1000000;
+  b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
+  $('home').hidden=true;$('game').hidden=false;
+  $('fight').hidden=true;$('plan').hidden=false;
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V96';
+  $('toast').classList.remove('on');toastUntil=0;
+  $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
+  $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();
+}
+function say(s,c=GREEN,life=1.9){
+  toastUntil=performance.now()+life*1000;toastColor=c;
+  $('toast').textContent=s;$('toast').style.backgroundColor=c;$('toast').classList.add('on');
+}
+function show(id,text){if($(id).textContent!==String(text))$(id).textContent=text}
+function hud(){
+  if(!b)return;
+  show('mercs',b.mercs.length);show('turning',b.turning.length);show('horde',b.zeds.length);
+  show('elapsed',clock(b.time));show('speed',speed+'×');
+  show('clock',clock(Math.max(0,Math.ceil((b.call?b.call.arrival:b.next)-b.time))));
+  show('wave',b.call?'INBOUND':'WAVE '+pad(b.wave+1));$('clock').parentNode.classList.toggle('hot',!!b.call);
+  if(!b.started){
+    let n=aim&&b.valid(aim)?b.covers(aim,b.startRadius).length:0;
+    show('deployInfo',aim?'CLOUD  /  '+n+' IN RANGE':'OPENING CLOUD');
+    show('hint',n?'Infect '+n+' merc'+(n===1?'':'s'):aim?'Aim on open floor near mercs':'Tap mercs to aim');
+    $('deploy').disabled=!n;return;
+  }
+  show('points',b.score+' PTS');
+  show('instructions',command==='bloom'?'Tap mercs to infect':command==='rally'?'Tap a rally point':b.call&&b.call.caller?'Turn the caller!':b.surge?'Surge · '+Math.ceil(b.surge)+'s':b.mark?'Regrouping · '+Math.ceil(b.mark.life)+'s':b.stance==='feed'?'Seeking essence':b.turning.length&&!b.zeds.length?'Turning in '+Math.ceil(Math.min(...b.turning.map(u=>u.incubate)))+'s':'Tap map to rally');
+  for(let k of ['surge','rally','bloom']){
+    let e=$('cmd-'+k),time=b.cool[k],max=k==='rally'?6:k==='surge'?15-b.tier.pulse:22-b.tier.pulse*1.5;
+    e.classList.toggle('selected',k===command||k==='surge'&&b.surge>0);
+    e.classList.toggle('wait',time>0);e.querySelector('.fill').style.height=(time/max*100)+'%';
+    e.querySelector('.sec').textContent=time>0?Math.ceil(time)+'s':'';
+    e.setAttribute('aria-disabled',String(time>0));
+  }
+  let mode=$('cmd-mode');
+  if(mode.dataset.mode!==b.stance){
+    mode.dataset.mode=b.stance;mode.querySelector('i').innerHTML=svg(b.stance);
+    mode.querySelector('.label').textContent=b.stance;mode.classList.toggle('selected',b.stance==='feed');
+  }
+}
+function action(a){
+  if(a==='settings')options();
+  else if(a==='privacy')privacy();
+  else if(a==='sectors')levels();
+  else if(a==='close')back();
+  else if(a==='guide')guide();
+  else if(a==='lab')lab();
+  else if(a==='home')home();
+  else if(a==='pause')pause();
+  else if(a==='resume')close();
+  else if(a==='start')launch(data.stage);
+  else if(a==='restart')launch(b.stage);
+  else if(a==='quit'){if(!b.started)home();else{b.done='exit';finish()}}
+  else if(a.startsWith('level-')){data.stage=Number(a.slice(6));save();home()}
+  else if(a.startsWith('toggle-')){
+    let k=a.slice(7);data[k]=!data[k];settings();save();sound.unlock();options();
+  }else if(a.startsWith('buy-')){
+    const k=a.slice(4);
+    if(data.tier[k]<4&&cost(k)<=data.dna){data.dna-=cost(k);data.tier[k]++;save();sound.play('upgrade');homeUI();lab()}
+  }else if(a.startsWith('mutate-')){
+    b.mutate(a.slice(7));command='';aim=null;close();sound.play('upgrade');say('Mutation active');hud();
+  }else if(!screen&&b){
+    if(a==='speed')speed=speed===1?2:1;
+    if(a==='zoom'){
+      v.scaleAt(v.zoom>1.01?1:2,v.w*.5,v.h*.5);
+      $('zoom').innerHTML=icon(v.zoom===1?'zoom':'out');
+    }
+    if(a==='deploy'&&b.deploy(aim)){
+      $('plan').hidden=true;$('fight').hidden=false;aim=null;scene();v.resize();last=0;acc=0;
+      say('Cloud deployed · '+b.turning.length+' exposed');
+    }
+    if(a==='mode'){b.stance=b.stance==='hunt'?'feed':'hunt';command='';aim=null}
+    if(b.started&&Object.prototype.hasOwnProperty.call(b.cool,a)){
+      if(b.cool[a]>0)say('Recharging · '+Math.ceil(b.cool[a])+'s',GOLD,.9);
+      else if(a==='surge'){if(!b.ability(a))say('Wait for the first conversion',GOLD)}
+      else{command=command===a?'':a;aim=null}
+    }
+    hud();
+  }
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  sound.unlock();sound.play('ui');action(t.dataset.a);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){back();e.preventDefault()}
+  if(e.key===' '&&b&&!screen&&e.target===document.body){pause();e.preventDefault()}
+});
+function point(p){
+  if(screen||!b||b.done)return;
+  if(!b.started){
+    if(!b.valid(p)){
+      const q=b.nearest(p,b.mercs);
+      if(q.d<39)p=pos(q.hit);
+    }
+    aim=p;
+  }else{
+    const k=command||'rally';
+    if(b.ability(k,p)){command='';aim=null}
+    else if(b.cool[k])say('Recharging · '+Math.ceil(b.cool[k])+'s',GOLD,1);
+    else say(k==='bloom'?'Aim at visible mercs':'Choose open floor',GOLD);
+  }
+  hud();
+}
+let touches=new Map(),press=null,pinch=0;
+function local(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+cv.addEventListener('pointerdown',e=>{
+  if(!b||screen)return;
+  const p=local(e);touches.set(e.pointerId,p);cv.setPointerCapture(e.pointerId);
+  if(touches.size===1)press={...p,drag:false};
+  else {press=null;pinch=dist(...touches.values())}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!v||screen)return;
+  let p=local(e),prev=touches.get(e.pointerId);
+  if(!prev){if(command==='bloom'&&e.pointerType==='mouse')aim=v.world(p.x,p.y);return}
+  touches.set(e.pointerId,p);
+  if(touches.size===2){
+    const [a,c]=touches.values(),d=dist(a,c);
+    if(pinch>2)v.scaleAt(v.zoom*d/pinch,(a.x+c.x)/2,(a.y+c.y)/2);
+    pinch=d;$('zoom').innerHTML=icon(v.zoom>1.01?'out':'zoom');
+  }else if(press){
+    if(dist(p,press)>7)press.drag=true;
+    if(press.drag&&v.zoom>1.01){v.dx+=p.x-prev.x;v.dy+=p.y-prev.y;v.place()}
+    else if(press.drag&&(!b.started||command==='bloom')){aim=v.world(p.x,p.y);hud()}
+  }
+});
+cv.addEventListener('pointerup',e=>{
+  if(v&&!screen&&press&&(!press.drag||v.zoom<=1.01)){
+    let p=local(e);point(v.world(p.x,p.y));
+  }
+  touches.delete(e.pointerId);press=null;
+});
+cv.addEventListener('pointercancel',e=>{touches.delete(e.pointerId);press=null});
+cv.addEventListener('wheel',e=>{
+  if(!v||screen)return;
+  e.preventDefault();const p=local(e);v.scaleAt(v.zoom*(e.deltaY<0?1.16:.86),p.x,p.y);
+  $('zoom').innerHTML=icon(v.zoom>1.01?'out':'zoom');
+},{passive:false});
+addEventListener('resize',()=>{if(v){v.resize();v.draw(0,aim,command,data.reduced)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.gamePause();last=0;scene()});
+addEventListener('pagehide',window.gamePause);
+function run(now){
+  requestAnimationFrame(run);
+  if(!b||screen||document.hidden)return;
+  const dt=last?clamp((now-last)*.001,0,.25):0;last=now;
+  if(b.started){
+    acc+=dt*speed;
+    while(acc>=STEP&&!b.done){
+      b.step();acc-=STEP;
+      if(!b.mutation&&b.converted>=7&&b.mercs.length>1&&!b.done){evolve();break}
+    }
+    for(let e of b.events){
+      v.push(e);sound.play(e.key,clamp(e.x/b.f.W*2-1,-1,1));
+      if(e.key==='radio')say(b.call?.caller?'Radio call · Turn the caller!':'Reinforcements inbound',GOLD,1.55);
+      if(e.key==='jam')say('Radio silenced · Wave stopped');
+      if(e.key==='wave'&&e.n>0)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD);
+    }
+    b.events.length=0;
+  }
+  if(now>toastUntil)$('toast').classList.remove('on');
+  if(now-lastHUD>85){hud();lastHUD=now}
+  v.draw(dt*speed,aim,command,data.reduced);
+  if(b.done)finish();
+}
+settings();save();homeUI();requestAnimationFrame(run);

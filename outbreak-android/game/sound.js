@@ -1,0 +1,321 @@
+// Outbreak Protocol · offline sound bank and adaptive eight-step sequencer.
+// No permission prompts, streams, external media or AudioContext until unlock().
+class SoundTrack {
+  constructor() {
+    this.music = this.fx = true;
+    this.mode = 'menu';
+    this.ctx = null;
+    this.bank = new Map();
+    this.active = new Set();
+    this.last = new Map();
+    this.timer = null;
+    this.beat = 0;
+    this.hidden = () => typeof document !== 'undefined' && document.hidden;
+    this.sync = () => this._sync();
+    this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
+      death:.14, pickup:.11, turn:.19, bite:.12, breach:.2, radio:.8, wave:.8, ready:.6,
+      surge:.4, rally:.24, win:1.2, loss:1.2, upgrade:.25 };
+  }
+  configure({music,fx} = {}) {
+    if (typeof music === 'boolean') this.music = music;
+    if (typeof fx === 'boolean') this.fx = fx;
+    this._sync();
+  }
+  scene(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === 'hidden') { this._sync(); return; }
+    this._stopScore();
+    if (mode === 'pause' || mode === 'end' || mode === 'menu') {
+      this._stop(v => !v.music && v.name !== 'ui' && v.name !== 'win' && v.name !== 'loss');
+    }
+    this._sync();
+  }
+  unlock() {
+    if ((!this.music && !this.fx) || this.hidden() || this.mode === 'hidden') return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        const c = this.ctx = new AC({latencyHint:'interactive'});
+        this.master = c.createGain();
+        this.master.gain.value = .65;
+        this.master.connect(c.destination);
+        document.addEventListener('visibilitychange', this.sync);
+      } catch (_) { this.ctx = null; return; }
+    }
+    this._sync();
+  }
+  _sync() {
+    const c = this.ctx;
+    if (!c) return;
+    if (this.hidden() || this.mode === 'hidden' || (!this.music && !this.fx)) {
+      this._stop(() => true, true);
+      this._stopScore();
+      this.last.clear();
+      this.master.gain.cancelScheduledValues(c.currentTime);
+      this.master.gain.setValueAtTime(0,c.currentTime);
+      if (!this.silent) c.suspend().catch(() => {});
+      this.silent = true;
+      return;
+    }
+    if (this.silent) this.master.gain.setTargetAtTime(.65, c.currentTime, .008);
+    this.silent = false;
+    if (c.state !== 'running') c.resume().catch(() => {});
+    if (!this.fx) this._stop(v => !v.music);
+    if (!this.music || !['menu','plan','battle'].includes(this.mode)) this._stopScore();
+    else if (!this.timer) {
+      this.next = c.currentTime + .06;
+      this.beat = 0;
+      this._schedule();
+      this.timer = setInterval(() => this._schedule(), 110);
+    }
+  }
+  _stop(filter, immediately = false) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const v of this.active) {
+      if (!filter(v)) continue;
+      if (immediately) {
+        v.source.stop(t);
+        v.gain.disconnect();
+      } else {
+        v.gain.gain.setTargetAtTime(0,t,.009);
+        v.source.stop(t+.045);
+      }
+      this.active.delete(v);
+    }
+  }
+  _stopScore() {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    this._stop(v => v.music);
+  }
+  destroy() {
+    this._stop(() => true,true);
+    this._stopScore();
+    if (!this.ctx) return;
+    document.removeEventListener('visibilitychange',this.sync);
+    this.ctx.close().catch(() => {});
+    this.ctx = null;
+    this.bank.clear();
+    this.last.clear();
+  }
+
+  play(name, pan = 0) {
+    if (!this.ctx || !this.fx || this.silent || this.hidden() ||
+        !Object.prototype.hasOwnProperty.call(this.throttle,name)) return;
+    const t = this.ctx.currentTime;
+    if (this.last.has(name) && t - this.last.get(name) < this.throttle[name]) return;
+    const combat = ['rifle','heavy','sniper','flame','death','bite','turn','pickup','breach'].includes(name);
+    if (combat && this.mode === 'pause') return;
+    let voices = 0;
+    for (const v of this.active) if (!v.music) ++voices;
+    if (voices >= (combat ? 8 : 13)) return;
+    this.last.set(name,t);
+    const rate = combat ? .93 + Math.random()*.14 : 1;
+    this._voice(name,t,combat ? 1/Math.sqrt(1 + voices*.55) : 1,rate,pan,false);
+  }
+  _voice(name,time,volume,rate,pan,music) {
+    const c = this.ctx;
+    if (!c || this.active.size >= 25) return;
+    if (!this.bank.has(name)) this.bank.set(name,this._render(name));
+    const source = c.createBufferSource(), gain = c.createGain();
+    source.buffer = this.bank.get(name);
+    source.playbackRate.value = rate;
+    gain.gain.value = volume;
+    source.connect(gain);
+    if (Number.isFinite(pan) && pan && c.createStereoPanner) {
+      const panner = c.createStereoPanner();
+      panner.pan.value = Math.max(-.75,Math.min(.75,pan*.68));
+      gain.connect(panner); panner.connect(this.master);
+    } else gain.connect(this.master);
+    const voice = {name,source,gain,music};
+    this.active.add(voice);
+    source.onended = () => {
+      source.disconnect(); gain.disconnect();
+      this.active.delete(voice);
+    };
+    source.start(Math.max(c.currentTime,time));
+  }
+
+  _schedule() {
+    const now = this.ctx.currentTime;
+    const battle = this.mode === 'battle', menu = this.mode === 'menu';
+    const eighth = 30 / (battle ? 112 : menu ? 78 : 90);
+    if (this.next < now-.03) this.next = now+.02; // never replay a backlog
+    const note = (name,gain,semitones=0,pan=0,offset=0) =>
+      this._voice(name,this.next+offset*eighth,gain,2**(semitones/12),pan,true);
+    while (this.next < now+.24) {
+      const s = this.beat % 8, bar = Math.floor(this.beat/8) % 16;
+      const root = [0,0,-2,-2,0,0,3,1,0,0,-2,-2,-5,-5,1,1][bar];
+      if (!s) note('fog',menu ? .85 : .68,root,bar%2 ? .24 : -.24);
+      if (!s || (s === 4 && !menu) || (battle && (s === 3 || (s === 7 && bar%2)))) {
+        note('pulse',s === 0 ? .92 : .55,root + (s === 3 ? 7 : 0));
+      }
+      if (battle) {
+        if (s === 0 || s === 5 || (s === 7 && bar%4 === 3)) note('kick',s ? .72 : 1);
+        if (s === 4) note('steel',.8,bar%3,.2);
+        if (s%2) note('tick',s === 7 ? .65 : .34,s === 3 ? 4 : 0,s < 4 ? -.5 : .5);
+        if (s === 6 && bar%2) note('tick',.25,7,-.38,.5);
+      } else if (!menu && (s === 2 || s === 6)) note('tick',.35,0,.4);
+      if (s === 2 && (bar%4 === 1 || bar%4 === 3)) {
+        const pitch = [7,3,10,8,7,0,3,1][bar>>1];
+        note('glass',battle ? .42 : .78,pitch,-.48);
+        note('glass',.28,pitch,.56,1.5);
+      }
+      this.beat++;
+      this.next += eighth;
+    }
+  }
+
+  // Render each mono sample once. A cached cue needs one source per play,
+  // irrespective of the number of transients, echoes and harmonics in it.
+  _render(name) {
+    const sr = 24000, tau = Math.PI*2;
+    const mix = new Float32Array(4*sr);
+    let length = 0, seed = 0x17163;
+    // Tone and band-pass noise share a transient/decay envelope. The pitch
+    // glides exponentially. FM ratio and depth add mechanical overtones.
+    const layer = (start,len,amp,a,b,attack,decay,ratio,depth,q) => {
+      const from = Math.round(start*sr), n = Math.round(len*sr);
+      length = Math.max(length,from+n);
+      const step = Math.exp(Math.log(b/a)/n), on = Math.max(1,attack*sr);
+      let phase = 0, delta = a*tau/sr, env = amp, fall = Math.exp(-decay/n);
+      const alpha = q ? Math.sin(delta)/(2*q) : 0;
+      const inv = 1/(1+alpha), k = alpha*inv, c = 2*Math.cos(delta)*inv, d = (1-alpha)*inv;
+      let x1=0,x2=0,y1=0,y2=0;
+      for (let i=0; i<n; ++i) {
+        let sample;
+        if (q) {
+          seed ^= seed<<13; seed ^= seed>>>17; seed ^= seed<<5;
+          const x = seed/2147483648;
+          sample = k*(x-x2) + c*y1 - d*y2;
+          x2=x1; x1=x; y2=y1; y1=sample;
+        } else {
+          sample = Math.sin(phase+(depth ? depth*Math.sin(phase*ratio) : 0));
+          phase += delta; delta *= step;
+        }
+        mix[from+i] += sample*env*Math.min(1,i/on,(n-i)/(n*.18));
+        env *= fall;
+      }
+    };
+    const tone = (t,l,v,a,b=a,att=.003,dec=4,ratio=0,depth=0) =>
+      layer(t,l,v,a,b,att,dec,ratio,depth,0);
+    const hiss = (t,l,v,f,q=.75,att=.002,dec=4) =>
+      layer(t,l,v,f,f,att,dec,0,0,q);
+    const chime = (t,f,v,l=.32) => {
+      tone(t,l,v,f,f,.004,4,2.012,.28);
+      tone(t,l*.67,v*.32,f*2.99);
+    };
+    switch(name) {
+      case 'fog':
+        tone(0,3.52,.072,73.42,73.35,.41,.7,2,.46);
+        tone(.07,3.25,.046,110.4,109.9,.55,1,2,.28);
+        tone(.37,3,.022,147.4,146.4,.63,.45);
+        hiss(0,3.42,.046,400,1,.57,.95);
+        break;
+      case 'pulse':
+        tone(0,.51,.16,74.7,72.9,.008,3.8,1,.52);
+        tone(0,.41,.057,149,146,.008,4,2,.55);
+        hiss(0,.08,.055,920);
+        break;
+      case 'kick':
+        tone(0,.17,.17,164,42,.002,4); tone(.025,.34,.16,62,45);
+        hiss(0,.036,.12,1400);
+        break;
+      case 'steel':
+        hiss(0,.21,.22,1260); tone(.002,.15,.09,211,161,.002,4,2.51,1.1);
+        hiss(.045,.3,.06,3200);
+        break;
+      case 'tick':
+        hiss(0,.08,.15,5300,1); tone(0,.06,.034,3700,3400);
+        break;
+      case 'glass':
+        tone(0,1.97,.055,293.66,293.3,.067,3.7,3.01,.3);
+        tone(.03,1.32,.022,880.3,879,.03,4);
+        break;
+      case 'ui':
+        tone(0,.062,.095,790,570); hiss(0,.046,.16,2700);
+        break;
+      case 'gas':
+        hiss(0,.21,.46,860); tone(0,.29,.21,164,48);
+        hiss(.028,1.24,.33,2700,.57,.08,2.2);
+        hiss(.065,1.85,.45,590,.52,.21,2.1);
+        hiss(.28,1.4,.15,3700,.8,.32,2.5);
+        break;
+      case 'bite':
+        hiss(0,.078,.47,1120); hiss(.039,.082,.31,2610);
+        tone(0,.14,.24,208,70,.002,4,2.71,1.15);
+        break;
+      case 'turn':
+        tone(0,.43,.14,151,59,.024,2.8,1.49,1.4);
+        tone(0,.38,.08,289,128,.035,3,1.97,.88);
+        hiss(.016,.54,.57,530,1.22,.019,3.2);
+        break;
+      case 'rifle':
+      case 'heavy':
+      case 'sniper': {
+        const heavy = name === 'heavy', sniper = name === 'sniper';
+        const tail = heavy ? .46 : sniper ? .33 : .19;
+        hiss(0,.052,.55,sniper ? 4030 : 2460);
+        hiss(.003,tail,.67,heavy ? 425 : 830,.56);
+        tone(0,tail,.34,heavy ? 128 : 204,heavy ? 42 : 57);
+        if (sniper) {
+          tone(.008,.16,.088,1510,450);
+          hiss(.124,.29,.28,890); hiss(.246,.29,.14,700);
+        } else hiss(.057,.09,.17,2380,1.6);
+        break;
+      }
+      case 'flame':
+        hiss(0,.63,.65,420,.54,.032,2.1); hiss(.017,.54,.26,2060,.6,.063,2.2);
+        tone(0,.37,.166,105,41,.014,3,1.5,1.6);
+        break;
+      case 'death':
+        hiss(0,.32,.39,415); tone(.005,.23,.21,153,38,.004,3.5,1.3,.66);
+        hiss(.07,.16,.18,1540);
+        break;
+      case 'pickup': chime(0,660,.102,.17); chime(.052,990,.092,.25); break;
+      case 'breach':
+        hiss(0,.58,.66,540,.51); tone(0,.45,.28,126,39);
+        for (let i=0;i<5;i++) {
+          hiss(.033+i*.044,.19,.2,2780-i*360);
+          tone(.03+i*.044,.16,.062,570-i*55,430-i*49,.003,4,2.34,1.43);
+        }
+        break;
+      case 'radio':
+        hiss(0,.46,.23,2120,1.1,.016,1.6);
+        for (const t of [.04,.24,.44]) tone(t,.146,.137,740,735,.006,1.2,2,.24);
+        break;
+      case 'wave':
+        tone(0,.77,.172,220,137,.04,2.2,1,.96);
+        tone(.13,.91,.144,165,104,.05,2.3,2,.66);
+        hiss(.03,.75,.36,810,1.1,.07,2.4);
+        break;
+      case 'rally':
+        tone(0,.19,.16,300,732,.01,2.9); chime(.072,587,.117);
+        break;
+      case 'surge':
+        tone(0,.5,.135,78,292,.038,1.65,2,.71);
+        hiss(0,.52,.45,1180,.67,.14,1.8);
+        tone(.31,.37,.19,161,61);
+        break;
+      case 'ready': chime(0,880,.075); break;
+      case 'upgrade':
+        [440,587,880].forEach((f,i) => chime(i*.069,f,.14,.48));
+        break;
+      case 'win':
+        [293.66,440,523.25,587.33,880].forEach((f,i) => chime(i*.134,f,.15,.9));
+        tone(.397,1.46,.144,146.83,146.83,.073,2,2,.38);
+        break;
+      case 'loss':
+        [220,196,146.83,138.59].forEach((f,i) =>
+          tone(i*.195,1,.135,f,f*.99,.032,3,2,.44));
+        hiss(.57,1.5,.3,362,.56,.16,2.7);
+        break;
+    }
+    const output = this.ctx.createBuffer(1,length,sr);
+    output.getChannelData(0).set(mix.subarray(0,length));
+    return output;
+  }
+}

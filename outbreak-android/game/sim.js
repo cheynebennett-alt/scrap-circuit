@@ -1,0 +1,399 @@
+// Simulation coordinates are independent of screen size and screen refresh.
+const CELL=48, STEP=1/30, GREEN='#c7ff3a', GOLD='#ffb952', ICE='#68eafb';
+const sectors=[
+  ['Intake', 'Intake Depot', 'Turn the garrison before backup arrives.',0,16,21],
+  ['Foundry', 'Iron Foundry', 'Break through the blast doors. Watch for heavies.',1,19,20],
+  ['Relay', 'Signal Vault', 'Snipers cover the long corridors.',2,21,19],
+  ['Cooling', 'Cooling Plant', 'Flame units control the choke points.',0,23,18],
+  ['Furnace', 'Furnace Nine', 'Veterans start with upgraded weapons.',1,26,17],
+  ['Citadel', 'The Citadel', 'The final garrison has an elite guard.',2,29,16],
+  ['Endless','Lockdown', 'Keep the horde alive through endless waves.',2,19,18]
+];
+const stats = {
+  // fire distance, damage, firing interval, mercenary speed, infected speed + health
+  rifle: [218,10,.76,42,77,82], heavy:[204,14,.70,34,60,160],
+  sniper:[354,29,2.15,47,110,55], flame:[125,12,.54,40,72,84]
+};
+function rng(seed){
+  return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pos=p=>({x:p.x,y:p.y});
+function makeMap(stage,wide,seed){
+  const rnd=rng(seed),w=16,h=22, rows=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>x&&y&&x<w-1&&y<h-1?'.':'#'));
+  const put=(x,y,k)=>{rows[y][x]=k};
+  // Rooms open into a central lane with a second walkable exit from each wing.
+  let split=stage%3===1?[6,13,17]:stage%3===2?[4,9,16]:[5,10,16];
+  if(stage===5) split=[4,8,13,17];
+  let top=1;
+  for(let room=0;room<=split.length;room++){
+    let end=split[room]||21;
+    let lane=(stage+room)%3-1;
+    for(let side=0;side<2;side++){
+      let left=side?10+lane:1, right=side?14:5+lane;
+      let edge=side?left:right, span=right-left+1;
+      let hole=top+Math.floor((end-top)*.5);
+      for(let y=top;y<end;y++)put(edge,y,'#');
+      put(edge,hole,(room+side+stage)%3===0?'D':'.');
+      if(room%2===0&&hole>top)put(edge,hole-1,'.');
+      if(end<21){
+        for(let x=left;x<=right;x++) put(x,end,'#');
+        let door=left+1+Math.floor(rnd()*(span-2));
+        put(door,end,(side+room+stage)%2?'D':'.');
+      }
+      let cx=side?13:2;
+      if(end-top>=4)put(cx,top+(room%2?1:end-top-2),'X');
+      if(stage>0&&span>=5&&end-top>=5)put(side?12:3,top+(room%2?end-top-2:1),'X');
+    }
+    if(room>0&&room<split.length){
+      let middle=7+lane;
+      put(middle,top+1,'X');
+      if((stage+room)%3===2)put(middle+1,top+1,'X');
+    }
+    top=end+1;
+  }
+  for(const [x,y,k] of [[7,1,'E'],[8,20,'E'],[1,12,'E'],[14,7,'E'],[3,2,'A'],[12,12,'B'],[3,19,'C']]) if(k==='E'||rows[y][x]==='.')put(x,y,k);
+  if(wide)return rows[0].map((_,i)=>rows.map(line=>line[i]).reverse().join(''));
+  return rows.map(r=>r.join(''));
+}
+
+class Field{
+  constructor(map){
+    this.map=map;this.w=map[0].length;this.h=map.length;this.W=this.w*48;this.H=this.h*48;
+    this.raw=map.join('');this.exits=[];this.floor=[];this.doors=new Map();this.cache=new Map();
+    this.edges=Array.from(this.raw,(tile,i)=>{
+      let p=this.center(i);
+      if(tile==='D')this.doors.set(i,{...p,i,hp:3,vertical:map[(i/this.w|0)-1][i%this.w]==='#'});
+      if(tile==='E')this.exits.push(p);
+      if('.ABC'.includes(tile))this.floor.push(p);
+      if(this.solid(i))return [];
+      return [i+1,i+this.w,i-1,i-this.w].filter(j=>!this.solid(j));
+    });
+  }
+  center(i){return {x:48*(i%this.w)+24,y:48*Math.floor(i/this.w)+24}}
+  cell(p){return Math.floor(p.y/48)*this.w+Math.floor(p.x/48)}
+  solid(i){return !this.raw[i]||this.raw[i]==='#'||this.raw[i]==='X'}
+  blocked(x,y){let i=Math.floor(y/48)*this.w+Math.floor(x/48);return this.solid(i)||this.doors.has(i)}
+  clear(x,y,r=10){
+    return !(this.blocked(x-r,y-r)||this.blocked(x+r,y-r)||this.blocked(x-r,y+r)||this.blocked(x+r,y+r));
+  }
+  visible(a,b,r=0){
+    const n=Math.max(1,Math.ceil(dist(a,b)/10)),dx=(b.x-a.x)/n,dy=(b.y-a.y)/n;
+    for(let k=1;k<=n;k++){
+      const x=a.x+dx*k,y=a.y+dy*k;
+      if(r?!this.clear(x,y,r):this.blocked(x,y))return false;
+    }
+    return true;
+  }
+  // Reverse breadth-first fields are shared by the whole squad, including paths through breakable doors.
+  field(i){
+    if(this.cache.has(i))return this.cache.get(i);
+    const costs=new Int16Array(this.raw.length).fill(9999),q=[i];costs[i]=0;
+    for(let k=0;k<q.length;k++){
+      let u=q[k];for(let v of this.edges[u])if(costs[v]===9999){costs[v]=costs[u]+1;q.push(v)}
+    }
+    this.cache.set(i,costs);return costs;
+  }
+  towards(u,t){
+    let here=this.cell(u),end=this.cell(t);
+    if(here===end||this.visible(u,t,10))return t;
+    const field=this.field(end);let best=here,d=Infinity;
+    for(let n of this.edges[here]){
+      if(field[n]>=field[here])continue;
+      let k=dist(t,this.center(n))+(this.doors.has(n)?60:0);
+      if(k<d){d=k;best=n}
+    }
+    if(this.doors.has(best))return this.doors.get(best);
+    let p=this.center(best);
+    // Centre ourselves before a tight corner, then skip intermediate waypoints if safe.
+    if(!this.visible(u,p,10))return this.center(here);
+    for(let n of this.edges[best])if(field[n]<field[best]&&this.visible(u,this.center(n),10))return this.center(n);
+    return p;
+  }
+}
+class Battle {
+  constructor(stage=0,wide=false,lv={},seed=1001){
+    this.stage=stage;this.endless=stage===6;this.info=sectors[stage];this.lvl=this.endless?2:stage;
+    this.r=rng(seed);this.seed=seed;
+    this.f=new Field(makeMap(stage,wide,seed));this.tier=Object.assign({shell:0,pace:0,cloud:0,pulse:0},lv);
+    this.time=0;this.tick=0;this.started=false;this.done='';this.score=0;this.wave=0;this.next=this.info[5];this.call=null;
+    this.uid=0;this.units=[];this.gas=[];this.packs=[];this.pools=[];this.traps=[];this.events=[];
+    this.converted=0;this.bitten=0;this.recovered=0;this.absorbed=0;this.dead=0;this.breaches=0;
+    this.mutation=null;this.jams=0;this.surge=0;this.mark=null;this.stance='hunt';this.cool={rally:0,surge:0,bloom:12};this.startRadius=109+this.tier.cloud*8;
+    const group=this.f.floor.filter(p=>p.x>110&&p.y>110&&p.x<this.f.W-110&&p.y<this.f.H-110);
+    let pool=this.f.floor.slice();
+    for(let n=0;n<this.info[4];n++){
+      let p;
+      if(n%4===0||n===5){
+        // Dispersed fireteams leave the player multiple viable opening moves.
+        const samples=group.filter(a=>pool.includes(a));
+        for(let j=0;j<32;j++){
+          const a=samples[Math.floor(this.r()*samples.length)];if(!a)break;
+          if(!p||this.nearest(a,this.units).d>this.nearest(p,this.units).d)p=a;
+          if(this.nearest(p,this.units).d>174)break;
+        }
+        this.anchor=p;
+      }
+      if(!p&&this.anchor){
+        let choices=pool.filter(a=>dist(this.anchor,a)<=(n<5?102:88)&&this.f.visible(this.anchor,a));
+        p=choices[Math.floor(this.r()*choices.length)];
+      }
+      if(!p)p=pool[Math.floor(this.r()*pool.length)];
+      pool.splice(pool.indexOf(p),1);
+      this.spawn(p,n);
+    }
+    this.refresh();
+  }
+  spawn(p,n,wave=0){
+    let lv=this.lvl+Math.floor(wave/2),r=this.r();
+    let kind=(n%7===2&&lv>0)?'heavy':(n%6===4&&lv>1)?'sniper':(n%9===7&&lv>2)?'flame':r<.08?'heavy':r<.15?'sniper':r<.2?'flame':'rifle';
+    const star=Math.min(5,(lv>=4&&n%3===0?1:0)+Math.min(4,Math.floor(wave/3)));
+    let u={...pos(p),team:'merc',kind,id:++this.uid,hp:100,max:100,angle:this.r()*Math.PI*2,scale:1,star,incubate:0,
+      flash:0,firing:0,cd:.1+this.r()*.68,vx:0,vy:0,kills:0,gear:0,moving:false,build:3+this.r()*5,slow:0,order:'guard',advance:wave?7:0};
+    this.units.push(u);return u;
+  }
+  refresh(){
+    this.mercs=this.units.filter(u=>u.team==='merc'&&!u.incubate&&!u.dead);
+    this.zeds=this.units.filter(u=>u.team==='zombie'&&!u.dead);
+    this.turning=this.units.filter(u=>u.incubate>0);
+  }
+  event(key,p,details={}){
+    if(this.events.length<180)this.events.push({key,x:p.x,y:p.y,...details});
+  }
+  nearest(p,list,filter=null){
+    let hit=null,d=1e6;
+    for(let q of list){
+      if(p===q||q.dead||q.used||q.incubate)continue;
+      let v=dist(p,q);if(v<d&&(!filter||filter(q,v))){hit=q;d=v}
+    }
+    return {hit,d};
+  }
+  covers(p,r){return this.mercs.filter(u=>!u.incubate&&dist(p,u)<=r&&this.f.visible(p,u))}
+  valid(p){return p&&p.x>0&&p.y>0&&p.x<this.f.W&&p.y<this.f.H&&this.f.clear(p.x,p.y,2)}
+  infect(u){
+    if(u.team!=='merc'||u.incubate>0)return;
+    u.incubate=5;u.moving=false;u.order='turning';u.loot=null;this.bitten++;
+    this.packs.push({...pos(u),rank:Math.max(1,Math.ceil((1+u.star)/2)),ready:this.time+1.5,life:44});
+    this.event('bite',u);this.score+=35;
+  }
+  cloud(p,r,life){
+    this.gas.push({...pos(p),radius:r,life,max:life});
+    this.event('gas',p,{r});
+    for(let u of this.covers(p,r))this.infect(u);
+  }
+  get bloomRadius(){return this.mutation==='mist'?98:71}
+  mutate(type){
+    if(this.mutation||this.converted<7||!['mist','leech','rush'].includes(type))return;
+    this.mutation=type;
+    if(type==='mist')this.cool.bloom=0;
+    if(type==='rush')this.cool.surge=0;
+  }
+  deploy(p){
+    if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).length)return false;
+    this.started=true;this.cloud(p,this.startRadius,5.6);this.refresh();return true;
+  }
+  ability(k,p){
+    if(this.done||!this.started||this.cool[k]!==0)return false;
+    if(k!=='surge'&&!this.valid(p))return false;
+    if(k==='bloom'){
+      if(!this.covers(p,this.bloomRadius).length)return false;
+      this.cloud(p,this.bloomRadius,3.2);this.cool[k]=22-this.tier.pulse*1.5;
+    }else if(k==='rally'){
+      this.mark={...pos(p),life:5};this.cool[k]=6;this.event(k,p);
+    }else{
+      if(!this.zeds.length)return false;
+      this.surge=4;this.cool[k]=15-this.tier.pulse;this.event(k,this.zeds[0]);
+    }
+    this.refresh();return true;
+  }
+  turn(u){
+    u.team='zombie';u.incubate=0;u.cd=.1;u.star=Math.ceil(u.star/2);u.gear=0;
+    u.hp=u.max=Math.round(stats[u.kind][5]*(1+.13*this.tier.shell+.14*u.star));
+    u.scale=Math.min(1.5,1.1**u.star);u.mutated=u.star>0;
+    u.flash=1;this.converted++;this.score+=70;this.event('turn',u);
+  }
+  hit(u,dmg,by){
+    if(u.dead)return;
+    u.hp-=dmg*(this.surge>0?.57:1);u.flash=1;
+    if(u.hp>0)return;
+    u.dead=true;this.dead++;this.event('death',u);
+    this.pools.push({...pos(u),rank:1+u.star,life:32,ready:this.time+.6});
+    if(by&&++by.kills%2===0)by.star=Math.min(5,by.star+1);
+    if(u.kind==='flame')this.cloud(u,66,2.6);
+  }
+  // Reserve each safe drop for one reachable survivor. Reassess ownership as danger moves.
+  assign(){
+    for(let m of this.mercs)m.loot=null;
+    const f=this.f;
+    for(let p of this.packs){
+      if(p.used||this.nearest(p,this.zeds).d<76||this.gas.some(g=>dist(p,g)<g.radius&&f.visible(g,p)))continue;
+      let costs=f.field(f.cell(p)),best=null,score=Infinity;
+      for(let m of this.mercs){
+        if(m.loot||m.incubate||this.nearest(m,this.zeds).d<75)continue;
+        let v=costs[f.cell(m)]*48+dist(p,m)*.2-(p.collector===m.id?96:0);
+        if(v<score){best=m;score=v}
+      }
+      if(best){p.collector=best.id;best.loot=p}
+    }
+  }
+  walk(u,t,speed){
+    if(!t||dist(u,t)<2)return;
+    const f=this.f;
+    let p=f.towards(u,t);
+    if(p.i!==undefined){
+      if(dist(u,p)<45){
+        if(u.team==='merc')p.hp=0;
+        else if(u.cd<=0){p.hp-=u.kind==='heavy'?3:1;u.cd=.38;u.firing=1;this.event('hit',p)}
+        u.angle=Math.atan2(p.y-u.y,p.x-u.x);
+        if(p.hp<=0){f.doors.delete(p.i);this.breaches++;this.event('breach',p)}
+        return;
+      }
+      // Line up with the door's centre before hitting it.
+      const c=f.center(f.cell(u));p={x:(c.x+p.x)*.5,y:(c.y+p.y)*.5};
+    }
+    let angle=Math.atan2(p.y-u.y,p.x-u.x),s=Math.min(speed*STEP,dist(p,u));
+    let dx=Math.cos(angle)*s,dy=Math.sin(angle)*s;
+    if(!u.firing)u.angle=angle;
+    if(f.clear(u.x+dx,u.y))u.x+=dx;
+    if(f.clear(u.x,u.y+dy))u.y+=dy;
+    u.moving=true;
+  }
+  retreat(u,z,speed){
+    const f=this.f,here=f.cell(u),src=f.cell(z);
+    let target=u.escape;
+    if(!target||dist(u,target)<6||this.tick%9===u.id%9){
+      let options=f.edges[here].filter(n=>!f.doors.has(n)),best=-Infinity;
+      target=null;
+      for(let n of options){
+        let p=f.center(n),s=dist(p,z)+Math.min(130,this.nearest(p,this.zeds).d)*.45+f.edges[n].length*5;
+        if(this.gas.some(g=>dist(g,p)<g.radius))s-=200;
+        if(n===src)s-=120;
+        if(s>best){best=s;target=p}
+      }
+      u.escape=target;
+    }
+    if(target)this.walk(u,target,speed);
+  }
+  merc(u){
+    let [range,damage,rate,sp]=stats[u.kind];
+    const near=this.nearest(u,this.zeds),z=near.hit;
+    const target=this.nearest(u,this.zeds,(v,d)=>d<range+u.gear*13&&this.f.visible(u,v)).hit;
+    sp*=1+.037*u.star;
+    if(z&&near.d<94&&this.f.visible(u,z)){
+      u.order='retreat';this.retreat(u,z,sp);
+      if(u.build<=0&&(u.star||u.kind==='heavy')){
+        this.traps.push({...pos(u),life:11,owner:u});u.build=11;
+      }
+    }else if(u.loot&&!u.loot.used){
+      u.order='salvage';this.walk(u,u.loot,sp*1.25);
+    }else if(!target&&u.advance>0&&z){
+      u.order='pursue';this.walk(u,z,sp);u.advance-=STEP;
+    }else u.order=target?'fire':'guard';
+    if(target&&!u.incubate){
+      u.angle=Math.atan2(target.y-u.y,target.x-u.x);
+      if(u.cd<=0){
+        u.cd=rate*(1-.042*u.star);u.firing=1;
+        let power=damage*(.84+.105*this.lvl+(this.endless?.095*this.wave:0)+.10*u.star+.07*u.gear);
+        this.event(u.kind,u,{tx:target.x,ty:target.y});
+        if(u.kind==='flame'){
+          for(let v of this.zeds)if(!v.dead&&dist(u,v)<range+15&&Math.cos(Math.atan2(v.y-u.y,v.x-u.x)-u.angle)>.84&&this.f.visible(u,v))this.hit(v,power,u);
+        }else this.hit(target,power,u);
+      }
+    }
+    if(u.incubate)return;
+    for(let p of this.packs)if(!p.used&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)){
+      p.used=true;u.gear=Math.min(5,u.gear+1);u.star=Math.min(5,u.star+p.rank);this.recovered++;
+      this.event('pickup',u,{msg:'GEAR +'+p.rank,color:GOLD});break;
+    }
+  }
+  zombie(u){
+    let speed=stats[u.kind][4]*(1+.06*this.tier.pace+.055*u.star)*(this.mutation==='rush'?1.27:1)*(this.surge>0?1.6:1)*(u.slow>0?.32:1);
+    let enemy=this.nearest(u,this.mercs),prey=enemy.hit,goal=prey;
+    if(prey&&enemy.d<=34&&this.f.visible(u,prey)){
+      u.angle=Math.atan2(prey.y-u.y,prey.x-u.x);
+      if(u.cd<=0){u.firing=1;this.infect(prey);if(this.mutation==='leech')u.hp=Math.min(u.max,u.hp+46);u.cd=.55/(1+.1*u.star)}
+    }else{
+      if(this.mark&&(!prey||enemy.d>55))goal=dist(u,this.mark)>28?this.mark:null;
+      else if(this.stance==='feed'&&this.pools.length&&enemy.d>64)goal=this.nearest(u,this.pools).hit||goal;
+      if(!goal&&!prey&&!this.mark&&this.call)goal=this.call.pad;
+      this.walk(u,goal,speed);
+    }
+    for(let p of this.pools)if(!p.used&&this.time>=p.ready&&dist(p,u)<30&&this.f.visible(p,u)){
+      p.used=true;this.absorbed++;u.star=Math.min(5,u.star+p.rank);u.scale=Math.min(1.5,1.1**u.star);
+      u.max=Math.min(380,u.max+22*p.rank);u.hp=Math.min(u.max,u.hp+42*p.rank);u.mutated=true;
+      this.event('pickup',u,{msg:'MUTATED',color:GREEN});break;
+    }
+    for(let p of this.traps)if(p.life>0&&p.life<10.4&&dist(u,p)<26){
+      u.slow=1.4;p.life=0;this.event('hit',p);this.hit(u,17,p.owner);break;
+    }
+  }
+  reinforcements(){
+    if(!this.call&&this.time>=this.next&&(this.mercs.length||this.endless)){
+      const caller=this.mercs[Math.floor(this.r()*this.mercs.length)];
+      const pad=this.f.exits[(this.wave+this.seed)%this.f.exits.length];
+      this.call={arrival:this.time+3,pad,caller};this.event('radio',pad);
+    }
+    if(this.call&&this.call.caller&&this.call.caller.incubate){
+      this.event('jam',this.call.pad);this.jams++;this.call=null;
+      this.next=this.time+this.info[5];this.score+=180;
+    }
+    if(!this.call||this.time<this.call.arrival)return;
+    const pad=this.call.pad;
+    this.call=null;this.wave++;
+    // Keep room for full squads on very long runs. Retain seasoned horde members.
+    if(this.endless&&this.zeds.length>32){
+      const retired=this.zeds.slice().sort((a,b)=>b.star-a.star||b.hp-a.hp).slice(32);
+      this.units=this.units.filter(u=>!retired.includes(u));
+      this.event('reserve',pad,{n:retired.length});
+    }
+    const amount=Math.min(14,4+2*this.wave,Math.max(0,72-this.units.length));
+    const f=this.f,field=f.field(f.cell(pad));
+    const slots=[pad,...f.floor].filter(p=>this.nearest(p,this.units).d>29).sort((a,b)=>field[f.cell(a)]-field[f.cell(b)]||dist(a,pad)-dist(b,pad));
+    for(let i=0;i<amount&&slots[i];i++)this.spawn(slots[i],i,this.wave);
+    this.event('wave',pad,{n:Math.max(0,amount)});
+    this.next=this.time+Math.max(10,this.info[5]-3-Math.floor(this.wave/2));
+    this.refresh();
+  }
+  separate(){
+    // Weak separation only. Movement toward a waypoint wins over crowd pressure.
+    let a=this.units,f=this.f;
+    for(let i=0;i<a.length;i++)for(let j=0;j<i;j++){
+      let u=a[i],v=a[j];if(u.dead||v.dead||u.team!==v.team)continue;
+      let x=u.x-v.x,y=u.y-v.y;
+      if(Math.abs(x)>31||Math.abs(y)>31)continue;
+      let d=Math.hypot(x,y);if(d>30)continue;
+      if(d<.001){d=1;x=1}
+      let push=Math.min(.74,(30-d)*.18)/d;x*=push;y*=push;
+      if(!u.incubate&&f.clear(u.x+x,u.y+y)) {u.x+=x;u.y+=y}
+      if(!v.incubate&&f.clear(v.x-x,v.y-y)) {v.x-=x;v.y-=y}
+    }
+  }
+  step(){
+    if(!this.started||this.done)return;
+    this.time=(++this.tick)*STEP;
+    for(let k in this.cool)this.cool[k]=Math.max(0,this.cool[k]-STEP);
+    this.surge=Math.max(0,this.surge-STEP);
+    if(this.mark&&(this.mark.life-=STEP)<=0)this.mark=null;
+    for(let k of ['gas','pools','packs','traps'])this[k]=this[k].filter(a=>!a.used&&(a.life-=STEP)>0);
+    if(this.tick%3===0)for(let p of this.gas)for(let u of this.covers(p,p.radius))this.infect(u);
+    for(let u of this.units){
+      u.flash=Math.max(0,u.flash-STEP*4);u.firing=Math.max(0,u.firing-STEP*6);
+      u.cd-=STEP;u.slow-=STEP;u.build-=STEP;u.moving=false;
+      if(u.incubate>0&&(u.incubate-=STEP)<.0001)this.turn(u);
+    }
+    this.refresh();
+    if(this.tick%10===1)this.assign();
+    for(let u of this.zeds)if(!u.dead)this.zombie(u);
+    for(let m of this.mercs)if(!m.incubate)this.merc(m);
+    this.separate();
+    this.units=this.units.filter(u=>!u.dead);
+    this.refresh();
+    if(!this.zeds.length&&!this.turning.length&&!this.gas.length)this.done='loss';
+    if(this.done)return;
+    if(!this.mercs.length&&!this.call&&this.endless)this.next=Math.min(this.next,this.time+1);
+    this.reinforcements();
+    if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
+  }
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap};
