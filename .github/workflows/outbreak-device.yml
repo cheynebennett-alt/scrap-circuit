@@ -47,23 +47,27 @@ jobs:
           adb shell wm dismiss-keyguard || true
           adb shell svc wifi disable || true
           adb shell svc data disable || true
-          sleep 8
+          sleep 4
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
           adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug99/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
-          sleep 14
+          sleep 10
+          adb shell input tap 924 502
           adb shell input tap 924 598
           sleep 3
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
-          adb exec-out screencap -p > captures/01-title.png
-          adb shell input tap 540 1570
+          adb shell screencap -p /sdcard/title.png
+          adb pull /sdcard/title.png captures/01-title.png
+          adb shell input tap 540 1540
           sleep 8
-          adb exec-out screencap -p > captures/02-map.png
+          adb shell screencap -p /sdcard/map.png
+          adb pull /sdcard/map.png captures/02-map.png
           adb shell input tap 632 216
           sleep 2
-          adb exec-out screencap -p > captures/02-merc-ranks.png
+          adb shell screencap -p /sdcard/ranks.png
+          adb pull /sdcard/ranks.png captures/02-merc-ranks.png
           adb shell input keyevent 4
           sleep 2
           python3 - <<'PY'
@@ -168,14 +172,14 @@ jobs:
           print('PASS. Device launched offline, opened merc ranks, drained merc HP, started conversion, opened Horde, resumed with Back and paused.')
           PY
           CHECK
-      - name: Install and play on Android 16
+      - name: Install and play on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          ram-size: 4096M
+          ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 300
           script: bash ./check.sh
