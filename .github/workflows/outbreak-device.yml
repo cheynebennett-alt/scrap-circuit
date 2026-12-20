@@ -1,4 +1,4 @@
-name: Check the v98 APK on Android
+name: Check the v99 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50590471916' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50596562941' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v98 debug build
+      - name: Fetch this branch's v99 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50590471916
+          run-id: 50596562941
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -49,17 +49,22 @@ jobs:
           sleep 4
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug98/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug99/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
           sleep 11
           adb shell input tap 924 598
           sleep 3
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug98
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
           adb exec-out screencap -p > captures/01-title.png
           adb shell input tap 540 1570
           sleep 8
           adb exec-out screencap -p > captures/02-map.png
+          adb shell input tap 632 216
+          sleep 2
+          adb exec-out screencap -p > captures/02-merc-ranks.png
+          adb shell input keyevent 4
+          sleep 2
           python3 - <<'PY'
           import subprocess
           from PIL import Image
@@ -141,12 +146,15 @@ jobs:
           tap(84,213)
           assert panel('07-pause'), 'Pause did not open'
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug98
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
           python3 - <<'PY'
           from PIL import Image,ImageChops
           def get(s): return Image.open('captures/'+s+'.png').convert('RGB')
           def lime(img): return sum(g>198 and b<108 and r>135 for r,g,b in img.getdata())
           assert lime(get('01-title'))>50000
+          img=get('02-merc-ranks')
+          pix=img.load()
+          assert any(all(pix[x,y][0]>225 and 120<pix[x,y][1]<215 and pix[x,y][2]<125 for x in range(90,1000,50)) for y in range(130,1200)), 'Merc rank header not visible'
           assert lime(get('04-cloud').crop((30,230,1050,1590)))>1100
           def counter(s):
               return get(s).crop((409,207,507,269))
@@ -156,7 +164,7 @@ jobs:
           assert ImageChops.difference(get('04-turning'),get('05-horde')).getbbox()
           assert lime(get('07-pause'))>16000
           assert ImageChops.difference(get('05-horde'),get('06-evolution')).getbbox()
-          print('PASS. Device launched offline, drained merc HP, started conversion, opened Horde, resumed with Back and paused.')
+          print('PASS. Device launched offline, opened merc ranks, drained merc HP, started conversion, opened Horde, resumed with Back and paused.')
           PY
           CHECK
       - name: Install and play on Android 16
