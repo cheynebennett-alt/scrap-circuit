@@ -179,9 +179,13 @@ public final class MainActivity extends Activity {
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
     }
 
+    // Compatibility hook for API 26–32. API 33+ registers the platform
+    // OnBackInvokedDispatcher in onCreate, including Android 16 gestures.
+    @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        handleBack(); // Android versions before 13
+        if (Build.VERSION.SDK_INT < 33) handleBack();
+        else super.onBackPressed();
     }
 
     private void handleBack() {
