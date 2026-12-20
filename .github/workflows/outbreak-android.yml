@@ -1,0 +1,53 @@
+name: Build Outbreak Protocol
+on:
+  push:
+    branches: [outbreak-android-v96]
+    paths: ['outbreak-android/app/**', 'outbreak-android/*.gradle', 'outbreak-android/gradle.properties', 'outbreak-android/game/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: outbreak-android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Select the Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Check game simulation and bundled assets
+        run: |
+          node game/test.cjs
+          python3 game/pack.py
+          git diff --exit-code -- app/src/main/assets/index.html
+      - name: Check and build
+        run: gradle --no-daemon :app:lint :app:assembleDebug :app:bundleRelease
+      - name: Verify test signature and compare game assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          unzip -p "$APK" assets/index.html | cmp - app/src/main/assets/index.html
+          unzip -p "$AAB" base/assets/index.html | cmp - app/src/main/assets/index.html
+      - name: Retain debug APK and unsigned release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-android
+          path: |
+            outbreak-android/app/build/outputs/apk/debug/app-debug.apk
+            outbreak-android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
