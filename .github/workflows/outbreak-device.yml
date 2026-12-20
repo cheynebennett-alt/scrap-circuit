@@ -38,21 +38,22 @@ jobs:
           cat > "$GITHUB_WORKSPACE/check.sh" <<'CHECK'
           set -eu
           trap 'if [ "$?" -ne 0 ]; then timeout 4 adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -60 || true; fi' EXIT
-          adb shell wm size 1080x1920
-          adb shell wm density 420
+          # Use the native 1080 x 1920 display so no buffers are resized during boot.
+          adb shell wm size
+          adb shell wm density
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 0
           adb shell input keyevent 82
           adb shell wm dismiss-keyguard || true
           adb shell svc wifi disable || true
           adb shell svc data disable || true
-          sleep 4
+          sleep 8
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
           adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug99/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
-          sleep 11
+          sleep 14
           adb shell input tap 924 598
           sleep 3
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
@@ -173,7 +174,7 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 300
