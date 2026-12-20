@@ -91,5 +91,17 @@ for(const weapon of weapons)for(const ability of powers){
   boss.protection=0;boss.hp-=100;b.mechAttack(boss);useGear(b,boss);
   assert.equal(b.stats.packShots,6);assert.equal(b.stats.packCasts,6);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
+
+  // The mech just spent its equipment cooldowns. All twelve inherited
+  // items should nevertheless work at once for a new collector.
+  b.hurtMerc(boss,boss.max*101);
+  const m=b.spawn(centre,0),p=b.packs[0];b.refresh();
+  b.time=p.ready;b.collectPack(m);
+  assert.equal(m.star,11);assert.equal(m.gear,7);
+  for(const w of weapons)assert.equal(m.weapons[w],w===p.weapon?2:1);
+  for(const a of powers)assert.equal(m.abilities[a],a===p.ability?2:1);
+  b.events=[];m.hp-=100;useGear(b,m);
+  assert.equal(b.stats.packShots,12);assert.equal(b.stats.packCasts,12);
+  assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,0);
 }
-console.log('PASS: all 36 equipment pairs alongside primary fire, signature and two class masteries. Stacks, cover, conversion and mech shields verified.');
+console.log('PASS: all 36 equipment pairs alongside primary fire, signature and two class masteries. Stacks, cover, conversion, mech shields and all 12 inherited items verified.');

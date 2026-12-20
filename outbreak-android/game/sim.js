@@ -5,7 +5,7 @@ const MECH_SHIELD=5, MECH_HP=440, LIVE_LIMIT=72;
 // Round only the final headcount. Rounding each previous squad would
 // accumulate error, especially in the first few waves.
 const endlessSquad=wave=>Math.min(Number.MAX_SAFE_INTEGER-6,Math.round(6*1.1**(wave-1)));
-// A prompt rally lets even a Brute walk out of a grenade's blast radius.
+// The warning stays fixed even when a veteran's blast makes cover essential.
 const GRENADE_FUSE=4.2;
 // Protected fighters can move and collect loot. Keep them in the live roster,
 // but out of targeting, area effects, and all attack/retaliation paths.
@@ -60,6 +60,13 @@ function mitigation(u,surge=false,conditional=0){
 }
 const rankDamage=(u,raw,surge=false,conditional=0)=>raw*(1-mitigation(u,surge,conditional));
 const genePower=(n,max)=>n?max*n/(n+2):0;
+// Snapshot at release, or once more at sabotage using the unscaled payload.
+// The warning ring and actual impact use this same, uncapped radius.
+function grenadeStats(u,baseRadius=86+genePower(u.skills.fuse,20),baseDamage=39+genePower(u.skills.shrapnel,24)){
+  const fireScale=strength(u.star);
+  return {baseRadius,baseDamage,radius:baseRadius*fireScale,damage:baseDamage*fireScale,
+    fireScale,burnDamage:3*fireScale,burnDuration:3*fireScale};
+}
 // Cooldowns stay in seconds. Each star adds 10% of base frequency, so
 // a ten-star fighter takes half the time between attacks and skill uses.
 const interval=(u,seconds)=>seconds/strength(u.star);
@@ -109,8 +116,8 @@ const roles={
     weapon:'Fast skirmisher. The carbine deals 55% more damage to sprinting targets.',
     power:'Sprints at exposed prey every 4s at base rank. Snares stop the burst.'},
   grenadier:{specs:['shrapnel','fuse'],mutations:['scrap','blast'],merc:'Grenadier',form:'Plague Bomber',color:'#def54b',genes:['volatile','fallout'],
-    weapon:'Throws grenades into groups from the start.',
-    power:'Explodes on death for up to 40 damage and leaves gas for 2s. Cover blocks both.'},
+    weapon:'Throws incendiary grenades into groups. Each star adds 10% of base blast radius, damage, burn duration and fire spread range.',
+    power:'Explodes on death for up to 40 damage and leaves gas for 2s at base rank. Cover blocks both.'},
   medic:{specs:['medic','stimulant'],mutations:['frost','regen'],merc:'Medic',form:'Witch',color:'#dd95ff',genes:['curse','wither'],
     weapon:'At base rank, heals a wounded ally for 30 HP every 5s in combat.',
     power:'A violet aura cuts enemy gun and flame damage by 30%. Cover blocks it. Only the strongest aura applies.'},
@@ -187,7 +194,19 @@ function evolveClass(u,rolls,random){
   if(u.kind==='medic')u.aura=ranked(u,132+genePower(g.curse,78),217);
 }
 
-const gasInterval=6,gasDamage=5,openingDuration=4,openingPulse=gasDamage/(1-BASE_ARMOUR); // Player gas ticks five times per second at 30 Hz.
+const gasInterval=6,gasDamage=5,openingDuration=4; // Five pulses per second at 30 Hz.
+// The death cloud scales from the class and its genes once, independently
+// of the short-range blast, vent and crowd-control limits.
+function deathCloudStats(u){
+  if(u.kind==='grenadier'){
+    const n=u.genes.fallout;
+    return {radius:ranked(u,78+genePower(n,72)),life:ranked(u,2+genePower(n,1.2)),
+      damage:ranked(u,2),choke:0};
+  }
+  if(u.kind==='flame')return {radius:ranked(u,66+genePower(u.traits.rupture,48)),
+    life:ranked(u,2.6),damage:ranked(u,gasDamage),choke:control(u,genePower(u.genes.choke,2.1))};
+  return null;
+}
 const traits = {
   thorns:['Bone spurs','#ffbd7c','Returns damage to a nearby shooter when hit at close range.'],
   blast:['Concussion','#f2ed66','The death blast slows surviving mercs inside the gas.'],
@@ -212,7 +231,7 @@ function evolveUnit(u,rolls,random){
     const trait=roles[u.kind].mutations[random()<.5?0:1];
     u.traits[trait]=(u.traits[trait]||0)+1;u.lastTrait=trait;
   }
-  const {shell=0,swift=0,reach=0,siphon=0,regen=0,rupture=0}=u.traits;
+  const {shell=0,swift=0,reach=0,siphon=0,regen=0}=u.traits;
   u.damageFactor=1-armour(u.star,genePower(shell,.035));
   u.stride=1+ranked(u,genePower(swift,.09),.14);
   // Larger shamblers gain reach against rapid fire without speeding up.
@@ -221,7 +240,6 @@ function evolveUnit(u,rolls,random){
   u.biteRange=34+reachGrowth*u.star/10+ranked(u,genePower(reach,16),17);
   u.lifeSteal=genePower(siphon,3.5)*strength(u.star);
   u.healing=genePower(regen,.8)*strength(u.star);
-  u.deathGas=u.kind==='flame'?area(u,66+genePower(rupture,48)):0;
   u.scale=strength(u.star);
   u.mutated=true;
 }
@@ -454,12 +472,18 @@ class Battle {
       this.event('block',u,{r:30});
     }
     if(u.hp>1e-8)return;
+    this.defeatMerc(u);
+  }
+  defeatMerc(u){
     u.hp=0;
     if(u.boss){
       u.dead=true;this.stats.mechsDestroyed++;this.score+=500;
       // The entire final rank stays in one merc-only pack. Put it first
       // for loot assignment, including when another drop shares the tile.
-      this.packs.unshift(this.rollPack({...pos(u),mechPack:true,rank:u.star,life:44,ready:this.time+1.5}));
+      // Copy every absorbed stack. The fresh pair is rolled separately,
+      // and the mech's weapon timers and built-in cannons stay on the wreck.
+      const inherited={gear:u.gear,weapons:{...u.weapons},abilities:{...u.abilities}};
+      this.packs.unshift(this.rollPack({...pos(u),mechPack:true,inherited,rank:u.star,life:44,ready:this.time+1.5}));
       this.event('wreck',u,{rank:u.star});return;
     }
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
@@ -467,11 +491,14 @@ class Battle {
     this.event('bite',u);this.score+=35;
   }
   cloud(p,r,life,cold=false,choke=0,damage=gasDamage,residue=false){
-    this.gas.push({...pos(p),damage,residue,radius:r,life,max:life,age:0,cold,choke});
+    const cloud={...pos(p),damage,residue,radius:r,life,max:life,age:0,cold,choke};
+    this.gas.push(cloud);
     this.event('gas',p,{r});
+    return cloud;
   }
-  get openingDamage(){return openingPulse*Math.floor(openingDuration/STEP/gasInterval)}
-  willTurn(u){return !u.boss&&!shielded(u)&&u.hp<=rankDamage(u,this.openingDamage)+1e-8}
+  willTurn(u){
+    return u.team==='merc'&&!u.boss&&!u.dead&&!u.incubate&&!u.entry&&!shielded(u)&&u.hp>0;
+  }
   gasStep(){
     for(const g of this.gas){
       g.age=(g.age||0)+1;
@@ -480,7 +507,12 @@ class Battle {
         u.exposed=true;
         if(g.choke)u.slow=Math.max(u.slow,g.choke);
         if(g.cold)u.chill=Math.max(u.chill,1.6);
-        if(pulse)this.hurtMerc(u,g.damage??gasDamage,g.residue&&u.kind==='flame'?armour(u.star,.30):0);
+        if(!pulse)continue;
+        if(g.opening){
+          // Only the opening dose takes 100% of maximum HP through armour
+          // and wards. Recheck protection and cover on each pulse.
+          if(this.willTurn(u))this.defeatMerc(u);
+        }else this.hurtMerc(u,g.damage??gasDamage,g.residue&&u.kind==='flame'?armour(u.star,.30):0);
       }
       g.life-=STEP;
     }
@@ -498,7 +530,9 @@ class Battle {
   }
   deploy(p){
     if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).some(u=>this.willTurn(u)))return false;
-    this.started=true;this.cloud(p,this.startRadius,openingDuration,false,0,openingPulse);return true;
+    this.started=true;
+    this.cloud(p,this.startRadius,openingDuration).opening=true;
+    return true;
   }
   ability(k,p){
     if(this.done||!this.started||this.cool[k]!==0)return false;
@@ -633,6 +667,7 @@ class Battle {
   turn(u){
     if(u.boss||u.team!=='merc'||u.hp>0||u.dead)return;
     u.protection=SPAWN_PROTECTION;u.order='hunt';u.firing=0;
+    u.burn=u.fireLock=0;u.fireSource=null; // Returned grenades stop burning a merc on conversion.
     u.signatureCD=u.ward=u.blockFraction=0;
     u.team='zombie';u.incubate=0;u.star=Math.ceil(u.star/2);u.cd=interval(u,.1);clearKit(u);
     u.skills={};u.specs=[];u.lastSpec=null;u.retreatTime=0;u.chill=0;u.weak=u.wither=0;u.entry=null;u.slow=u.sprinting=u.frenzy=0;
@@ -662,15 +697,16 @@ class Battle {
     this.pools.push({...pos(u),rank:1+u.star,life:32,ready:this.time+.6});
     if(by&&by.team==='merc'&&!by.incubate&&++by.kills%2===0)this.promote(by,1);
     if(u.kind==='grenadier'){
-      const {volatile,fallout}=u.genes,r=area(u,92+genePower(volatile,51));
+      const {volatile}=u.genes,r=area(u,92+genePower(volatile,51));
       this.stats.plagues++;this.event('plague',u,{r});
       for(const m of this.covers(u,r)){
         const falloff=1-.5*dist(u,m)/r,blastGuard=m.kind==='heavy'?armour(m.star,.35):0;
         this.hurtMerc(m,(40+genePower(volatile,11))*falloff*strength(u.star),blastGuard);
         if(u.traits.blast&&!m.incubate)m.slow=Math.max(m.slow,control(u,genePower(u.traits.blast,2)));
       }
-      this.cloud(u,area(u,78+genePower(fallout,72)),2+control(u,genePower(fallout,1.2)),false,0,2*strength(u.star),true);
-    }else if(u.deathGas)this.cloud(u,u.deathGas,2.6,false,control(u,genePower(u.genes.choke,2.1)),gasDamage*strength(u.star),true);
+    }
+    const gas=deathCloudStats(u);
+    if(gas)this.cloud(u,gas.radius,gas.life,false,gas.choke,gas.damage,true);
   }
   auras(){
     // Recompute from active witches after movement. Each merc uses the strongest
@@ -791,8 +827,8 @@ class Battle {
       if(!victim)continue;
       this.event('scrap',g,{tx:victim.x,ty:victim.y});
       // Rewiring replaces the thrower's rank, once, at the instant of theft.
-      g.damage=ranked(z,g.baseDamage??g.damage);
-      g.radius=area(z,g.baseRadius??g.radius);
+      Object.assign(g,grenadeStats(z,g.baseRadius??g.radius,g.baseDamage??g.damage));
+      g.owner=z;
       g.hacked=true;g.sx=g.x;g.sy=g.y;g.x=victim.x;g.y=victim.y;g.life=g.max=1;
       z.scrapCD=interval(z,recharge(5,n));this.stats.hacks++;return;
     }
@@ -804,10 +840,10 @@ class Battle {
       z.scrapCD=interval(z,recharge(5,n));this.stats.hacks++;return;
     }
   }
-  ignite(z,owner,hops=0,sourcePulse){
-    if(z.team!=='zombie'||z.dead||shielded(z)||hops>2)return;
+  ignite(z,owner,hops=0,sourcePulse,fireScale=owner?.kind==='grenadier'?strength(owner.star):1,returned=false){
+    if(z.team!==(returned?'merc':'zombie')||z.dead||z.incubate||z.entry||shielded(z)||hops>2)return;
     if(hops&&z.fireLock>0)return;
-    if(z.traits.cinder&&z.cinderCD<=0){
+    if(!returned&&z.traits.cinder&&z.cinderCD<=0){
       z.cinderCD=interval(z,recharge(5,z.traits.cinder));z.burn=0;z.fireLock=2;z.fireSource=null;
       this.event('cinder',z,{r:area(z,95)});this.stats.cinders++;
       for(const m of this.covers(z,area(z,95)))this.hurtMerc(m,22*strength(z.star),m.kind==='flame'?armour(m.star,18/22):0);
@@ -816,14 +852,12 @@ class Battle {
     // Fire can outlive its owner. A later promotion or conversion must
     // not change an earlier flame or multiply power again on each jump.
     const burnDamage=sourcePulse??((3+genePower(owner?.skills?.napalm,1))*strength(owner?.star||0));
-    if(z.burn>0){
-      // Direct flame refreshes the burn without stacking damage or postponing its next tick.
-      if(hops===0){z.burn=3;z.fireHops=0;z.fireSource=owner;z.burnDamage=burnDamage}
-      return;
-    }
-    z.burnDamage=burnDamage;
-    z.burn=3-hops;z.fireHops=hops;z.firePulse=.5;z.fireSource=owner;
-    this.stats.ignited++;
+    // Direct hits can refresh a burn without postponing a pulse. A weaker
+    // flame should not cancel a veteran grenade's remaining damage.
+    if(z.burn>0&&(hops||burnDamage<z.burnDamage||burnDamage===z.burnDamage&&3*fireScale<z.burn))return;
+    if(!z.burn){z.firePulse=.5;this.stats.ignited++}
+    z.burnDamage=burnDamage;z.fireScale=fireScale;
+    z.burn=(3-hops)*fireScale;z.fireHops=hops;z.fireSource=owner;
     if(hops){this.stats.spreads++;this.event('ignite',z,{color:'#ff862e',r:22})}
   }
   hazards(){
@@ -835,36 +869,38 @@ class Battle {
         this.event('snare',t,{r:30,hacked:true});this.hurtMerc(victim,26*strength(t.hackerRank||0),victim.kind==='heavy'?armour(victim.star,18/26):0);
       }
     }
+    // Resolve existing burns first so a new burn gets its full duration
+    // and the first pulse lands exactly half a second after detonation.
+    this.burnStep(this.zeds,false);
+    this.burnStep(this.mercs,true);
     // Resolve the blast at the marked location, even if the thrower has turned.
     for(const g of this.grenades){
       g.life-=STEP;
       if(g.life>1e-6)continue;
       this.event('blast',g,{r:g.radius,color:'#ff7438',hacked:!!g.hacked});
-      if(g.hacked){
-        for(const m of this.covers(g,g.radius))this.hurtMerc(m,g.damage*(1-.55*dist(m,g)/g.radius));
-        continue;
-      }
-      for(const z of this.zeds){
-        const d=dist(z,g);
-        if(!z.dead&&!shielded(z)&&d<=g.radius&&this.f.visible(g,z)){
-          this.hit(z,g.damage*(1-.55*d/g.radius),g.owner);
-        }
+      for(const v of g.hacked?this.mercs:this.zeds){
+        const d=dist(v,g);
+        if(v.dead||v.incubate||v.entry||shielded(v)||d>g.radius||!this.f.visible(g,v))continue;
+        this.hit(v,g.damage*(1-.55*d/g.radius),g.owner);
+        this.ignite(v,g.owner,0,g.burnDamage,g.fireScale,!!g.hacked);
       }
     }
     this.grenades=this.grenades.filter(g=>g.life>1e-6);
+  }
+  burnStep(team,returned){
     // Apply spread after all damage ticks, so array order cannot advance the chain.
     const spread=[];
-    for(const z of this.zeds){
-      if(z.dead||shielded(z))continue;
+    for(const z of team){
+      if(z.dead||z.incubate||shielded(z))continue;
       z.fireLock=Math.max(0,z.fireLock-STEP);
       if(!z.burn)continue;
       z.burn-=STEP;z.firePulse-=STEP;
       if(z.firePulse<=1e-6){
         z.firePulse+=.5;
         this.hit(z,z.burnDamage||3,z.fireSource,true);
-        if(!z.dead&&z.fireHops<2)for(const other of this.zeds){
-          if(other===z||other.dead||shielded(other)||other.burn>0||other.fireLock>0||dist(z,other)>50)continue;
-          if(this.f.visible(z,other))spread.push([other,z.fireSource,z.fireHops+1,z.burnDamage]);
+        if(!z.dead&&!z.incubate&&z.fireHops<2)for(const other of team){
+          if(other===z||other.dead||other.incubate||other.entry||shielded(other)||other.burn>0||other.fireLock>0||dist(z,other)>50*z.fireScale)continue;
+          if(this.f.visible(z,other))spread.push([other,z.fireSource,z.fireHops+1,z.burnDamage,z.fireScale,returned]);
         }
       }
       if(z.burn<=1e-6){z.burn=0;z.fireLock=3.5;z.fireSource=null}
@@ -886,10 +922,8 @@ class Battle {
     // Lead a running group a short distance. The warning ring stays fixed for the full fuse.
     const lead={x:target.x+(target.vx||0)*.55,y:target.y+(target.vy||0)*.55};
     const p=this.valid(lead)&&dist(target,lead)<=55&&this.f.visible(u,lead)&&this.f.visible(target,lead)?lead:target;
-    const baseRadius=86+genePower(u.skills.fuse,20),baseDamage=39+genePower(u.skills.shrapnel,24);
-    // A Brute can walk 110 units before the 4.2s fuse expires.
     this.grenades.push({...pos(p),sx:u.x,sy:u.y,life:GRENADE_FUSE,max:GRENADE_FUSE,
-      baseRadius,baseDamage,radius:ranked(u,baseRadius,106),damage:ranked(u,baseDamage),owner:u});
+      ...grenadeStats(u),owner:u});
     u.grenadeCD=interval(u,12-genePower(u.skills.fuse,5));u.cd=Math.max(interval(u,.55),u.cd);u.angle=Math.atan2(p.y-u.y,p.x-u.x);
     this.stats.grenades++;this.event('grenade',p,{r:24,color:'#ff6542'});
     return true;
@@ -1425,12 +1459,20 @@ function clearKit(u){
   u.weapons={};u.abilities={};u.gearCD={};u.masteryCD=[0,0];
   u.gear=0;u.lastWeapon=u.lastAbility=null;
 }
+function addCopies(u,map,id,copies){
+  map[id]=(map[id]||0)+copies;
+  // A duplicate makes the existing item stronger without resetting it.
+  if(u.gearCD[id]===undefined)u.gearCD[id]=0;
+}
 function addItem(u,p){
   u.gear++;u.lastWeapon=p.weapon;u.lastAbility=p.ability;
-  for(const [map,id] of [[u.weapons,p.weapon],[u.abilities,p.ability]]){
-    map[id]=(map[id]||0)+1;
-    // A duplicate makes the existing item stronger without resetting it.
-    if(u.gearCD[id]===undefined)u.gearCD[id]=0;
+  addCopies(u,u.weapons,p.weapon,1);
+  addCopies(u,u.abilities,p.ability,1);
+  if(p.mechPack&&p.inherited){
+    // All of the absorbed stars are already included in the wreck's rank.
+    u.gear+=p.inherited.gear;
+    for(const id in p.inherited.weapons)addCopies(u,u.weapons,id,p.inherited.weapons[id]);
+    for(const id in p.inherited.abilities)addCopies(u,u.abilities,id,p.inherited.abilities[id]);
   }
 }
 function canAct(u){

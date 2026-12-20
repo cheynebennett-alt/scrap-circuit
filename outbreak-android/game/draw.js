@@ -933,20 +933,27 @@ class View{
     for(const p of grenades){
       const k=reduce?1:clamp((p.max-p.life)/Math.min(.52,p.max),0,1),h=4*k*(1-k);
       const x=p.sx+(p.x-p.sx)*k,y=p.sy+(p.y-p.sy)*k;
-      disk({x,y},9,'#08101488');
+      // As with fighter sprites, keep the icon readable while the warning
+      // circle always shows the full, uncapped blast radius.
+      const size=Math.min(2,p.fireScale||1);
+      disk({x,y},9*size,'#08101488');
       if(k<1)for(let j=1;j<4;j++){
         const q=Math.max(0,k-j*.045);
         disk({x:p.sx+(p.x-p.sx)*q,y:p.sy+(p.y-p.sy)*q-q*(1-q)*216},5-j,p.hacked?'#ff98e6dd':'#ffcb77cc');
       }
-      g.save();g.translate(x,y-h*54);g.rotate(k*TAU);
+      g.save();g.translate(x,y-h*54);g.rotate(k*TAU);g.scale(size,size);
       g.fillStyle=p.hacked?'#ffd5ff':'#ffb244';g.fillRect(-4,-13,9,7);
       disk({x:0,y:0},9,p.hacked?hackPink:'#f74329','#140c12',3);
       line(-4,-3,4,-3,'#ffed94',3);g.restore();
       const s=clamp(.54/this.s,1,1.65);
-      const above=p.y-p.radius-12*s;
-      const labelY=oy+(above-14*s)*scale<25*this.dpr?p.y+p.radius+12*s:above;
-      g.save();g.translate(p.x,labelY);g.scale(s,s);
+      const above=p.y-p.radius-14*s,below=p.y+p.radius+14*s;
+      const top=(25*this.dpr-oy)/scale+14*s,bottom=(this.h*this.dpr-oy)/scale-14*s;
+      // At high ranks both edges can be off-screen. Keep the timer near
+      // the grenade instead of losing it below the viewport.
+      const labelY=above>=top?above:below<=bottom?below:clamp(p.y-42*s,top,bottom);
       const width=p.hacked?41:27;
+      const labelX=clamp(p.x,-ox/scale+width*s,(this.w*this.dpr-ox)/scale-width*s);
+      g.save();g.translate(labelX,labelY);g.scale(s,s);
       g.fillStyle='#210f15';g.fillRect(-width,-13,width*2,26);
       g.fillStyle=p.hacked?hackPink:'#ff503a';g.fillRect(-width,-13,5,26);
       if(p.hacked){
@@ -959,7 +966,7 @@ class View{
       g.restore();
     }
     if(targets){
-      // A broken amber ring marks a merc who would survive the opening cloud.
+      // Only unprotected mercs in the opening cloud can turn.
       g.save();
       for(const p of targets){
         const survives=!b.started&&!b.willTurn(p);

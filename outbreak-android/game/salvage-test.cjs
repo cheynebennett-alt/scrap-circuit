@@ -17,7 +17,8 @@ function wreck(roll){
   b.wave=5;b.time=10;b.tick=300;b.started=true;b.next=Infinity;
   const centre=b.mechPoint();
   const at=offset=>({x:centre.x+offset,y:centre.y});
-  b.packs.push(b.rollPack({...at(560),rank:4,life:44,ready:100}));
+  const original=b.rollPack({...at(560),rank:4,life:44,ready:100});
+  b.packs.push(original);
   const boss=b.spawnMech();boss.protection=0;
   assert.equal(boss.star,9);assert.equal(boss.gear,1);
   for(const x of [288,480]){
@@ -36,11 +37,20 @@ function wreck(roll){
   assert.equal(b.packs.length,1);
   const p=b.packs[0];
   assert.equal(p.mechPack,true);assert.equal(p.rank,boss.star);
+  assert.deepEqual(p.inherited,{gear:1,weapons:{[original.weapon]:1},abilities:{[original.ability]:1}});
+  assert.notEqual(p.inherited.weapons,boss.weapons);
+  assert.notEqual(p.inherited.abilities,boss.abilities);
   assert.equal(p.x,boss.x);assert.equal(p.y,boss.y);
   assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
   assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
   b.units=[];b.refresh();b.events=[];
   return {b,p,at};
+}
+function checkLoadout(u,p){
+  const {weapons,abilities}=p.inherited;
+  assert.equal(u.gear,2);
+  assert.deepEqual(u.weapons,{...weapons,[p.weapon]:(weapons[p.weapon]||0)+1});
+  assert.deepEqual(u.abilities,{...abilities,[p.ability]:(abilities[p.ability]||0)+1});
 }
 // Both item rolls are made on destruction, before a collector is chosen.
 {
@@ -77,6 +87,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const survivor=b.spawn(at(2),0);
   b.collectPack(survivor);
   assert.equal(survivor.star,p.rank);
+  checkLoadout(survivor,p);
   assert.equal(second.star,16);assert.equal(second.gear,1);
 }
 {
@@ -87,9 +98,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.ok(!p.used);assert.equal(b.recovered,0);
   b.time=p.ready;b.collectPack(left);b.collectPack(right);b.collectPack(left);
   assert.ok(p.used);assert.equal(b.recovered,1);
-  assert.equal(left.star,3+p.rank);assert.equal(left.gear,1);
-  assert.deepEqual(left.weapons,{[p.weapon]:1});
-  assert.deepEqual(left.abilities,{[p.ability]:1});
+  assert.equal(left.star,3+p.rank);checkLoadout(left,p);
   assert.equal(right.star,0);assert.equal(right.gear,0);
 }
 // A bot must claim the safe drop and walk to it on its own. No manual
@@ -105,9 +114,39 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(near.order,'salvage');
   for(let i=0;i<120&&!p.used;i++)b.step();
   assert.ok(p.used);assert.equal(b.recovered,1);
-  assert.equal(near.star,p.rank);assert.equal(near.gear,1);
-  assert.equal(near.weapons[p.weapon],1);assert.equal(near.abilities[p.ability],1);
+  assert.equal(near.star,p.rank);checkLoadout(near,p);
   assert.equal(far.gear,0);
   b.step();assert.ok(!b.packs.includes(p));
 }
-console.log('PASS: full-rank mech salvage, random gear, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+// A veteran keeps its already charging weapons. Inherited copies stack
+// with existing equipment and the new pair, without adding the stars twice.
+{
+  const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
+  const c=b.mechPoint(),m=b.spawn(c,0);
+  const drop=(weapon,ability,rank=1)=>({...c,weapon,ability,rank,ready:0,life:44});
+  b.packs=[drop('rail','pulse',3)];b.collectPack(m);
+  m.gearCD.rail=2;m.gearCD.pulse=3;
+  b.packs.push(drop('rail','repair',2),drop('rail','pulse',1),drop('cryo','repair',2));
+  const boss=b.spawnMech();boss.protection=0;
+  assert.equal(boss.star,10);assert.equal(boss.gear,3);
+  boss.gearCD.cryo=1;boss.gearCD.repair=4;
+  b.gearRoll=()=>0; // A new Rail rifle and Repulsor.
+  b.hurtMerc(boss,boss.max*101);
+  const wreck=b.packs[0];
+  assert.deepEqual(wreck.inherited,{gear:3,weapons:{rail:2,cryo:1},abilities:{repair:2,pulse:1}});
+  b.time=wreck.ready;b.collectPack(m);b.collectPack(m);
+  assert.equal(b.recovered,2);assert.equal(m.star,13);assert.equal(m.gear,5);
+  assert.equal(m.kind,'rifle');assert.ok(!m.boss);
+  assert.deepEqual(m.weapons,{rail:4,cryo:1});
+  assert.deepEqual(m.abilities,{pulse:3,repair:2});
+  assert.deepEqual(m.gearCD,{rail:2*(1.3/2.3),pulse:3*(1.3/2.3),cryo:0,repair:0});
+}
+// A mech with no absorbed packs still drops the full rank and a fresh pair.
+{
+  const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
+  const boss=b.spawnMech();boss.protection=0;b.hurtMerc(boss,boss.max*101);
+  const p=b.packs[0],m=b.spawn(b.mechPoint(),0);
+  b.time=p.ready;b.collectPack(m);assert.equal(m.star,5);assert.equal(m.gear,1);
+  assert.deepEqual(m.weapons,{[p.weapon]:1});assert.deepEqual(m.abilities,{[p.ability]:1});
+}
+console.log('PASS: full-rank mech salvage, all absorbed stacks plus fresh gear, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

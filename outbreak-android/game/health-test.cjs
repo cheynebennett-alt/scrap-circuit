@@ -1,6 +1,6 @@
 // Run with node game/health-test.cjs. All timings use the game's fixed simulation step.
 const assert = require('node:assert/strict');
-const {Battle, STEP, rankResistance} = require('./sim.js');
+const {Battle, STEP} = require('./sim.js');
 const ticks = seconds => Math.round(seconds/STEP);
 function advance(b, n) {
   for (let i=0;i<n;i++) b.step();
@@ -20,41 +20,38 @@ function fixture(...kinds) {
 const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
 
 {
-  const b = fixture(ranked,heavy);
-  assert.equal(b.deploy(b.mercs[0]),false,'Opening must be able to seed the horde');
+  const b=fixture(ranked,heavy);
+  for(const u of b.mercs)u.protection=3;
+  assert.equal(b.deploy(b.mercs[0]),false,'Shielded units cannot seed the horde');
   assert.ok(!b.started && !b.gas.length);
 }
 
 {
-  const b = fixture(basic,ranked,heavy);
-  const [m,v,h] = b.mercs;
+  const b=fixture(basic,ranked,heavy),[m,v,h]=b.mercs;
   assert.equal(m.hp,100);
   assert.ok(v.hp>100 && h.hp>100);
   assert.ok(b.deploy(v));
   assert.ok(!b.deploy(m));
   assert.ok(b.mercs.every(u=>u.hp===u.max));
+  advance(b,ticks(.2)-1);
+  assert.ok(b.mercs.every(u=>u.hp===u.max));
   assert.ok(!b.turning.length && !b.packs.length && !b.zeds.length);
-  // Twenty opening pulses at 5 HP each after baseline armour, including the pulse on expiry.
-  for(let i=1;i<=20;i++){
-    advance(b,ticks(.2));
-    for(const u of [m,h])assert.equal(u.hp,u.max-5*i);
-    assert.ok(Math.abs(v.hp-(v.max-5/.95*i*(1-rankResistance(v.star))))<1e-8);
-    if(i<20){
-      assert.equal(b.mercs.length,3);
-      assert.ok(!m.incubate && !b.turning.length && !b.packs.length && !b.converted);
-    }
-  }
-  assert.deepEqual(b.mercs,[v,h]);
-  assert.deepEqual(b.turning,[m]);
-  assert.equal(m.incubate,5);
-  assert.equal(b.packs.length,1);
+  advance(b,1);
+  assert.equal(b.mercs.length,0);
+  assert.deepEqual(b.turning,[m,v,h]);
+  assert.ok(b.turning.every(u=>u.hp===0&&u.incubate===5));
+  assert.equal(b.packs.length,3);
   assert.ok(!b.zeds.length && !b.done);
+  advance(b,ticks(4)-ticks(.2));
+  assert.equal(b.gas.length,0);
+  assert.equal(b.packs.length,3);
+  assert.equal(b.bitten,3);
 }
 
 {
   const b = fixture(basic), m = b.mercs[0];
   assert.ok(b.deploy(m));
-  advance(b,ticks(4));
+  advance(b,ticks(.2));
   assert.equal(m.hp,0);
   advance(b,ticks(5)-1);
   assert.equal(b.converted,0);
@@ -69,7 +66,7 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
 }
 
 {
-  // Leaving the cloud and taking cover behind a closed door each stop further damage.
+  // A merc can move out before a pulse. Closed doors block even a lethal dose.
   const b = new Battle();
   const m = b.mercs.find(u=>u.kind==='rifle' && !u.star);
   b.units=[m];
@@ -79,18 +76,16 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   assert.ok(Math.hypot(far.x-near.x,far.y-near.y)<b.startRadius && !b.f.visible(near,far));
   Object.assign(m,near);
   assert.ok(b.deploy(near));
-  advance(b,ticks(1));
-  assert.equal(m.hp,75);
   Object.assign(m,b.f.floor.at(-1));
   advance(b,ticks(1));
-  assert.equal(m.hp,75);
+  assert.equal(m.hp,m.max);
   Object.assign(m,far);
   advance(b,ticks(1));
-  assert.equal(m.hp,75);
+  assert.equal(m.hp,m.max);
   b.f.doors.delete(door);
-  advance(b,ticks(1));
-  assert.equal(m.hp,50);
-  assert.ok(!m.incubate && !b.packs.length && !b.converted);
+  advance(b,ticks(.2));
+  assert.equal(m.hp,0);
+  assert.ok(m.incubate===5 && b.packs.length===1 && !b.converted);
 }
 
 {
@@ -183,3 +178,26 @@ for(const source of ['bloom','carrier']){
   assert.equal(b.packs.length,1);
 }
 console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Bloom, carrier gas, gear drops and five-second conversion.');
+
+// Hold mutations constant to measure the per-star slopes independently of
+// random rolls. Fallout and Rupture modify the base before rank is applied.
+for(const slot of [7,13])for(const level of [0,1,2,6,7,10,20,200])for(const enhanced of [false,true]){
+  const b=new Battle(0,false,{},500+level),z=b.spawn(b.f.floor[0],slot);
+  b.units=[z];b.promote(z,level*2);b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;b.refresh();
+  assert.equal(z.star,level);z.genes={};z.traits={};
+  if(enhanced){z.genes.fallout=2;z.traits.rupture=2}
+  b.hit(z,101*z.max,null);
+  assert.equal(b.gas.length,1);
+  const g=b.gas[0],bomber=slot===7,scale=1+level/10;
+  const baseRadius=bomber?(enhanced?114:78):(enhanced?90:66);
+  const baseTime=bomber?(enhanced?2.6:2):2.6;
+  assert.ok(g.residue&&!g.opening);
+  assert.ok(Math.abs(g.radius-baseRadius*scale)<1e-8);
+  assert.ok(Math.abs(g.damage-(bomber?2:5)*scale)<1e-8);
+  assert.ok(Math.abs(g.max-baseTime*scale)<1e-8);
+  const lifetime=Math.ceil(g.max/STEP-1e-7);
+  for(let i=0;i<lifetime-1;i++)b.gasStep();
+  assert.equal(b.gas.length,1);b.gasStep();
+  assert.equal(b.gas.length,0);
+}
+console.log('PASS: Carrier and Plague Bomber cloud radius, damage and lifetime through 200 stars with and without upgrades.');

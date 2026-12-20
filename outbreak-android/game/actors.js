@@ -641,7 +641,7 @@ const drawActor = (() => {
       drawMech(g,u,time);
     }else{
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
-    if(z&&u.burn>0){
+    if(!infected&&u.burn>0){
       unitHalo('burnGlow','#ff4614fa')(g);
     }else if(witch){
       unitHalo('witchGlow','#cd79fff4')(g);
@@ -724,7 +724,7 @@ const drawActor = (() => {
       if(!z&&!infected)biteMarks()(g);
       g.restore()
     }
-    if(z&&u.burn>0)embers((Math.floor(time*11)+(u.id||0))%8)(g);
+    if(!infected&&u.burn>0)embers((Math.floor(time*11)+(u.id||0))%8)(g);
     if(z && u.mutated && visibleTrait(tr,mutations,u.lastTrait)){
       g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
       g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()

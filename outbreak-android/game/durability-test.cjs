@@ -111,23 +111,22 @@ for(const star of [4,187,188,200]){
   close(hp-z.hp,Math.max(.3,damage*.57),'Brute armour during Surge');
 }
 
-// A wounded veteran can be below 100 HP but still survive the opening.
-// Moving down to the exact mitigated threshold must change the prediction.
-{
-  const b=arena(),m=b.spawn(at(120),0);
-  b.started=false;b.refresh();b.promote(m,5);
-  close(b.openingDamage*.95,100,'Opening cloud against starting armour');
-  const factor=1-rankResistance(m.star);
-  b.hurtMerc(m,(m.hp-b.openingDamage*factor-1)/factor);
-  assert.ok(m.hp<100);
-  assert.ok(!b.willTurn(m) && !b.deploy(m));
-  b.hurtMerc(m,1/factor);
+// Even a single high-ranked target is valid. Neither a ward nor 99% armour
+// blunts the first 100% pulse. Normal damage still observes both.
+for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
+  const b=arena(),m=b.spawn(at(120),slot);
+  b.started=false;b.refresh();b.promote(m,stars);
+  if(stars===5)b.hurtMerc(m,17);
+  m.ward=3;m.blockFraction=.85;
+  const hp=m.hp;
   assert.ok(b.willTurn(m) && b.deploy(m));
-  for(let i=0;i<119;i++)b.step();
-  assert.ok(m.hp>0 && !m.incubate);
+  for(let i=0;i<5;i++)b.step();
+  assert.equal(m.hp,hp);
   b.step();
   assert.equal(m.hp,0);
   assert.equal(m.incubate,5);
+  assert.equal(b.packs.length,1);
+  assert.equal(b.stats.blocks,0);
 }
 
 // Elite garrisons and incoming squads should work without any pickups.
