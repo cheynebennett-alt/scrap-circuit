@@ -1,0 +1,122 @@
+name: Check the v96 APK on Android
+on:
+  push:
+    branches: [outbreak-android-v96]
+    paths: ['.github/workflows/outbreak-device.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Prepare the Android 16 test device
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/python" -m pip install 'pillow>=11.3,<14'
+          echo "$RUNNER_TEMP/check/bin" >> "$GITHUB_PATH"
+          if [ -e /dev/kvm ]; then sudo chown "$(whoami)" /dev/kvm; fi
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+          echo no | avdmanager create avd --name test36 --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --force
+          adb start-server
+          emulator -avd test36 -no-window -no-boot-anim -no-snapshot -gpu swiftshader -no-audio -no-metrics > "$RUNNER_TEMP/avd.log" 2>&1 &
+          PID=$!
+          for i in $(seq 1 100); do
+            if ! kill -0 "$PID"; then tail -60 "$RUNNER_TEMP/avd.log"; exit 1; fi
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell svc wifi disable
+          adb shell svc data disable
+          sleep 3
+      - name: Wait for APK verification
+        run: |
+          for i in $(seq 1 40); do
+            if [ "$(gh api 'repos/${{ github.repository }}/actions/runs/50577926200/artifacts' --jq '.total_count')" -ge 1 ]; then break; fi
+            sleep 5
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Fetch this branch's v96 debug build
+        uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50577926200
+          name: outbreak-android
+          path: package
+      - name: Install offline, launch and deploy the cloud
+        run: |
+          set -eu
+          APK="$(find package -name 'app-debug.apk' | head -1)"
+          adb install -t "$APK"
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug/au.com.cheynebennett.outbreakprotocol.MainActivity
+          mkdir captures
+          sleep 7
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
+          adb exec-out screencap -p > captures/01-title.png
+          adb shell input tap 540 1570
+          sleep 3
+          adb exec-out screencap -p > captures/02-map.png
+          python3 - <<'PY'
+          import subprocess
+          from PIL import Image
+          im=Image.open("captures/02-map.png").convert("RGB")
+          assert im.size==(1080,1920)
+          # Orange armour highlights identify the clustered troops in the playfield.
+          pix=im.load()
+          points=[]
+          for y in range(270,1510,2):
+              for x in range(75,1005,2):
+                  r,g,b=pix[x,y]
+                  if r>230 and 52<g<120 and b<62:
+                      points.append((x,y))
+          print('Armour highlights',len(points))
+          assert points
+          best=max(points[::5],key=lambda p: sum((p[0]-x)**2+(p[1]-y)**2 < 146**2 for x,y in points))
+          print('Touch in formation',best)
+          subprocess.check_call(['adb','shell','input','tap',str(best[0]),str(best[1])])
+          PY
+          sleep 1
+          adb exec-out screencap -p > captures/03-target.png
+          adb shell input tap 845 1748
+          sleep 1
+          adb exec-out screencap -p > captures/04-cloud.png
+          sleep 6
+          adb exec-out screencap -p > captures/05-horde.png
+          adb shell input keyevent 4
+          sleep 2
+          adb exec-out screencap -p > captures/06-pause.png
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug
+          python3 - <<'PY'
+          from PIL import Image,ImageChops
+          def get(s): return Image.open('captures/'+s+'.png').convert('RGB')
+          def lime(img): return sum(g>198 and b<108 and r>135 for r,g,b in img.getdata())
+          assert lime(get('01-title'))>50000
+          assert lime(get('04-cloud').crop((30,230,1050,1590)))>1100
+          assert ImageChops.difference(get('04-cloud'),get('05-horde')).getbbox()
+          assert lime(get('06-pause'))>16000
+          print('PASS. Device launched offline, deployed the cloud, changed battle state and paused with Android Back.')
+          PY
+      - name: Diagnostics if the game could not launch
+        if: failure()
+        run: |
+          adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -70 || true
+      - name: Retain Android captures for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-device
+          path: captures/
+          if-no-files-found: warn
+          retention-days: 3
