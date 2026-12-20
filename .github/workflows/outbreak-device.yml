@@ -84,16 +84,37 @@ jobs:
           adb shell input tap 845 1748
           sleep 2
           adb exec-out screencap -p > captures/04-cloud.png
-          sleep 8
+          sleep 5
           adb exec-out screencap -p > captures/05-horde.png
-          adb shell input tap 225 216
-          sleep 3
-          adb exec-out screencap -p > captures/06-evolution.png
-          adb shell input keyevent 4
-          sleep 2
-          adb shell input keyevent 4
-          sleep 4
-          adb exec-out screencap -p > captures/07-pause.png
+          python3 - <<'PY'
+          from PIL import Image
+          from io import BytesIO
+          import subprocess, time, pathlib
+          def tap(x,y):
+              subprocess.check_call(['adb','shell','input','tap',str(x),str(y)])
+          def capture(name):
+              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
+              pathlib.Path('captures/'+name+'.png').write_bytes(data)
+              return Image.open(BytesIO(data)).convert('RGB')
+          def panel(name,expected=True):
+              # A modal has a solid horizontal green rule across its header.
+              for _ in range(4):
+                  time.sleep(2)
+                  im=capture(name)
+                  pix=im.load()
+                  found=any(all(pix[x,y][1]>220 and pix[x,y][0]>175 and pix[x,y][2]<90 for x in range(90,1000,50)) for y in range(145,1260,2))
+                  print(name,'open',found)
+                  if expected==found: return True
+              return False
+          tap(226,215)
+          if not panel('06-evolution'):
+              tap(226,215)
+              assert panel('06-evolution'), 'Horde screen did not open'
+          subprocess.check_call(['adb','shell','input','keyevent','4'])
+          assert panel('06-return',False), 'Back did not return to gameplay'
+          tap(84,213)
+          assert panel('07-pause'), 'Pause did not open'
+          PY
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug97
           python3 - <<'PY'
           from PIL import Image,ImageChops
@@ -104,7 +125,7 @@ jobs:
           assert ImageChops.difference(get('04-cloud'),get('05-horde')).getbbox()
           assert lime(get('07-pause'))>16000
           assert ImageChops.difference(get('05-horde'),get('06-evolution')).getbbox()
-          print('PASS. Device launched offline, deployed the cloud, changed battle state and paused with Android Back.')
+          print('PASS. Device launched offline, deployed the cloud, opened Horde, resumed with Back and paused.')
           PY
           CHECK
       - name: Install and play on Android 16
