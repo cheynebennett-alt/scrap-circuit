@@ -300,6 +300,8 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .packPanel[open] summary>i:last-child{transform:rotate(90deg)}
 .packPanel summary:focus-visible{outline:2px solid var(--aqua);outline-offset:-1px}
 .packPanel .floorPack{background:#101b1b;border:1px solid #514633;padding:0 8px;margin:2px 0 9px}
+.mechLoot{display:flex;align-items:center;gap:7px;background:#3a2b15;color:#ffcd70;font:17px/1.2 Bar,sans-serif;letter-spacing:.4px;text-transform:uppercase;margin:0 -8px;padding:7px 8px;overflow-wrap:anywhere}
+.mechLoot i{flex:none}
 .packPanel>p{padding:2px 0 10px}
 .gearList,.masteryPanel{margin:8px 0}
 .gearList{border-color:#685431}

@@ -4,12 +4,12 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug110` | 0.110-debug · 110 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.110 · 110 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug111` | 0.111-debug · 111 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.111 · 111 | Unsigned unless a private upload key is supplied |
 
-The v110 preview has its own package and saves so v96 through v109 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v111 preview has its own package and saves so v96 through v110 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Equipment and class masteries in v110
+## Equipment and class masteries in v111
 
 Each gold pack rolls a weapon and an ability on drop, using a seeded random stream that is independent of combat and class rolls. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets the stars and both items. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A Siege Mech equips all pairs it absorbs. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -17,13 +17,13 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v110
+## Lockdown in v111
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
-Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts with one star per wave and immediately consumes all unclaimed equipment packs, gaining their combined stars. Fresh drops count. Zombie essence and equipment dropped later remain on the map. The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. Destroying the machine grants 500 points and leaves its rank in essence. It cannot turn into a zombie.
+Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts with one star per wave and immediately consumes all unclaimed ordinary equipment packs, gaining their combined stars. Fresh drops count. Zombie essence and equipment dropped later remain on the map. The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. Destroying the machine grants 500 points and drops a single gold pack with its full final star count, a random weapon and a random ability. Only a living merc can take it, starting 1.5 seconds after destruction. It expires after 44 seconds. Zombies cannot feed on this pack and later mechs leave it on the ground. It cannot turn into a zombie.
 
-## Veteran growth in v110
+## Veteran growth in v111
 
 Both teams gain 10% of base HP, damage, class power and size per star. The multiplier is 1 + stars / 10, including after 5★. A 3★ unit gets 1.3× and a 200★ unit gets 21×. Level-ups give the extra HP immediately. A 200★ Walker without lab armour has 3,339 HP. A 200★ Runner has 1,795.5 HP.
 
@@ -55,7 +55,7 @@ Pathfinding now distinguishes visible local threats from opponents behind walls.
 
 ## Class evolution and reinforcements
 
-In v110, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v111, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. A 4.2-second grenade warning gives even Brutes time to leave the blast circle with a prompt Rally.
 
@@ -108,7 +108,7 @@ node game/test.cjs
 python3 game/pack.py
 ```
 
-Run `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
+Run `node game/salvage-test.cjs` for merc-only mech pack checks, `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 

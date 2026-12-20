@@ -151,7 +151,7 @@ function intel(k,name,color,desc){
   return '<div class="intel" style="--ink:'+color+'">'+icon(k)+'<div><strong>'+name+'</strong><p>'+desc+'</p></div></div>';
 }
 const portraitCanvas='<canvas width="156" height="156" aria-hidden="true"></canvas>';
-const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs every dropped gear pack on landing and equips all their weapons and abilities alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. Destroy it for essence.';
+const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs ordinary gear packs on landing and equips their weapons and abilities alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. When destroyed, it drops its full star count in a gold mech pack. Only mercs can take it. Guard the drop to deny them the stars.';
 const gearBrief='Every gold pack rolls a random weapon and ability when it drops. Mercs keep their original kit and equip both items. Each distinct item recharges separately. Every duplicate adds 25% of its base power. Turning removes all gear.';
 const masteryBrief='At 3★ and 7★ each class unlocks a new mastery. Both can fire alongside its signature. Masteries trigger automatically with an enemy in sight and an ally or second enemy nearby.';
 const mechGuide=()=>'<article class="mechGuide">'+portraitCanvas+'<small>Lockdown · Boss</small><strong>Siege Mech</strong><p>'+mechBrief+'</p></article>';
@@ -233,7 +233,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v110','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v111','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -248,7 +248,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v110','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v111','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -431,10 +431,12 @@ function unclaimedPacks(){
     const x=clamp(Math.floor(p.x*3/b.f.W),0,2),y=clamp(Math.floor(p.y*3/b.f.H),0,2);
     const zone=['Top left','Top','Top right','Left','Centre','Right','Bottom left','Bottom','Bottom right'][y*3+x];
     const state=p.ready>b.time?'Opens in '+secondsLeft(p.ready-b.time):'Expires in '+secondsLeft(p.life);
-    return '<div class="floorPack"><div class="kitTitle"><span class="packLocation" aria-hidden="true" style="--x:'+x+';--y:'+y+'"></span>'+
+    const badge=p.mechPack?'<div class="mechLoot">'+icon('mech')+'Mech pack · Mercs only</div>':'';
+    return '<div class="floorPack">'+badge+'<div class="kitTitle"><span class="packLocation" aria-hidden="true" style="--x:'+x+';--y:'+y+'"></span>'+
       zone+' · +'+p.rank+'★<small>'+state+'</small></div>'+gearItem(p.weapon)+gearItem(p.ability)+'</div>';
   }).join('');
-  return gearPanel(packs.length+' unclaimed '+(packs.length===1?'pack':'packs'),'Tap for gear and locations',drops);
+  return gearPanel(packs.length+' unclaimed '+(packs.length===1?'pack':'packs'),
+    packs.some(p=>p.mechPack)?'Mech pack · Mercs only':'Tap for gear and locations',drops);
 }
 function mechRow(u,open){
   const power=strength(u.star),damage=Math.round(120*power)/10;
@@ -447,12 +449,12 @@ function mechRow(u,open){
     '<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small>'+armour.badge+'</div></div>'+icon('next')+'</summary>'+
     '<p class="rolePower" style="--ink:'+(u.protection>0?ICE:'#ff9369')+'">'+(u.protection>0?
       'Its five-second shield blocks all damage. Rally your horde before the cannons come online.':
-      'Shield down. Attack from cover and collect the essence when it falls.')+'</p>'+
+      'Shield down. Attack from cover, then keep mercs away from the wreck.')+'</p>'+
     '<p><b>Twin cannons</b> · '+damage+' damage each · '+displayRate(power)+' fire rate · 240 range</p>'+
     armour.details+
-    '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing, gaining their stars, weapons and abilities.':'No gear packs were on the floor at landing.')+'</p>'+
+    '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing, gaining their stars, weapons and abilities.':'No ordinary gear packs were available on landing.')+'</p>'+
     equippedGear(u)+
-    '<p><b>Mechanical</b> · Cannot turn. Leaves '+u.star+'★ essence when destroyed.</p></details>';
+    '<p><b>Mechanical</b> · Cannot turn. Drops one '+u.star+'★ mech pack for mercs only.</p></details>';
 }
 function inspectMercs(focusBoss=false){
   if(!b||b.done)return;
@@ -603,7 +605,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V110';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V111';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
@@ -633,7 +635,7 @@ function bossHUD(){
   show('bossTitle',inbound?'Mech inbound':'Siege Mech');
   show('bossHP',inbound?'Wave '+(b.wave+1):Math.max(1,Math.ceil(100*boss.hp/boss.max))+'% HP');
   show('bossState',inbound?'Centre · '+secondsLeft(eta):shield?'Shield '+secondsLeft(boss.protection):boss.star+'★ · Exposed');
-  show('bossPacks',inbound?'Absorbs all packs':packLabel(boss.gear)+' equipped');
+  show('bossPacks',inbound?'Takes regular gear':packLabel(boss.gear)+' equipped');
   $('bossBar').style.transform='scaleX('+clamp(inbound?eta/3:shield?boss.protection/5:boss.hp/boss.max,0,1)+')';
 }
 function hud(){
@@ -817,7 +819,8 @@ function run(now){
       if(e.key==='jam')say('Radio silenced · Wave stopped',GREEN,1.9,true);
       if(e.key==='wave'&&e.n>0&&!e.elite)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD,1.9,true);
       if(e.key==='mech')say('Wave '+b.wave+' · Siege Mech '+(b.wave+e.rank)+'★',ICE,1.7,true);
-      if(e.key==='wreck')say('Mech down · Essence dropped',GREEN,1.7,true);
+      if(e.key==='wreck')say('Mech pack +'+e.rank+'★ · Mercs only',GOLD,2.2,true);
+      if(e.key==='pickup'&&e.mechPack)say('Merc claimed +'+e.rank+'★ mech pack',GOLD,1.9,true);
     }
     b.events.length=0;
   }

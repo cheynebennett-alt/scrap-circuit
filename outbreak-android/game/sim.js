@@ -457,7 +457,9 @@ class Battle {
     u.hp=0;
     if(u.boss){
       u.dead=true;this.stats.mechsDestroyed++;this.score+=500;
-      this.pools.push({...pos(u),rank:u.star,life:32,ready:this.time+.6});
+      // The entire final rank stays in one merc-only pack. Put it first
+      // for loot assignment, including when another drop shares the tile.
+      this.packs.unshift(this.rollPack({...pos(u),mechPack:true,rank:u.star,life:44,ready:this.time+1.5}));
       this.event('wreck',u,{rank:u.star});return;
     }
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
@@ -898,7 +900,7 @@ class Battle {
     const f=this.f;
     const threatened=(point,r)=>this.nearest(point,this.zeds,(z,d)=>d<r&&f.visible(point,z)).hit;
     for(let p of this.packs){
-      if(p.used)continue;
+      if(p.used||p.life<=0)continue;
       const unsafe=threatened(p,76)||this.gas.some(g=>dist(p,g)<g.radius&&f.visible(g,p));
       let costs=f.field(f.cell(p)),best=null,score=Infinity;
       for(let m of this.mercs){
@@ -1077,10 +1079,11 @@ class Battle {
   }
   collectPack(u){
     if(u.team!=='merc'||u.boss||u.dead||u.incubate)return;
-    for(let p of this.packs)if(!p.used&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)){
+    for(let p of this.packs)if(!p.used&&p.life>0&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)){
       p.used=true;this.promote(u,p.rank);this.recovered++;addItem(u,this.rollPack(p));
       const w=packWeapons[p.weapon],a=packAbilities[p.ability];
-      this.event('pickup',u,{color:w.color,r:15,msg:w.name+' + '+a.name});break;
+      this.event('pickup',u,{color:p.mechPack?GOLD:w.color,r:15,mechPack:!!p.mechPack,rank:p.rank,
+        msg:p.mechPack?'MECH +'+p.rank+'★':w.name+' + '+a.name});break;
     }
   }
   zombie(u){
@@ -1164,11 +1167,16 @@ class Battle {
     const centre=this.mechPoint();
     // Resolve the pickup once, even for equipment that has just dropped and
     // is still in its pickup delay. Essence belongs to the horde.
-    const packs=this.packs.filter(p=>!p.used&&p.life>0).map(p=>this.rollPack({...pos(p),rank:p.rank,weapon:p.weapon,ability:p.ability}));
+    const packs=[];
+    // A later mech can absorb standard gear, never another mech's stars.
+    this.packs=this.packs.filter(p=>{
+      if(p.used||p.life<=0)return false;
+      if(p.mechPack)return true;
+      p.used=true;packs.push(this.rollPack({...pos(p),rank:p.rank,weapon:p.weapon,ability:p.ability}));
+      return false;
+    });
     const rank=packs.reduce((sum,p)=>sum+p.rank,0);
-    for(const p of this.packs)p.used=true;
-    this.packs.length=0;
-    for(const m of this.mercs)m.loot=null;
+    for(const m of this.mercs)if(!m.loot?.mechPack||m.loot.used||m.loot.life<=0)m.loot=null;
     const u=this.spawn(centre,2);
     const star=this.wave+rank,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,

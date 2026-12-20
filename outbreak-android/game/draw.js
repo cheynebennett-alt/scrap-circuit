@@ -48,6 +48,9 @@ function arcBolt(length){
   return path;
 }
 const guardHex=new Path2D('M-20 -11L0 -21L20 -11V10L0 21L-20 10Z');
+const salvageCase=new Path2D('M-25 -12L-16 -21H16L25 -12V13L18 20H-18L-25 13Z');
+const salvageHelm=new Path2D('M-11 -5L-7 -9H7L11 -5V5H7L4 9H-4L-7 5H-11ZM-7 -3L-4 2H4L7 -3L0 -1Z');
+const salvageStar=new Path2D('M0 -10L3 -3L10 -3L5 2L6 9L0 5L-6 9L-5 2L-10 -3L-3 -3Z');
 const spawnShield=new Path2D('M0 -11L10 -8V0Q10 7 0 12Q-10 7 -10 0V-8Z');
 // Prefer the lower right edge of the ring. At a busy entry choose an
 // unobstructed side, keeping the last choice until the group shifts.
@@ -163,7 +166,7 @@ class View{
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
       if(e.key==='mech'){
         // Bound the visual load independently from the number consumed.
-        const packs=e.packs||[];
+        const packs=(e.packs||[]).filter(p=>!p.mechPack);
         e.packs=packs.length<=36?packs:Array.from({length:36},(_,i)=>packs[Math.floor(i*packs.length/36)]);
       }
       e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
@@ -631,7 +634,9 @@ class View{
       }
       disk(p,6,'#d6f65f','#48642e');disk(p,2,'#ffffff');
     }
+    const salvage=[];
     for(const p of b.packs)if(!p.used){
+      if(p.mechPack){salvage.push(p);continue}
       const ready=p.ready==null||p.ready<=b.time;
       const y=p.y+(ready?Math.sin(t*3+p.x*.025)*2:0);
       if(ready)glow(p,27,packWeapons[p.weapon]?.color||GOLD);
@@ -748,6 +753,18 @@ class View{
     if(b.trueSize){
       visible.sort((a,c)=>c.scale-a.scale);
       for(const u of visible)if(u.scale>2)drawActor(g,u,t,true,true);
+    }
+    // Leave mech loot visible through the brief wreck burst. The normal
+    // weapon glyph and ability stripe still identify the contents.
+    for(const p of salvage){
+      const ready=p.ready==null||p.ready<=b.time;
+      if(ready)glow(p,49+3*Math.sin(t*4),'#ffbf26');
+      g.save();g.translate(p.x,p.y);
+      g.fillStyle='#201706';g.fill(salvageCase);
+      stroke(salvageCase,'#0d1214',8);stroke(salvageCase,ready?'#ffe16d':'#e6a733',4);
+      if(!ready)g.globalAlpha=.74;
+      drawActor.pack(g,p,0,1);
+      g.restore();
     }
     for(const u of visible){
       if(!u.boss&&u.scale>(b.trueSize?4:2)&&!u.incubate&&!u.protection)veteranRim(g,u);
@@ -994,6 +1011,22 @@ class View{
       }
       occupied.push({x:u.x,y,h:u.boss?10:8,w});
       drawActor.rank(g,u,y);
+    }
+    // Keep the full inherited star count separate from the fighter badges.
+    for(const p of salvage){
+      const value=String(p.rank),h=14;
+      g.save();g.font='bold 20px sans-serif';
+      const w=29+Math.ceil(g.measureText(value).width/2),x=clamp(p.x,w+5,f.W-w-5);
+      const free=y=>y>h&&y<f.H-h&&!occupied.some(v=>Math.abs(x-v.x)<w+(v.w||21)&&Math.abs(y-v.y)<h+v.h);
+      const y=[p.y-40,p.y+39,p.y-69,p.y+68].find(free)??p.y-40;
+      occupied.push({x,y,w,h});
+      g.translate(x,y);
+      g.fillStyle='#181406';g.fillRect(-w,-h,w*2,h*2);
+      g.strokeStyle='#ffcf38';g.lineWidth=2.5;g.strokeRect(-w,-h,w*2,h*2);
+      g.translate(-w+15,0);g.fillStyle='#ffcf38';g.fill(salvageHelm,'evenodd');
+      g.translate(24,0);g.fill(salvageStar);
+      g.fillStyle='#fffbd9';g.textAlign='left';g.textBaseline='middle';g.fillText(value,12,1);
+      g.restore();
     }
     g.resetTransform();
     for(const u of wounded)drawMercHealth(g,u,scale,ox,oy);

@@ -89,3 +89,4 @@ require('./rate-test.cjs');
 require('./armour-test.cjs');
 require('./gear-test.cjs');
 require('./mastery-test.cjs');
+require('./salvage-test.cjs');
