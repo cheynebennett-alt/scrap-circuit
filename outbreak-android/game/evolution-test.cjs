@@ -1,8 +1,8 @@
 // Run with node game/evolution-test.cjs. These checks exercise the game model directly.
 const assert = require('node:assert/strict');
 const {Battle, STEP} = require('./sim.js');
-const keys = ['shell','swift','reach','siphon','regen','rupture'];
-const bonuses = ['mist','leech','rush'];
+const keys = ['shell','swift','reach','siphon','regen','rupture','arc','spring','cinder','scrap','howl','frost'];
+const bonuses = ['mist','leech','rush','overcharge','rescue','winter'];
 
 function checkZombie(u) {
   assert.equal(u.team,'zombie');
@@ -190,4 +190,4 @@ function pair(trait,distance) {
   assert.ok(prey.hp>0 && prey.hp<prey.max && !prey.incubate && z.cd>0);
   checkZombie(z);
 }
-console.log('PASS: six individual traits, three horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');
+console.log('PASS: 12 individual traits, six horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');

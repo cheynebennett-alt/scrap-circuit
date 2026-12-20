@@ -187,6 +187,31 @@ const drawActor = (() => {
       p('M-19 -4H-12V-1H-19ZM-19 5H-12V8H-19Z','#ffd460');
     }
   });
+  // Screen-facing shoulder gear stays legible as the shooter pivots.
+  const specialty=k=>paint('spec-'+k,-12,-15,24,30,(c,p,d)=>{
+    if(k==='medic'){
+      p('M-4 -6V-9H4V-6',null,2.4);
+      p('M-8 -4L-6 -7H6L8 -4V6L5 8H-6L-8 6Z','#177760',2.2);
+      p('M-7 -3L-5 -6H5L7 -3V3L5 5H-7Z','#69efbf');
+      p('M-2 -5H2V-2H5V2H2V5H-2V2H-5V-2H-2Z','#073832');
+      p('M-6 -4L-4 -6H0L-4 -4Z',bone);
+    }else if(k==='shield'){
+      p('M-9 -6L0 -10L9 -6L8 3L5 7L0 11L-5 7L-8 3Z','#72cfff',2.3);
+      p('M-6 -4L0 -7L6 -4L5 2L0 7L-5 2Z','#154574');
+      p('M0 -7L6 -4L5 2L0 7Z','#217ecc');
+      p('M-4 -3L0 -5L4 -3L0 -1ZM-4 0L0 2L4 0L0 5Z','#d4faff');
+    }else if(k==='ricochet'){
+      p('M-6 -8H5L8 -5V4L4 8H-6L-8 5V-5Z','#70431b',2.2);
+      p('M-7 5L-6 -6H4L6 -4V-2H-4L0 3L4 1L-1 7Z','#ffd061');
+      p('M-5 2L-1 -4L7 0',null,2.1,bone);
+      p('M0 -11L-1 -7L2 -10L2 -6L7 -7L3 -4L6 -1L0 -3L-4 -2L-3 -7Z','#ffd061',1.1);
+      d(0,-5,1.55,bone);
+    }else if(k==='dash'){
+      p('M-8 -8L-3 -6L1 -8L9 0L1 8L-3 6L-8 8L-6 0Z','#663878',2);
+      p('M-7 -7L0 0L-7 7L-6 2L-4 0L-6 -2ZM0 -7L8 0L0 7V3L3 0L0 -3Z','#efa0ff');
+      p('M-1 -6L6 0L2 -2Z',bone);
+    }
+  });
   // A small set of flame frames lets a whole horde burn without generating
   // gradients or particle systems for every unit on every frame.
   const embers=frame=>paint('burn'+frame,-25,-32,50,49,(c,p,d)=>{
@@ -203,12 +228,54 @@ const drawActor = (() => {
   });
   // Each mutation is drawn on its own body part. Higher stacks get a second
   // ridge or highlight. Only three art variants are needed per trait.
-  const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff'};
+  const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff',
+    arc:'#78afff',spring:'#b5ff5d',cinder:'#ff733e',scrap:'#ff77dc',howl:'#ba92ff',frost:'#81fff7'};
+  // A crowded silhouette has room for one mutation per anatomical slot.
+  // Always show the latest roll, then prefer stronger stacks on other slots.
+  function visibleTrait(u,k,other){
+    const tr=u.traits;
+    if(!tr||!tr[k])return false;
+    if(!tr[other]||u.lastTrait===k)return true;
+    if(u.lastTrait===other)return false;
+    return tr[k]===tr[other]?k<other:tr[k]>tr[other];
+  }
   function trait(k,level){
     const n=level>3?3:level>1?2:1;
     return paint('trait'+k+n,-32,-24,66,48,(c,p,d)=>{
       const color=colors[k];
-      if(k==='siphon'){
+      if(k==='arc'){
+        // Branching electric crest with two contrasting current paths.
+        p('M-9 -4L-15 -16L-7 -13L-10 -22L1 -10L-5 -11L-2 -5Z','#3651c4',1.9);
+        p('M-9 -5L-13 -14L-6 -11L-9 -19L-1 -11L-6 -13L-4 -6Z',color);
+        p('M-6 -4L-11 -12L-5 -10L-7 -16L-3 -10L-6 -11Z',bone);
+        p('M0 -6L5 -17L7 -13L14 -19L9 -7L6 -10L4 -5Z',color,1.7);
+        p('M3 -7L5 -14L7 -11L12 -16L8 -10L6 -12Z','#d0faff');
+        p('M-3 -2L4 0L10 -3L8 1L3 3L-2 1Z',color,1);
+        if(n>=2)p('M-4 -16L2 -22L1 -18L5 -19L0 -13L-1 -16Z',n===3?bone:color,1);
+      }else if(k==='frost'){
+        // Faceted jaw and long asymmetric icicle teeth.
+        p('M-5 4L0 6L6 3L12 4L11 14L8 11L6 18L3 12L-1 15L-2 10L-6 9Z','#309bbc',1.9);
+        p('M-5 4L2 7L6 4L11 4L9 8L4 7L0 9Z',color);
+        p('M-2 8L2 9L-1 14ZM3 8L8 7L6 16ZM9 7L11 5L11 12Z','#e0ffff');
+        if(n>=2)p('M10 6L15 2L14 10L11 14Z',color,1.2);
+        if(n===3)p('M-6 5L-11 2L-10 10L-5 13Z',bone,1.2);
+      }else if(k==='scrap'){
+        // Magnetic clamps replace the zombie's outer claws.
+        p('M5 -5L12 -8L17 -6L18 6L10 8L4 5Z','#77235d',2);
+        p('M7 -6L11 -7L13 6L9 6Z',color);
+        p('M14 -6L23 -9L29 -4L21 -4L20 3L28 4L23 8L15 6Z','#e345a6',2.2);
+        p('M16 -5L23 -8L27 -5L19 -5L18 4L24 5L22 6L16 4Z',color);
+        d(14,0,3.3,ink);d(14,0,2,n===3?bone:color);
+        if(n>=2)p('M19 -5L24 -6M18 4L24 5',null,1.7,bone);
+      }else if(k==='howl'){
+        // Paired resonating cheek fins and an open throat.
+        p('M-7 -5L-13 -11L-13 -6L-20 -8L-15 0L-19 5L-10 4L-8 9L-4 3Z','#6235a4',1.9);
+        p('M-7 -1L-12 -9L-12 -4L-18 -6L-13 0L-16 4L-10 2L-8 7Z',color);
+        p('M7 -6L14 -10L13 -5L18 -6L13 1L15 6L10 4Z',color,1.6);
+        p('M0 4L6 3L9 6L6 11L1 10L-2 7Z','#57226e',1.2);
+        d(4,7,3,n>=2?bone:color);
+        if(n===3)d(-12,0,2.4,bone,1);
+      }else if(k==='siphon'){
         p('M1 8L5 6L7 10L14 12L17 8L16 14L11 16L4 13Z',color,1.5);
         p('M3 9L5 12L13 14L7 11Z','#fff3de');
         if(n>=2)d(14,17,2.7,color,1.1);
@@ -223,7 +290,18 @@ const drawActor = (() => {
         if(n>=2)p('M19 0L26 -1L31 3L23 2Z',n===3?bone:color,1.2);
       }else for(const side of [-1,1]){
         c.save();c.scale(1,side);
-        if(k==='shell'){
+        if(k==='spring'){
+          // Folded hind limbs flex with the running stride.
+          p('M-3 9L-15 3L-25 12L-19 13L-23 21L-14 17L-10 9L-4 14Z','#548b30',2.1);
+          p('M-3 9L-15 4L-23 11L-17 10L-21 19L-15 15L-12 7Z',color);
+          d(-15,7,3.5,'#568f38',1.5);d(-16,6,1.8,bone);
+          if(n>=2)p('M-21 14L-28 17L-23 12Z',n===3?bone:color,1.4);
+        }else if(k==='cinder'){
+          p('M-12 1L-17 12L-10 18L-6 14L-2 18L6 15L2 7L-4 4Z','#742922',2.1);
+          p('M-12 4L-15 11L-10 16L-6 11L-1 15L4 14L-2 8L-6 9Z',color);
+          p('M-10 7L-13 11L-10 14L-7 11ZM-4 10L1 14L-2 10Z','#ffdf68');
+          if(n>=2)p('M-10 15L-16 21L-15 13Z',n===3?bone:color,1.5);
+        }else if(k==='shell'){
           p('M-16 0L-14 10L-6 16L3 14L-2 8L-9 6L-10 0Z','#14658a',1.8);
           p('M-16 0L-14 10L-6 16L1 14L-6 12L-11 9L-13 0Z',color);
           if(n>=2)p('M-12 7L-12 16L-5 14L-9 12Z',color,1.2);
@@ -284,18 +362,21 @@ const drawActor = (() => {
     g.restore();
     g.translate(dx*thrust,dy*thrust-bob);
     g.save();g.rotate(a+walk*.065);
-    if(tr&&tr.swift)trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
+    if(tr&&visibleTrait(u,'swift','spring'))trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
+    if(tr&&visibleTrait(u,'spring','swift'))trait('spring',tr.spring)(g,3*Math.abs(walk)-fire*3,0);
     layers.torso(g);
     if(!z&&!infected&&u.star>0)kit(Math.min(u.star,4))(g);
     if(z){
-      if(tr&&tr.shell)trait('shell',tr.shell)(g);
-      if(tr&&tr.rupture)trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
+      if(visibleTrait(u,'shell','cinder'))trait('shell',tr.shell)(g);
+      if(visibleTrait(u,'cinder','shell'))trait('cinder',tr.cinder)(g);
+      if(visibleTrait(u,'rupture','howl'))trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
         g.rotate(.22+walk*s*.4-.58*fire);
         const swing=fire*3+walk*s*2;
         layers.arm(g,swing,0);
-        if(tr&&tr.reach)trait('reach',tr.reach)(g,swing,0);
+        if(visibleTrait(u,'reach','scrap'))trait('reach',tr.reach)(g,swing,0);
+        if(visibleTrait(u,'scrap','reach'))trait('scrap',tr.scrap)(g,swing,0);
         g.restore()
       }
     }
@@ -304,10 +385,19 @@ const drawActor = (() => {
     if(!z&&behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     g.save();g.translate(dx*(z?4:1.7),dy*3-5);g.scale(dx<0?-1:1,1);
     g.rotate(dy*.34+walk*(z ? .18 : .055));layers.face(g);
-    if(tr&&tr.siphon)trait('siphon',tr.siphon)(g,fire*2,0);
-    if(tr&&tr.regen)trait('regen',tr.regen)(g);
+    if(tr){
+      if(visibleTrait(u,'howl','rupture'))trait('howl',tr.howl)(g);
+      if(visibleTrait(u,'siphon','frost'))trait('siphon',tr.siphon)(g,fire*2,0);
+      if(visibleTrait(u,'frost','siphon'))trait('frost',tr.frost)(g,fire*2,0);
+      if(visibleTrait(u,'regen','arc'))trait('regen',tr.regen)(g);
+      if(visibleTrait(u,'arc','regen'))trait('arc',tr.arc)(g);
+    }
     g.restore();
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
+    if(!z&&!infected&&u.specs?.length){
+      specialty(u.specs[0])(g,-side*14,2);
+      if(u.specs[1])specialty(u.specs[1])(g,side*14,2);
+    }
     if(!z&&fire>.15){
       g.save();g.rotate(a);g.translate(guns[kind]+2,side*8);g.scale(fire,fire);
       unitHalo('flame','#ff9a08ec')(g);muzzle()(g);g.restore()

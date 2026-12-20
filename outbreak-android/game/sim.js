@@ -20,6 +20,15 @@ const mercBaseHP={rifle:100,heavy:160,sniper:90,flame:125};
 const mercHealth=(kind,star)=>mercBaseHP[kind]+Math.round(15*veteran(star));
 const mercBackup=star=>star<3?0:Math.min(6,star-1);
 const mercPerks=['','SNARE','GRENADE','OFFICER','FLAMER'];
+const specialties={
+  medic:['Field medic','#69efbf','Patches up a wounded ally in sight every 7s during combat.'],
+  shield:['Bulwark','#72cfff','A shield halves one bite, then recharges for 6s.'],
+  ricochet:['Ricochet','#ffd061','A bullet bounces to a second nearby zombie every 3s.'],
+  dash:['Smoke dash','#efa0ff','Bursts away from a close attacker every 6s. Ice blocks the dash.']
+};
+const specKeys=Object.keys(specialties);
+const specTimers=['medicCD','guardCD','ricochetCD','dashCD','chill'];
+const traitTimers=['arcCD','springCD','cinderCD','scrapCD','howlCD','frostCD','frenzy'];
 const bitePower={rifle:40,heavy:55,sniper:34,flame:40};
 const gasInterval=6,gasDamage=5,openingDuration=4; // five 5 HP ticks per second at 30 Hz
 const traits = {
@@ -28,10 +37,18 @@ const traits = {
   reach:   ['Talons','#ff923f','Bites from farther away with a clear line of sight.'],
   siphon:  ['Siphon','#ff65aa','Recovers health with each bite.'],
   regen:   ['Regrowth','#60ffbb','Heals continuously during combat.'],
-  rupture: ['Rupture','#c68cff','Releases gas on death. Expands a carrier’s cloud.']
+  rupture: ['Rupture','#c68cff','Releases gas on death. Expands a carrier’s cloud.'],
+  arc:     ['Volt','#78afff','Bites arc to two more mercs. Striking a chilled target shatters ice for extra damage.'],
+  spring:  ['Pounce','#b5ff5d','Leaps across open floor to close the gap on a merc.'],
+  cinder:  ['Cinder','#ff733e','Turns incoming fire into a blast that scorches nearby mercs.'],
+  scrap:   ['Saboteur','#ff77dc','Returns a grenade or rewires a trap to hit mercs instead. Watch for pink.'],
+  howl:    ['Howl','#ba92ff','A bite frees nearby zombies from snares and speeds them up.'],
+  frost:   ['Frostbite','#81fff7','Chills a merc on contact. Extinguishes nearby zombies in a burst of scalding steam.']
 };
 const traitKeys=Object.keys(traits);
-const bonuses=['mist','leech','rush'];
+const bonuses=['mist','leech','rush','overcharge','rescue','winter'];
+// Smaller cooldown reductions on repeated rolls keep high ranks playable.
+const recharge=(seconds,n)=>seconds*(.55+1.35/(n+2));
 function evolveUnit(u,rolls,random){
   for(let i=0;i<rolls;i++){
     const trait=traitKeys[Math.floor(random()*traitKeys.length)];
@@ -153,12 +170,14 @@ class Battle {
     // Separate streams keep mutation rolls independent of map layout and radio calls.
     this.evolution=rng(seed^0x72a3fd11);
     this.hordeRoll=rng(seed^0x5ed12481);
+    this.specRoll=rng(seed^0x2e7ace49);this.specRoll();
     this.evolution();this.hordeRoll();this.hordeRoll();
     this.peakRank=0;
     this.f=new Field(makeMap(stage,wide,seed));this.tier=Object.assign({shell:0,pace:0,cloud:0,pulse:0},lv);
     this.time=0;this.tick=0;this.started=false;this.done='';this.score=0;this.wave=0;this.next=this.info[5];this.call=null;
     this.uid=0;this.units=[];this.gas=[];this.packs=[];this.pools=[];this.traps=[];this.events=[];
-    this.grenades=[];this.stats={grenades:0,traps:0,spreads:0,ignited:0,backup:0};
+    this.grenades=[];this.stats={grenades:0,traps:0,spreads:0,ignited:0,backup:0,
+      arcs:0,pounces:0,cinders:0,hacks:0,howls:0,frosts:0,shatters:0,steam:0,heals:0,blocks:0,ricochets:0,dashes:0};
     this.converted=0;this.bitten=0;this.recovered=0;this.absorbed=0;this.dead=0;this.breaches=0;
     this.mutation=null;this.jams=0;this.surge=0;this.mark=null;this.stance='hunt';this.cool={rally:0,surge:0,bloom:12};this.startRadius=109+this.tier.cloud*8;
     const group=this.f.floor.filter(p=>p.x>110&&p.y>110&&p.x<this.f.W-110&&p.y<this.f.H-110);
@@ -194,7 +213,8 @@ class Battle {
     const max=mercHealth(kind,star);
     let u={...pos(p),team:'merc',kind,id:++this.uid,hp:max,max,angle:this.r()*Math.PI*2,scale:1,star,incubate:0,exposed:false,
       flash:0,firing:0,cd:.1+this.r()*.68,vx:0,vy:0,kills:0,gear:0,moving:false,build:3+this.r()*5,slow:0,order:'guard',advance:wave?7:0,
-      grenadeCD:0,burn:0,fireLock:0};
+      grenadeCD:0,burn:0,fireLock:0,specs:[],medicCD:0,guardCD:0,ricochetCD:0,dashCD:0,chill:0};
+    this.rankSpecialties(u);
     if(wave&&(star||kind==='heavy'))u.build*=.2;
     this.units.push(u);return u;
   }
@@ -216,15 +236,25 @@ class Battle {
   }
   covers(p,r){return this.mercs.filter(u=>!u.incubate&&dist(p,u)<=r&&this.f.visible(p,u))}
   valid(p){return p&&p.x>0&&p.y>0&&p.x<this.f.W&&p.y<this.f.H&&this.f.clear(p.x,p.y,2)}
+  rankSpecialties(u){
+    const slots=Number(u.star>=1)+Number(u.star>=4);
+    while(u.specs.length<slots){
+      const pool=specKeys.filter(key=>!u.specs.includes(key));
+      u.specs.push(pool[Math.floor(this.specRoll()*pool.length)]);
+    }
+  }
   promote(u,stars){
     if(u.team!=='merc'||u.incubate||u.dead||stars<=0)return;
     const before=mercHealth(u.kind,u.star);
     u.star+=stars;
     const extra=mercHealth(u.kind,u.star)-before;
     u.max+=extra;u.hp+=extra;
+    const oldSlots=u.specs.length;
+    this.rankSpecialties(u);
     if(u.star-stars<4){
       const perk=mercPerks[Math.min(4,u.star)];
-      this.event('promote',u,{msg:u.star+'★ '+perk,color:GOLD});
+      const gained=u.specs.length>oldSlots&&specialties[u.specs[u.specs.length-1]];
+      this.event('promote',u,{msg:u.star+'★ '+(gained?gained[0].toUpperCase():perk),color:gained?gained[1]:GOLD});
     }
   }
   hurtMerc(u,damage){
@@ -235,8 +265,8 @@ class Battle {
     this.packs.push({...pos(u),rank:Math.max(1,Math.ceil((1+u.star)/2)),ready:this.time+1.5,life:44});
     this.event('bite',u);this.score+=35;
   }
-  cloud(p,r,life){
-    this.gas.push({...pos(p),radius:r,life,max:life,age:0});
+  cloud(p,r,life,cold=false){
+    this.gas.push({...pos(p),radius:r,life,max:life,age:0,cold});
     this.event('gas',p,{r});
   }
   get openingDamage(){return gasDamage*Math.floor(openingDuration/STEP/gasInterval)}
@@ -246,6 +276,7 @@ class Battle {
       const pulse=g.age%gasInterval===0;
       for(const u of this.covers(g,g.radius)){
         u.exposed=true;
+        if(g.cold)u.chill=Math.max(u.chill,1.6);
         if(pulse)this.hurtMerc(u,gasDamage);
       }
       g.life-=STEP;
@@ -258,6 +289,9 @@ class Battle {
     this.mutation=type;
     if(type==='mist')this.cool.bloom=0;
     if(type==='rush')this.cool.surge=0;
+    if(type==='winter')this.cool.bloom=0;
+    if(type==='overcharge')this.cool.surge=0;
+    if(type==='rescue')this.cool.rally=0;
   }
   deploy(p){
     if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).some(u=>u.hp<=this.openingDamage))return false;
@@ -268,18 +302,33 @@ class Battle {
     if(k!=='surge'&&!this.valid(p))return false;
     if(k==='bloom'){
       if(!this.covers(p,this.bloomRadius).length)return false;
-      this.cloud(p,this.bloomRadius,3.2);this.cool[k]=22-this.tier.pulse*1.5;
+      this.cloud(p,this.bloomRadius,3.2,this.mutation==='winter');this.cool[k]=22-this.tier.pulse*1.5;
     }else if(k==='rally'){
       this.mark={...pos(p),life:5};this.cool[k]=6;this.event(k,p);
+      if(this.mutation==='rescue'){
+        for(const z of this.zeds)if(z.hp<z.max&&dist(z,p)<=155&&this.f.visible(p,z)){
+          z.hp=Math.min(z.max,z.hp+26);this.event('medic',p,{tx:z.x,ty:z.y});
+        }
+      }
     }else{
       if(!this.zeds.length)return false;
       this.surge=4;this.cool[k]=15-this.tier.pulse;this.event(k,this.zeds[0]);
+      if(this.mutation==='overcharge'){
+        // One shock per merc regardless of how many zombies overlap.
+        for(const m of this.mercs){
+          const origin=this.nearest(m,this.zeds,(z,d)=>d<=132&&this.f.visible(m,z)).hit;
+          if(!origin)continue;
+          this.event('overcharge',m,{r:40});this.shock(origin,m,23);
+        }
+      }
     }
     this.refresh();return true;
   }
   turn(u){
     if(u.team!=='merc'||u.hp>0||u.dead)return;
     u.team='zombie';u.incubate=0;u.cd=.1;u.star=Math.ceil(u.star/2);u.gear=0;
+    u.specs=[];u.chill=0;
+    for(const key of traitTimers)u[key]=0;
     u.hp=u.max=Math.round(stats[u.kind][5]*(1+.13*this.tier.shell+.14*veteran(u.star)));
     u.traits={};evolveUnit(u,1+u.star,this.evolution);
     this.peakRank=Math.max(this.peakRank,u.star);
@@ -300,24 +349,117 @@ class Battle {
     if(by&&by.team==='merc'&&!by.incubate&&++by.kills%2===0)this.promote(by,1);
     if(u.deathGas)this.cloud(u,u.deathGas,2.6);
   }
+  shock(from,m,damage){
+    const brittle=m.chill>0;
+    if(brittle){
+      m.chill=0;this.stats.shatters++;
+      this.event('shatter',m,{r:36});
+    }
+    this.stats.arcs++;
+    this.event('arc',from,{tx:m.x,ty:m.y});
+    m.flash=1;this.hurtMerc(m,damage+(brittle?16:0));
+  }
+  specialBite(z,m){
+    const {arc,frost,howl}=z.traits;
+    if(frost&&z.frostCD<=0){
+      z.frostCD=recharge(3.4,frost);this.stats.frosts++;
+      this.event('frost',z,{tx:m.x,ty:m.y});
+      if(!m.incubate)m.chill=2.5;
+      let steam=false;
+      for(const v of this.zeds)if(v.burn>0&&!v.dead&&dist(v,z)<=95&&this.f.visible(z,v)){
+        v.burn=0;v.fireLock=3;v.fireSource=null;steam=true;
+      }
+      if(steam){
+        this.event('steam',z,{r:95});this.stats.steam++;
+        for(const target of this.covers(z,95))this.hurtMerc(target,12);
+      }
+    }
+    if(arc&&z.arcCD<=0){
+      z.arcCD=recharge(2.4,arc);
+      if(m.chill>0&&!m.incubate)this.shock(z,m,0);
+      let prev=m;
+      const seen=new Set([m]);
+      for(let i=0;i<2;i++){
+        const target=this.nearest(prev,this.mercs,(v,d)=>d<=100&&!seen.has(v)&&this.f.visible(prev,v)).hit;
+        if(!target)break;
+        this.shock(prev,target,i===0?16:11);
+        seen.add(target);prev=target;
+      }
+    }
+    if(howl&&z.howlCD<=0){
+      z.howlCD=recharge(6,howl);this.stats.howls++;
+      this.event('howl',z,{r:130});
+      for(const v of this.zeds)if(!v.dead&&dist(v,z)<=130&&this.f.visible(z,v)){
+        v.slow=0;v.frenzy=2.25;
+      }
+    }
+  }
+  pounce(z,target){
+    const d=dist(z,target),n=z.traits.spring;
+    if(!n||z.springCD>0||z.slow>0||d<68||d>146||!this.f.visible(z,target,10))return false;
+    const k=(d-28)/d;
+    const land={x:z.x+(target.x-z.x)*k,y:z.y+(target.y-z.y)*k};
+    if(!this.f.clear(land.x,land.y))return false;
+    z.springCD=recharge(4,n);this.stats.pounces++;
+    this.event('spring',z,{tx:land.x,ty:land.y});
+    z.angle=Math.atan2(target.y-z.y,target.x-z.x);z.moving=true;
+    z.x=land.x;z.y=land.y;
+    return true;
+  }
+  sabotage(z){
+    const n=z.traits.scrap;
+    if(!n||z.scrapCD>0||z.dead)return;
+    for(const g of this.grenades){
+      if(g.hacked||g.life<=.5||g.life>g.max-.5||dist(g,z)>75||!this.f.visible(z,g))continue;
+      const victim=this.nearest(g,this.mercs,(m,d)=>d<=200&&this.f.visible(g,m)).hit;
+      if(!victim)continue;
+      this.event('scrap',g,{tx:victim.x,ty:victim.y});
+      g.hacked=true;g.sx=g.x;g.sy=g.y;g.x=victim.x;g.y=victim.y;g.life=g.max=1;
+      z.scrapCD=recharge(5,n);this.stats.hacks++;return;
+    }
+    for(const t of this.traps){
+      if(t.hacked||t.life<=0||dist(t,z)>61||!this.f.visible(z,t))continue;
+      t.hacked=true;t.arm=0;
+      this.event('scrap',z,{tx:t.x,ty:t.y});
+      z.scrapCD=recharge(5,n);this.stats.hacks++;return;
+    }
+  }
   ignite(z,owner,hops=0){
     if(z.team!=='zombie'||z.dead||hops>2)return;
+    if(hops&&z.fireLock>0)return;
+    if(z.traits.cinder&&z.cinderCD<=0){
+      z.cinderCD=recharge(5,z.traits.cinder);z.burn=0;z.fireLock=2;z.fireSource=null;
+      this.event('cinder',z,{r:95});this.stats.cinders++;
+      for(const m of this.covers(z,95))this.hurtMerc(m,22);
+      return;
+    }
     if(z.burn>0){
       // Direct flame refreshes the burn without stacking damage or postponing its next tick.
       if(hops===0){z.burn=3;z.fireHops=0;z.fireSource=owner}
       return;
     }
-    if(hops&&z.fireLock>0)return;
     z.burn=3-hops;z.fireHops=hops;z.firePulse=.5;z.fireSource=owner;
     this.stats.ignited++;
     if(hops){this.stats.spreads++;this.event('ignite',z,{color:'#ff862e',r:22})}
   }
   hazards(){
+    if(this.grenades.length||this.traps.length)for(const z of this.zeds)this.sabotage(z);
+    for(const t of this.traps)if(t.hacked&&t.life>0){
+      const victim=this.nearest(t,this.mercs,(m,d)=>d<26&&this.f.visible(t,m)).hit;
+      if(victim){
+        t.life=0;victim.slow=1.4;
+        this.event('snare',t,{r:30,hacked:true});this.hurtMerc(victim,26);
+      }
+    }
     // Resolve the blast at the marked location, even if the thrower has turned.
     for(const g of this.grenades){
       g.life-=STEP;
       if(g.life>1e-6)continue;
-      this.event('blast',g,{r:g.radius,color:'#ff7438'});
+      this.event('blast',g,{r:g.radius,color:'#ff7438',hacked:!!g.hacked});
+      if(g.hacked){
+        for(const m of this.covers(g,g.radius))this.hurtMerc(m,Math.round(g.damage*(1-.55*dist(m,g)/g.radius)));
+        continue;
+      }
       for(const z of this.zeds){
         const d=dist(z,g);
         if(!z.dead&&d<=g.radius&&this.f.visible(g,z)){
@@ -419,20 +561,43 @@ class Battle {
     }
     if(target)this.walk(u,target,speed);
   }
+  dash(m,z){
+    const a=Math.atan2(m.y-z.y,m.x-z.x);
+    for(const len of [56,32,16])for(const turn of [0,.65,-.65,1.14,-1.14]){
+      const p={x:m.x+Math.cos(a+turn)*len,y:m.y+Math.sin(a+turn)*len};
+      if(!this.f.visible(m,p,10)||this.gas.some(g=>dist(g,p)<g.radius&&this.f.visible(g,p)))continue;
+      this.event('dash',m,{tx:p.x,ty:p.y});
+      this.stats.dashes++;m.dashCD=6;m.x=p.x;m.y=p.y;m.escape=null;m.moving=true;
+      return true;
+    }
+    return false;
+  }
   merc(u){
     if(u.incubate||u.dead||u.team!=='merc')return;
     let [range,damage,rate,sp]=stats[u.kind];
     const near=this.nearest(u,this.zeds),z=near.hit;
     const rank=veteran(u.star),gear=veteran(u.gear);
-    const target=this.nearest(u,this.zeds,(v,d)=>d<(u.kind==='flame'?range:range+gear*13)&&this.f.visible(u,v)).hit;
+    if(z&&u.specs.includes('medic')&&!u.medicCD){
+      const ally=this.nearest(u,this.mercs,(m,d)=>d<=110&&m.hp<m.max&&this.f.visible(u,m)).hit;
+      if(ally){
+        ally.hp=Math.min(ally.max,ally.hp+24);u.medicCD=7;this.stats.heals++;
+        this.event('medic',u,{tx:ally.x,ty:ally.y});
+      }
+    }
+    let target=this.nearest(u,this.zeds,(v,d)=>d<(u.kind==='flame'?range:range+gear*13)&&this.f.visible(u,v)).hit;
     sp*=1+.7*rank/(rank+15);
+    if(u.chill>0)sp*=.55;
+    if(u.slow>0)sp*=.42;
     if(z&&near.d<94&&this.f.visible(u,z)){
-      u.order='retreat';this.retreat(u,z,sp);
+      u.order='retreat';
       if(u.build<=0&&(u.star||u.kind==='heavy')&&!this.traps.some(p=>p.life>0&&dist(p,u)<40)){
         this.traps.push({...pos(u),life:11,arm:.6,owner:u,rank});
         this.stats.traps++;this.event('trap',u,{r:16,color:ICE});
         u.build=7+4/(1+.22*rank);
       }
+      if(!u.dashCD&&!u.chill&&u.slow<=0&&u.specs.includes('dash')&&this.dash(u,z)){
+        target=this.nearest(u,this.zeds,(v,d)=>d<(u.kind==='flame'?range:range+gear*13)&&this.f.visible(u,v)).hit;
+      }else this.retreat(u,z,sp);
     }else if(u.loot&&!u.loot.used){
       u.order='salvage';this.walk(u,u.loot,sp*1.25);
     }else if(!target&&u.advance>0&&z){
@@ -444,14 +609,25 @@ class Battle {
       u.angle=Math.atan2(target.y-u.y,target.x-u.x);
       if(u.cd<=0){
         if(closeFlame){rate=.54;damage=10;range=u.kind==='flame'?125:115}
-        u.cd=rate*(.25+.75/(1+.074*rank));u.firing=1;
+        u.cd=rate*(.25+.75/(1+.074*rank))*(u.chill>0?1.35:1);u.firing=1;
         let power=damage*(.84+.105*this.lvl+(this.endless?.095*this.wave:0)+.10*rank+.07*gear);
         this.event(closeFlame?'flame':u.kind,u,{tx:target.x,ty:target.y});
         if(closeFlame){
           for(let v of this.zeds)if(!v.dead&&dist(u,v)<range+15&&Math.cos(Math.atan2(v.y-u.y,v.x-u.x)-u.angle)>.84&&this.f.visible(u,v)){
             this.hit(v,power,u);this.ignite(v,u);
+            if(u.incubate)break;
           }
-        }else this.hit(target,power,u);
+        }else{
+          this.hit(target,power,u);
+          if(u.specs.includes('ricochet')&&!u.ricochetCD){
+            const next=this.nearest(target,this.zeds,(other,d)=>d<=85&&this.f.visible(target,other)).hit;
+            if(next){
+              u.ricochetCD=3;this.stats.ricochets++;
+              this.event('ricochet',target,{tx:next.x,ty:next.y});
+              this.hit(next,power*.55,u);
+            }
+          }
+        }
       }
     }
     if(u.incubate)return;
@@ -466,15 +642,21 @@ class Battle {
     if(u.healing)u.hp=Math.min(u.max,u.hp+u.healing*STEP);
     let speed=stats[u.kind][4]*(1+.06*this.tier.pace+.92*rank/(rank+12))*u.stride*(this.mutation==='rush'?1.27:1)*(this.surge>0?1.6:1)*(u.slow>0?.32:1);
     let enemy=this.nearest(u,this.mercs),prey=enemy.hit,goal=prey;
-    const dodge=this.mark&&this.grenades.some(g=>dist(g,u)<g.radius+16&&dist(g,this.mark)>g.radius);
+    if(u.frenzy>0)speed*=1.3;
+    const dodge=this.mark&&this.grenades.some(g=>!g.hacked&&dist(g,u)<g.radius+16&&dist(g,this.mark)>g.radius);
     if(dodge){
       this.walk(u,this.mark,speed);
     }else if(prey&&enemy.d<=u.biteRange&&this.f.visible(u,prey)){
       u.angle=Math.atan2(prey.y-u.y,prey.x-u.x);
       if(u.cd<=0){
         u.firing=1;prey.flash=1;
-        const damage=Math.round(bitePower[u.kind]*(1+.6*rank/(rank+6)));
+        let damage=Math.round(bitePower[u.kind]*(1+.6*rank/(rank+6)));
+        if(prey.specs.includes('shield')&&!prey.guardCD){
+          prey.guardCD=6;damage=Math.ceil(damage/2);
+          this.stats.blocks++;this.event('block',prey,{r:32});
+        }
         this.hurtMerc(prey,damage);
+        this.specialBite(u,prey);
         if(!prey.incubate)this.event('hit',prey);
         u.hp=Math.min(u.max,u.hp+u.lifeSteal+(this.mutation==='leech'?46:0));u.cd=.55/(1+.1*rank);
       }
@@ -482,7 +664,7 @@ class Battle {
       if(this.mark&&(!prey||enemy.d>55))goal=dist(u,this.mark)>28?this.mark:null;
       else if(this.stance==='feed'&&this.pools.length&&enemy.d>64)goal=this.nearest(u,this.pools).hit||goal;
       if(!goal&&!prey&&!this.mark&&this.call)goal=this.call.pad;
-      this.walk(u,goal,speed);
+      if(!prey||goal!==prey||!this.pounce(u,prey))this.walk(u,goal,speed);
     }
     for(let p of this.pools)if(!p.used&&this.time>=p.ready&&dist(p,u)<30&&this.f.visible(p,u)){
       p.used=true;this.absorbed++;u.star+=p.rank;
@@ -493,7 +675,7 @@ class Battle {
       this.event('pickup',u,{msg:name.toUpperCase()+' +'+p.rank+'★',color});break;
     }
     u.vx=(u.x-x)/STEP;u.vy=(u.y-y)/STEP;
-    for(let p of this.traps)if(p.life>0&&p.arm<=0&&dist(u,p)<26&&this.f.visible(u,p)){
+    for(let p of this.traps)if(!p.hacked&&p.life>0&&p.arm<=0&&dist(u,p)<26&&this.f.visible(u,p)){
       u.slow=1.4+.7*p.rank/(p.rank+4);p.life=0;
       this.event('snare',p,{r:30,color:ICE});this.hit(u,17+12*p.rank/(p.rank+4),p.owner);break;
     }
@@ -560,6 +742,7 @@ class Battle {
       u.flash=Math.max(0,u.flash-STEP*4);u.firing=Math.max(0,u.firing-STEP*6);
       u.cd-=STEP;u.slow-=STEP;u.build-=STEP;u.moving=false;
       u.grenadeCD=Math.max(0,u.grenadeCD-STEP);
+      for(const key of u.team==='merc'?specTimers:traitTimers)if(u[key]>0)u[key]=Math.max(0,u[key]-STEP);
       if(u.incubate>0&&(u.incubate-=STEP)<.0001)this.turn(u);
     }
     if(this.gas.length)this.gasStep();
@@ -578,4 +761,4 @@ class Battle {
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap};
+if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses};

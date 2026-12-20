@@ -12,10 +12,13 @@ class SoundTrack {
     this.beat = 0;
     this.hidden = () => typeof document !== 'undefined' && document.hidden;
     this.sync = () => this._sync();
+    const skills = { arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
+      frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7 };
+    this.skills = new Set(Object.keys(skills));
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
       grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
       death:.14, pickup:.11, turn:.19, bite:.12, breach:.2, radio:.8, wave:.8, ready:.6,
-      surge:.4, rally:.24, win:1.2, loss:1.2, upgrade:.25 };
+      surge:.4, rally:.24, win:1.2, loss:1.2, upgrade:.25, ...skills };
   }
   configure({music,fx} = {}) {
     if (typeof music === 'boolean') this.music = music;
@@ -42,6 +45,10 @@ class SoundTrack {
         this.master = c.createGain();
         this.master.gain.value = .65;
         this.master.connect(c.destination);
+        // The incoming grenade alert bypasses this bus. A short dip beneath
+        // the two notes keeps them distinct from ability cues and gunfire.
+        this.battleMix = c.createGain();
+        this.battleMix.connect(this.master);
         document.addEventListener('visibilitychange', this.sync);
       } catch (_) { this.ctx = null; return; }
     }
@@ -110,11 +117,18 @@ class SoundTrack {
     if (this.last.has(name) && t - this.last.get(name) < this.throttle[name]) return;
     // Preserve headroom for danger cues even during a crowded firefight.
     const danger = name === 'grenade' || name === 'blast';
-    const combat = danger || ['rifle','heavy','sniper','flame','ignite','trap','snare','death','bite','turn','pickup','breach'].includes(name);
+    const skill = this.skills.has(name);
+    const combat = danger || skill || ['rifle','heavy','sniper','flame','ignite','trap','snare','death','bite','turn','pickup','breach'].includes(name);
     if (combat && this.mode === 'pause') return;
     let voices = 0;
     for (const v of this.active) if (!v.music) ++voices;
-    if (voices >= (danger ? 13 : combat ? 8 : 11)) return;
+    if (name !== 'grenade' && voices >= (danger ? 13 : skill ? 10 : combat ? 8 : 11)) return;
+    if (name === 'grenade') {
+      const bus = this.battleMix.gain;
+      bus.cancelScheduledValues(t);
+      bus.setTargetAtTime(.53,t,.012);
+      bus.setTargetAtTime(1,t+.3,.064);
+    }
     this.last.set(name,t);
     const rate = combat && name !== 'grenade' ? .93 + Math.random()*.14 : 1;
     const level = danger ? 1/Math.sqrt(1 + voices*.19) : combat ? 1/Math.sqrt(1 + voices*.55) : 1;
@@ -122,18 +136,20 @@ class SoundTrack {
   }
   _voice(name,time,volume,rate,pan,music) {
     const c = this.ctx;
-    if (!c || this.active.size >= 25) return;
+    const warning = name === 'grenade';
+    if (!c || this.active.size >= (warning ? 25 : 24)) return;
     if (!this.bank.has(name)) this.bank.set(name,this._render(name));
     const source = c.createBufferSource(), gain = c.createGain();
     source.buffer = this.bank.get(name);
     source.playbackRate.value = rate;
     gain.gain.value = volume;
     source.connect(gain);
+    const output = warning ? this.master : this.battleMix;
     if (Number.isFinite(pan) && pan && c.createStereoPanner) {
       const panner = c.createStereoPanner();
       panner.pan.value = Math.max(-.75,Math.min(.75,pan*.68));
-      gain.connect(panner); panner.connect(this.master);
-    } else gain.connect(this.master);
+      gain.connect(panner); panner.connect(output);
+    } else gain.connect(output);
     const voice = {name,source,gain,music};
     this.active.add(voice);
     source.onended = () => {
@@ -306,6 +322,83 @@ class SoundTrack {
         hiss(0,.31,.37,740,.51,.014,2.5);
         hiss(.02,.32,.21,2440,.89,.018,2.2);
         for (const t of [.012,.076,.119,.211]) hiss(t,.039,.24,3750-t*5000,1.27,.001,4);
+        break;
+      case 'arc':
+        // Three accelerating snaps trace successive electric jumps.
+        for (const [i,t] of [0,.074,.119].entries()) {
+          hiss(t,.061,.31-i*.046,3120+i*660,.94,.001,4);
+          tone(t,.086,.139-i*.019,840+i*270,168+i*83,.001,3.4,2.81,1.72);
+        }
+        break;
+      case 'spring':
+        hiss(0,.16,.4,612,.75,.041,1.75);
+        hiss(.021,.146,.28,2380,.93,.056,1.6);
+        tone(0,.121,.102,224,648,.029,1.7,1.76,.43);
+        tone(.09,.143,.18,156,54,.003,3.7);
+        break;
+      case 'scrap':
+        // Relay snaps shut and a reversing chirp signals the side change.
+        hiss(0,.06,.27,2260); tone(0,.09,.13,534,278,.002,3,2.4,.79);
+        tone(.036,.11,.092,902,366,.004,1.8,2,.39);
+        tone(.127,.155,.125,366,1110,.006,2.1,2,.39);
+        chime(.24,855,.082,.155);
+        break;
+      case 'medic':
+        tone(0,.27,.105,369,392,.016,2.9);
+        chime(.073,493.88,.088,.23);chime(.144,587.33,.078,.27);
+        break;
+      case 'ricochet':
+        hiss(0,.046,.29,3650,1.6,.001,3.5);
+        tone(0,.087,.112,2117,2876,.002,4,1.72,.75);
+        tone(.024,.166,.08,2608,594,.005,3,1.33,.23);
+        break;
+      case 'dash':
+        for (const t of [0,.09]) {
+          hiss(t,.126,.26,1420,.7,.016,2.5);
+          tone(t,.113,.098,536,119,.009,2.7,1.95,.84);
+        }
+        break;
+      case 'frost':
+        hiss(0,.29,.15,5010,.78,.021,2.4);
+        chime(.008,1568,.062,.294);chime(.062,1975,.058,.23);
+        tone(.025,.199,.068,756,752,.033,2.5,2.07,.35);
+        break;
+      case 'cinder':
+        tone(0,.23,.189,235,53,.003,3.6,1.32,.69);
+        hiss(0,.33,.46,565,.48,.014,2.9);
+        for (const t of [.05,.117,.152,.234]) hiss(t,.049,.21,3820-4200*t,1.21,.001,4);
+        break;
+      case 'howl':
+        // A rising throat growl opens into a descending, detuned pair.
+        tone(0,.2,.127,117,283,.041,.76,1.11,1.63);
+        tone(.167,.476,.106,282,121,.016,2.2,1.14,1.25);
+        tone(.161,.433,.079,423,174,.027,2.5,1.94,.64);
+        hiss(.019,.58,.25,668,1.47,.158,1.35);
+        break;
+      case 'steam':
+        hiss(0,.33,.36,3126,.65,.009,2.8);
+        hiss(.036,.43,.31,1390,.64,.056,2.6);
+        hiss(.118,.32,.27,622,.7,.065,2.7);
+        break;
+      case 'block':
+        hiss(0,.048,.31,1770);
+        tone(0,.235,.154,298,267,.002,3.7,2.64,1.07);
+        tone(.009,.26,.083,822,798,.002,3.8,1.414,.62);
+        break;
+      case 'shatter':
+        hiss(0,.117,.36,2680,.85,.001,4);
+        tone(0,.24,.145,353,72,.002,4,2.68,1.38);
+        [2530,1827,3624,2136,3117].forEach((f,i) => {
+          tone(.017+i*.032,.15,.068-i*.008,f,f*.91,.001,3.4,1.51,.75);
+        });
+        break;
+      case 'overcharge':
+        tone(0,.215,.124,87,588,.037,1.2,2.12,1.36);
+        tone(.162,.37,.169,352,62,.004,3.2,2.77,.91);
+        for (const t of [.136,.176,.263,.339]) {
+          hiss(t,.08,.256,3060,.98,.001,3.3);
+          tone(t,.095,.064,749,214,.002,3.5,2.89,1.81);
+        }
         break;
       case 'death':
         hiss(0,.32,.39,415); tone(.005,.23,.21,153,38,.004,3.5,1.3,.66);

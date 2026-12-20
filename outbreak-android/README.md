@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug99` | 0.99-debug · 99 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.99 · 99 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug100` | 0.100-debug · 100 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.100 · 100 | Unsigned unless a private upload key is supplied |
 
-The v99 preview has its own package and saves so v96 through v98 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v100 preview has its own package and saves so v96 through v99 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Build on a development machine
 
