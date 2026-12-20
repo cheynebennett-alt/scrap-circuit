@@ -43,7 +43,7 @@ function checkRolls(z){
   }
 }
 function convert(b,u){
-  b.hurtMerc(u,u.hp);
+  b.hurtMerc(u,2*u.hp);
   b.turn(u);
   u.protection=0; // These fixtures exercise combat after the shield has expired.
   assert.equal(u.team,'zombie');
@@ -313,7 +313,7 @@ assert.deepEqual(seenClasses,new Set(Object.keys(forms)));
   const b=new Battle();
   b.time=b.next;b.reinforcements();
   const {caller,arrival}=b.call,n=b.units.length;
-  b.hurtMerc(caller,caller.hp);
+  b.hurtMerc(caller,2*caller.hp);
   b.time=arrival;b.reinforcements();
   assert.equal(b.units.length,n);assert.equal(b.jams,1);
   assert.ok(!b.call && !events(b,'entry').length,'A stopped radio call closes every entry');

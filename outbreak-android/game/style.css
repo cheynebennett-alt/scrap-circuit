@@ -159,8 +159,16 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .intel p{line-height:1.38}
 .adapt{border-left-color:var(--ink);background:#21302d}
 .unitRow .grow{min-width:0}
-.unitRow small.health{display:flex;align-items:center;gap:7px;letter-spacing:.2px;flex-wrap:wrap}
-.healthTrack{background:#071112;width:clamp(30px,10vw,55px);height:4px;display:block}
+.vitals,.unitRow small.health,.rankResist,.rankBonus b{display:flex;align-items:center}
+.vitals{gap:7px}
+.unitRow small.health{gap:6px;letter-spacing:.2px;white-space:nowrap}
+.rankResist,.rankBonus b{gap:3px;color:#ffd676}
+.unitRow .rankResist{font-size:11px;letter-spacing:0;white-space:nowrap}
+.unitRow .rankBonus{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;padding:5px 0 7px;border-bottom:1px solid #344b4b;margin-bottom:5px}
+.rankBonus b{grid-row:span 2;font:16px Bar,sans-serif;text-transform:uppercase;letter-spacing:.35px}
+.rankBonus i{font-size:12px}
+@media(max-width:350px){.unitRow .rankBonus{column-gap:7px}.rankBonus b{font-size:14px}}
+.healthTrack{background:#071112;width:clamp(30px,10vw,55px);min-width:12px;height:4px;display:block}
 .healthTrack>span{height:100%;background:var(--lime);display:block}
 .mercPanel .healthTrack>span{background:var(--amber)}
 .traitList{gap:4px 9px;padding:5px 0 6px}

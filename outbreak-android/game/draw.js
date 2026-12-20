@@ -417,9 +417,9 @@ class View{
     if(aim){
       const radius=b.started?b.bloomRadius:b.startRadius;
       targets=b.valid(aim)?b.covers(aim,radius):[];
-      const col=targets.some(u=>b.started||u.hp<=b.openingDamage)?GREEN:GOLD;
+      const col=targets.some(u=>b.started||b.willTurn(u))?GREEN:GOLD;
       ring(aim,radius,col);
-      for(let p of targets)disk(p,23,b.started||p.hp<=b.openingDamage?'#d5ff423b':'#ffab342e');
+      for(let p of targets)disk(p,23,b.started||b.willTurn(p)?'#d5ff423b':'#ffab342e');
       for(let d of [-1,1]){line(aim.x+4*d,aim.y,aim.x+13*d,aim.y,col,3);line(aim.x,aim.y+4*d,aim.x,aim.y+13*d,col,3)}
     }
     // Ground impacts stay below actors so that bites, HP and aiming remain
@@ -575,7 +575,7 @@ class View{
       // A broken amber ring marks a merc who would survive the opening cloud.
       g.save();
       for(const p of targets){
-        const survives=!b.started&&p.hp>b.openingDamage;
+        const survives=!b.started&&!b.willTurn(p);
         g.setLineDash(survives?[8,10]:[]);
         const gap=p.star ? .87 : 0;
         g.beginPath();g.arc(p.x,p.y,23,-TAU/4+gap,TAU*.75-gap);

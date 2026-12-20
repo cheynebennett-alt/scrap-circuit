@@ -15,7 +15,7 @@ function best(b,r){
  for(const p of b.f.floor){
   const inRange=b.covers(p,r);
   // Prefer a cluster that will actually seed the horde. Bloom can target any unprotected merc.
-  const count=b.started?inRange.length:inRange.filter(u=>u.hp<=100).length;
+  const count=b.started?inRange.length:inRange.filter(u=>b.willTurn(u)).length;
   const value=count*100+inRange.length;
   if(count && value>score){tile=p;score=value}
  }
@@ -50,7 +50,7 @@ function best(b,r){
  frame(b,Math.round((b.next-b.time)/STEP));assert.ok(b.call);
  const caller=b.call.caller;
  b.hurtMerc(caller,1);frame(b,1);assert.equal(b.call.caller,caller);assert.equal(b.jams,0);
- b.hurtMerc(caller,caller.hp);frame(b,1);assert.equal(b.jams,1);assert.equal(b.call,null);
+ b.hurtMerc(caller,2*caller.hp);frame(b,1);assert.equal(b.jams,1);assert.equal(b.call,null);
 }
 let totals={waves:0,gear:0,pools:0,wins:0,losses:0};
 for(let n=0;n<14;n++){
@@ -79,3 +79,4 @@ require('./random-test.cjs');
 require('./class-test.cjs');
 require('./protection-test.cjs');
 require('./duel-test.cjs');
+require('./durability-test.cjs');

@@ -26,7 +26,7 @@ function scenario(rank,positions,kind,choice=0){
     const [x,y]=positions[i];
     assert.ok(b.f.clear(x,y));
     Object.assign(u,{x,y,star:0,kind:'heavy'});
-    b.hurtMerc(u,u.hp);b.turn(u);u.protection=0; // Mature target for weapon tests.
+    b.hurtMerc(u,2*u.hp);b.turn(u);u.protection=0; // Mature target for weapon tests.
   });
   b.refresh();
   b.packs=[];b.events=[];
@@ -128,7 +128,7 @@ for(const kind of Object.keys(roles)){
   b.merc(m);
   const hp=[a.hp,c.hp];
   a.x+=170;
-  b.hurtMerc(m,m.hp);
+  b.hurtMerc(m,2*m.hp);
   hazards(b,Math.round(1.8/STEP));
   assert.equal(a.hp,hp[0],'A zombie that leaves the warning ring escapes damage');
   assert.ok(c.hp<hp[1],'A thrown grenade still explodes after its owner falls');
@@ -186,7 +186,7 @@ for(const [rank,bonus] of [[2,0],[3,2],[4,3],[10000,6]]){
   b.hurtMerc(officer,officer.hp-1);
   b.reinforcements();
   assert.equal(b.call.caller,officer);
-  b.hurtMerc(officer,1);
+  b.hurtMerc(officer,2*officer.hp);
   b.time=arrival;b.reinforcements();
   assert.equal(b.call,null);
   assert.equal(b.jams,1);

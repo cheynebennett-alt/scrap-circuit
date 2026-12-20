@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug103` | 0.103-debug · 103 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.103 · 103 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug104` | 0.104-debug · 104 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.104 · 104 | Unsigned unless a private upload key is supplied |
 
-The v103 preview has its own package and saves so v96 through v102 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v104 preview has its own package and saves so v96 through v103 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Class evolution and reinforcements
 
@@ -19,7 +19,11 @@ When a merc turns, it loses all merc skills and inherits half its stars rounded 
 
 After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
 
-Both sides gain base health and attack damage at the same rate. Star ranks are uncapped. Veteran mercs reload more quickly as zombie defences improve. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
+Every star adds current and maximum HP to both mercs and zombies. Each of the first five stars adds 15% of the unit’s base HP. Later stars continue to add HP at a slower rate. Damage follows the same growth curve. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
+
+Rank resistance reduces incoming damage by `30 × stars / (stars + 10)` percent, including hits, fire, gas and explosions. At five stars a Rifleman has 175 HP and takes 10% less damage. Resistance uses the unit’s current stars, including after conversion. Class armour and Surge apply independently. Tap a ranked unit in Mercs or Horde to inspect its star bonuses.
+
+Rank also improves reload times and the bite rate of Runners, Plague Bombers and Carriers. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
 
 Each completed radio call splits its squad across the four exterior doors. The countdown shows how many mercs will arrive at each door. Defeat the caller before the countdown ends to cancel the entire wave. The game waits for four free spaces before announcing the next squad.
 
@@ -56,7 +60,7 @@ node game/test.cjs
 python3 game/pack.py
 ```
 
-The test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
+Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 

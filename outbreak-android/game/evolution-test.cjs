@@ -18,7 +18,7 @@ function checkZombie(u) {
 }
 
 function convert(b,u) {
-  b.hurtMerc(u,u.hp);
+  b.hurtMerc(u,2*u.hp);
   assert.equal(u.hp,0);
   assert.equal(u.incubate,5);
   b.turn(u);
@@ -132,7 +132,7 @@ function pair(trait,distance) {
   b.refresh();
   b.promote(u,37);
   b.started = true;
-  b.hurtMerc(u,u.hp);
+  b.hurtMerc(u,2*u.hp);
   for (let i=0;i<Math.round(5/STEP);i++) b.step();
   assert.equal(u.star,19,'Veteran conversion keeps half the rank, rounded up');
   checkZombie(u);

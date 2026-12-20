@@ -1,6 +1,6 @@
 // Run with node game/health-test.cjs. All timings use the game's fixed simulation step.
 const assert = require('node:assert/strict');
-const {Battle, STEP} = require('./sim.js');
+const {Battle, STEP, rankResistance} = require('./sim.js');
 const ticks = seconds => Math.round(seconds/STEP);
 function advance(b, n) {
   for (let i=0;i<n;i++) b.step();
@@ -34,10 +34,11 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   assert.ok(!b.deploy(m));
   assert.ok(b.mercs.every(u=>u.hp===u.max));
   assert.ok(!b.turning.length && !b.packs.length && !b.zeds.length);
-  // The opening lasts exactly twenty 5-HP pulses, including the pulse on expiry.
+  // Twenty pulses at 5 raw HP each, including the pulse on expiry.
   for(let i=1;i<=20;i++){
     advance(b,ticks(.2));
-    for(const u of [m,v,h])assert.equal(u.hp,u.max-5*i);
+    for(const u of [m,h])assert.equal(u.hp,u.max-5*i);
+    assert.ok(Math.abs(v.hp-(v.max-5*i*(1-rankResistance(v.star))))<1e-8);
     if(i<20){
       assert.equal(b.mercs.length,3);
       assert.ok(!m.incubate && !b.turning.length && !b.packs.length && !b.converted);

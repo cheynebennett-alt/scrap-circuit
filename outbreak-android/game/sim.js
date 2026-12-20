@@ -22,14 +22,22 @@ const stats = {
 // Ranks are uncapped. Both sides gain health and output on the same curve,
 // including when the rank came from a pack instead of a previous battle.
 const veteran=n=>n<=5?n:5+2*Math.log1p((n-5)/2);
-const strength=star=>1+.12*veteran(star);
+const healthFactor=star=>1+.15*veteran(star);
+const strength=healthFactor;
+// Resistance is a base stat, independent of class rolls and lab upgrades.
+// Recompute from the current star count so conversions and multi-star
+// pickups cannot carry over or double-apply protection.
+const rankResistance=star=>.30*star/(star+10);
+const rankDamage=(u,raw)=>raw*(1-rankResistance(u.star));
 const genePower=(n,max)=>n?max*n/(n+2):0;
 // Faster reloads offset the defensive abilities that zombies stack over time.
 // The bonus tapers off so even very high ranks have a real attack interval.
-const reloadFactor=star=>1-genePower(star,.053)-.076*star/(star+36);
+const handling={rifle:.145,heavy:.05,scout:.105,grenadier:.14,medic:.135,sniper:.11,flame:.07};
+const biteSpeed={scout:.15,grenadier:.12,flame:.04};
+const reloadFactor=(star,kind)=>1-genePower(star,.053)-.076*star/(star+36)-handling[kind]*star/(star+7);
 const mercBaseHP={rifle:100,heavy:124,sniper:94,flame:110,scout:96,grenadier:100,medic:95};
-const mercHealth=(kind,star)=>mercBaseHP[kind]*strength(star);
-const hordeHealth=(kind,star,shell)=>stats[kind][5]*strength(star)*(1+.13*shell);
+const mercHealth=(kind,star)=>mercBaseHP[kind]*healthFactor(star);
+const hordeHealth=(kind,star,shell)=>stats[kind][5]*healthFactor(star)*(1+.13*shell);
 const mercBackup=m=>m?.kind==='rifle'&&m.skills.command&&m.star>=3?Math.min(6,m.star-1):0;
 const specialties={
   ricochet:['Ricochet','#ffd061','Shots bounce to a second nearby zombie. Extra ranks shorten the wait.'],
@@ -99,7 +107,7 @@ function evolveClass(u,rolls,random){
   }
   // Called immediately after evolveUnit, which resets the base modifiers.
   const g=u.genes;
-  if(u.kind==='heavy')u.damageFactor*=1-genePower(g.plate,.045);
+  if(u.kind==='heavy')u.damageFactor*=1-genePower(g.plate,.025);
   if(u.kind==='sniper')u.biteRange+=14+genePower(g.barbs,11);
   if(u.kind==='medic')u.aura=132+genePower(g.curse,78);
 }
@@ -130,11 +138,11 @@ function evolveUnit(u,rolls,random){
     u.traits[trait]=(u.traits[trait]||0)+1;u.lastTrait=trait;
   }
   const {shell=0,swift=0,reach=0,siphon=0,regen=0,rupture=0}=u.traits;
-  u.damageFactor=1-genePower(shell,.06);
+  u.damageFactor=1-genePower(shell,.035);
   u.stride=1+genePower(swift,.09);
   u.biteRange=34+genePower(reach,16);
-  u.lifeSteal=genePower(siphon,6)*strength(u.star);
-  u.healing=genePower(regen,1.3)*strength(u.star);
+  u.lifeSteal=genePower(siphon,3.5)*strength(u.star);
+  u.healing=genePower(regen,.8)*strength(u.star);
   u.deathGas=u.kind==='flame'?66+genePower(rupture,48):0;
   // The sprite must still fit a corridor, even for a very high veteran rank.
   u.scale=1+.52*u.star/(u.star+4);
@@ -335,15 +343,16 @@ class Battle {
     const before=mercHealth(u.kind,u.star);
     u.star+=stars;
     const extra=mercHealth(u.kind,u.star)-before;
-    u.max+=extra;u.hp+=extra;
+    u.max+=extra;u.hp=Math.min(u.max,u.hp+extra);
     this.rankSpecialties(u);
     const [name,color]=specialties[u.lastSpec];
     this.event('promote',u,{msg:u.star+'★ '+name.toUpperCase(),color});
   }
   hurtMerc(u,damage){
     if(u.team!=='merc'||u.dead||u.incubate>0||shielded(u)||u.hp<=0||!(damage>0))return;
-    u.hp=Math.max(0,u.hp-damage);
-    if(u.hp>0)return;
+    u.hp-=rankDamage(u,damage);
+    if(u.hp>1e-8)return;
+    u.hp=0;
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
     this.packs.push({...pos(u),rank:Math.max(1,Math.ceil((1+u.star)/2)),ready:this.time+1.5,life:44});
     this.event('bite',u);this.score+=35;
@@ -353,6 +362,7 @@ class Battle {
     this.event('gas',p,{r});
   }
   get openingDamage(){return gasDamage*Math.floor(openingDuration/STEP/gasInterval)}
+  willTurn(u){return !shielded(u)&&u.hp<=rankDamage(u,this.openingDamage)+1e-8}
   gasStep(){
     for(const g of this.gas){
       g.age=(g.age||0)+1;
@@ -378,7 +388,7 @@ class Battle {
     if(type==='rescue')this.cool.rally=0;
   }
   deploy(p){
-    if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).some(u=>u.hp<=this.openingDamage))return false;
+    if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).some(u=>this.willTurn(u)))return false;
     this.started=true;this.cloud(p,this.startRadius,openingDuration);return true;
   }
   ability(k,p){
@@ -429,13 +439,13 @@ class Battle {
     if(shielded(u))return;
     if(u.team==='merc')return this.hurtMerc(u,dmg);
     if(u.dead)return;
-    u.hp-=dmg*(u.damageFactor||1)*(this.surge>0 ? .57 : 1);
+    u.hp-=rankDamage(u,dmg)*(u.damageFactor||1)*(this.surge>0 ? .57 : 1);
     if(!periodic)u.flash=1;
     if(!periodic&&u.traits.thorns&&by?.team==='merc'&&!by.incubate&&!shielded(by)&&dist(u,by)<=76&&this.f.visible(u,by)){
-      this.hurtMerc(by,genePower(u.traits.thorns,4)*strength(u.star));by.flash=1;
+      this.hurtMerc(by,genePower(u.traits.thorns,2)*strength(u.star));by.flash=1;
     }
-    if(u.hp>0)return;
-    u.dead=true;this.dead++;this.event('death',u);
+    if(u.hp>1e-8)return;
+    u.hp=0;u.dead=true;this.dead++;this.event('death',u);
     this.pools.push({...pos(u),rank:1+u.star,life:32,ready:this.time+.6});
     if(by&&by.team==='merc'&&!by.incubate&&++by.kills%2===0)this.promote(by,1);
     if(u.kind==='grenadier'){
@@ -456,8 +466,8 @@ class Battle {
     for(const z of this.zeds)if(z.aura&&!z.dead&&!shielded(z)){
       const victims=this.covers(z,z.aura);
       for(const m of victims){
-        m.weak=Math.max(m.weak,.30+genePower(z.genes.curse,.05));
-        m.wither=Math.max(m.wither,genePower(z.genes.wither,.12));
+        m.weak=Math.max(m.weak,.30+genePower(z.genes.curse,.03));
+        m.wither=Math.max(m.wither,genePower(z.genes.wither,.09));
       }
       if(victims.length&&!z.cursing)this.event('hex',z,{r:z.aura});
       z.cursing=!!victims.length;
@@ -785,7 +795,7 @@ class Battle {
     if(target&&!throwing){
       u.angle=Math.atan2(target.y-u.y,target.x-u.x);
       if(u.cd<=0){
-        u.cd=rate*reloadFactor(u.star)*(.90+.2*this.combatRoll())*(u.chill>0?1.24:1);u.firing=1;
+        u.cd=rate*reloadFactor(u.star,u.kind)*(.90+.2*this.combatRoll())*(u.chill>0?1.24:1);u.firing=1;
         // No hidden multiplier for sector, wave, or number of packs picked up.
         let power=damage*strength(u.star)*(.80+.40*this.combatRoll());
         if(u.kind==='scout'&&target.sprinting>0)power*=1.55;
@@ -859,7 +869,9 @@ class Battle {
         this.classStrike(u,prey);
         this.specialBite(u,prey);
         if(!prey.incubate)this.event('hit',prey);
-        u.hp=Math.min(u.max,u.hp+u.lifeSteal+(this.mutation==='leech'?46:0));u.cd=.68*(.90+.2*this.combatRoll());
+        u.hp=Math.min(u.max,u.hp+u.lifeSteal+(this.mutation==='leech'?46:0));
+        const tempo=biteSpeed[u.kind]||0;
+        u.cd=.68*(1-tempo*u.star/(u.star+18))*(.90+.2*this.combatRoll());
       }
     }else{
       if(this.mark&&(!prey||enemy.d>55))goal=dist(u,this.mark)>28?this.mark:null;
@@ -877,7 +889,10 @@ class Battle {
     for(let p of this.pools)if(!p.used&&this.time>=p.ready&&dist(p,u)<30&&this.f.visible(p,u)){
       p.used=true;this.absorbed++;u.star+=p.rank;
       this.peakRank=Math.max(this.peakRank,u.star);
-      u.max=hordeHealth(u.kind,u.star,this.tier.shell);u.hp=Math.min(u.max,u.hp+42*p.rank);
+      // Receive the new HP immediately, then apply the usual essence heal.
+      const oldMax=u.max;
+      u.max=hordeHealth(u.kind,u.star,this.tier.shell);
+      u.hp=Math.min(u.max,u.hp+(u.max-oldMax)+42*p.rank);
       evolveUnit(u,p.rank,this.evolution);
       const genes=Math.floor(u.star/2)-Math.floor((u.star-p.rank)/2);
       evolveClass(u,genes,this.classRoll);
@@ -1012,4 +1027,4 @@ class Battle {
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup};
+if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,rankResistance};
