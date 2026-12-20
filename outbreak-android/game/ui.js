@@ -128,7 +128,7 @@ function inspect(){
   const bonus=groupEffects.find(row=>row[0]===b.mutation);
   const forms={rifle:'Walker',heavy:'Brute',flame:'Carrier',sniper:'Runner'};
   let html='<div class="adapt">'+icon(bonus?bonus[1]:'dna')+'<div><strong>'+(bonus?bonus[2]:'Horde bonus · '+b.converted+' / 7')+'</strong><p>'+(bonus?bonus[3]:'Turn seven mercs to unlock a random bonus for this run.')+'</p></div></div>';
-  html+='<p>Each zombie rolls a trait when it turns and another per star. Repeats strengthen a trait. Tap a portrait row for effects.</p>';
+  html+='<p>Each zombie rolls a trait when it turns and another per star. Repeats strengthen a trait. Tap a zombie to see its abilities.</p>';
   if(!units.length)html+='<div class="row"><strong>No active zombies</strong></div>';
   for(const u of units){
     const types=traitKeys.filter(k=>u.traits[k]>0);
@@ -177,7 +177,7 @@ function summary(){
   body+='<div class="report">'+[['Turned',b.converted],['Lost',b.dead],['Waves',b.wave],['DNA','+'+dna]].map(([k,n])=>'<div><strong class="'+(k==='DNA'?'lime':'')+'">'+n+'</strong><small>'+k+'</small></div>').join('')+'</div>';
   body+='<p>'+b.score+' points · '+b.jams+' calls stopped · '+b.absorbed+' pools absorbed</p>';
   const bonus=groupEffects.find(row=>row[0]===b.mutation);
-  body+='<p class="lime">Highest zombie rank · '+b.peakRank+' stars'+(bonus?' · '+bonus[2]:'')+'</p>';
+  body+='<p class="lime">Highest zombie rank · '+b.peakRank+(b.peakRank===1?' star':' stars')+(bonus?' · '+bonus[2]:'')+'</p>';
   if(win)body+='<p>'+(b.time<=45?'✓':'–')+' Clear within 45s &nbsp; '+(b.dead<=6?'✓':'–')+' Lose 6 or fewer</p>';
   if(!win&&!b.endless)body+='<p>Try a larger opening group or send a cloud behind the firing line.</p>';
   if(b.endless)body+='<p>Personal best · Wave '+pad(data.best)+' / '+data.record+' points</p>';
