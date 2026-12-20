@@ -167,6 +167,10 @@ const drawActor = (() => {
     p('M-6 0L-2 -2L3 -11L4 -3L20 -5L9 -1L24 3L7 2L0 12L1 3Z','#ff922b');
     p('M-4 0L4 -4L3 -1L13 1L4 1L1 5L1 2Z','#ffffc8')
   });
+  const biteMarks=()=>paint('biteMarks',-20,-20,40,40,(_,p)=>{
+    p('M-15 9L-6 -6L8 -15L-1 0ZM-7 15L3 1L16 -9L9 4Z','#ff472b',1.6);
+    p('M-12 6L-4 -5L4 -11ZM-4 12L5 2L13 -6Z',bone);
+  });
   // Each mutation is drawn on its own body part. Higher stacks get a second
   // ridge or highlight. Only three art variants are needed per trait.
   const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff'};
@@ -275,7 +279,11 @@ const drawActor = (() => {
       g.save();g.rotate(a);g.translate(guns[kind]+2,side*8);g.scale(fire,fire);
       unitHalo('flame','#ff9a08ec')(g);muzzle()(g);g.restore()
     }
-    if(u.flash>0){g.save();g.globalAlpha*=Math.min(1,u.flash*1.3);unitHalo('hit','#ffffefff')(g);g.restore()}
+    if(u.flash>0){
+      g.save();g.globalAlpha*=Math.min(1,u.flash*1.3);unitHalo('hit','#ffffefff')(g);
+      if(!z&&!infected)biteMarks()(g);
+      g.restore()
+    }
     if(infected){
       g.save();g.translate(0,-1);
       g.lineWidth=4.8;g.strokeStyle=ink;g.beginPath();g.arc(0,0,20,0,tau);g.stroke();
@@ -283,16 +291,40 @@ const drawActor = (() => {
       g.fillStyle=ink;g.beginPath();g.arc(0,-20,8,0,tau);g.fill();
       g.fillStyle=lime;g.font='bold 13px sans-serif';g.textAlign='center';g.textBaseline='middle';
       g.fillText(Math.ceil(u.incubate),0,-19.4);g.restore()
-    } else if(u.star>0)badge(g,u.star,-24);
+    } else if(u.star>0){
+      if(z)badge(g,u.star,-24);
+      else{
+        // Reserve one row for the badge and one for HP on adjacent floor tiles.
+        g.save();g.translate(-dx*thrust,bob-dy*thrust);g.scale(1/size,1/size);
+        badge(g,u.star,-20);g.restore()
+      }
+    }
     if(z && u.mutated){
       g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
       g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()
     }
-    if(u.hp<u.max){
-      const y=infected?22:18;
-      g.fillStyle=ink;g.fillRect(-14,y,28,5.5);
-      g.fillStyle=z?lime:u.hp<u.max*.36?'#ff4831':'#ffb553';g.fillRect(-13,y+1,26*Math.max(0,u.hp/u.max),3.5)
+    if(z&&u.hp<u.max){
+      g.fillStyle=ink;g.fillRect(-14,18,28,5.5);
+      g.fillStyle=lime;g.fillRect(-13,19,26*Math.max(0,u.hp/u.max),3.5)
     }
     g.restore()
   };
 })();
+
+// Merc bars stay level and pixel-aligned as the sprite moves, fires or recoils.
+// Draw them above combat effects. At zero HP the countdown takes their place.
+function drawMercHealth(g,u,scale,ox,oy){
+  const w=Math.max(12,Math.round(30*scale)),h=Math.max(2,Math.round(4.5*scale));
+  const border=Math.max(1,Math.round(1.5*scale));
+  const x=Math.round(ox+u.x*scale-w/2),y=Math.round(oy+(u.y+15)*scale);
+  const ratio=u.hp/u.max,remaining=Math.max(1,Math.round(w*ratio));
+  g.fillStyle='#050f13';g.fillRect(x-border,y-border,w+border*2,h+border*2);
+  g.fillStyle='#47252a';g.fillRect(x,y,w,h);
+  g.fillStyle=u.flash>.59?'#fff3ce':ratio<=.35?'#ff503d':'#ffb34b';
+  g.fillRect(x,y,remaining,h);
+  if(u.exposed){
+    // The lime edge travels with the remaining HP while gas is actively draining it.
+    const tip=Math.min(remaining,Math.max(1,Math.round(3*scale)));
+    g.fillStyle='#d1ff36';g.fillRect(x+remaining-tip,y,tip,h);
+  }
+}

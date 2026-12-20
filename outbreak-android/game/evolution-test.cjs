@@ -19,7 +19,9 @@ function checkZombie(u) {
 }
 
 function convert(b,u) {
-  b.infect(u);
+  b.hurtMerc(u,u.hp);
+  assert.equal(u.hp,0);
+  assert.equal(u.incubate,5);
   b.turn(u);
   b.refresh();
   checkZombie(u);
@@ -57,7 +59,7 @@ function pair(trait,distance) {
   const [z,m]=b.units;
   b.units=[z,m];
   Object.assign(z,b.f.floor[0],{kind:'rifle'});
-  Object.assign(m,{x:z.x+distance,y:z.y});
+  Object.assign(m,{x:z.x+distance,y:z.y,kind:'rifle',star:0,hp:100,max:100});
   convert(b,z);
   assert.equal(z.lastTrait,trait);
   z.cd=0;
@@ -80,11 +82,12 @@ function pair(trait,distance) {
   for (const trait of ['reach','shell']) {
     const {b,z,m}=pair(trait,41);
     b.zombie(z);
-    assert.equal(m.incubate>0,trait==='reach','Talons should extend a bite');
+    assert.equal(m.hp<m.max,trait==='reach','Talons should extend a bite');
+    assert.ok(m.hp>0 && !m.incubate);
   }
   const {b,z,m,hp}=pair('siphon',24);
   b.zombie(z);
-  assert.ok(m.incubate>0 && z.hp>hp,'Siphon should heal on contact');
+  assert.ok(m.hp>0 && m.hp<m.max && !m.incubate && z.hp>hp,'Siphon should heal even on a nonlethal bite');
 }
 {
   const {b,z,hp}=pair('regen',80);
@@ -94,14 +97,20 @@ function pair(trait,distance) {
 {
   const {b,z,m}=pair('rupture',24);
   b.hit(z,1e9,null);
-  assert.ok(m.incubate>0 && b.gas.length===1,'Rupture should expose close mercs on death');
+  assert.ok(m.hp===m.max && !m.incubate && b.gas.length===1,'Rupture should create a cloud on death');
+  b.started=true;
+  for(let i=0;i<Math.round(.5/STEP);i++)b.step();
+  assert.ok(m.hp>0 && m.hp<m.max && !m.incubate,'Rupture should drain HP over time');
 }
 
 {
   const b = new Battle(0,false,{},171);
   const u = b.units[0];
+  b.units = [u];
+  b.refresh();
   u.star = 37;
-  assert.ok(b.deploy(u));
+  b.started = true;
+  b.hurtMerc(u,u.hp);
   for (let i=0;i<Math.round(5/STEP);i++) b.step();
   assert.equal(u.star,19,'Veteran conversion keeps half the rank, rounded up');
   checkZombie(u);
@@ -175,10 +184,10 @@ function pair(trait,distance) {
   assert.equal(b.absorbed,4);
   const prey=b.spawn(b.f.floor[1],1);
   Object.assign(z,b.f.floor[0],{cd:0});
-  Object.assign(prey,{x:z.x+19,y:z.y});
+  Object.assign(prey,{x:z.x+19,y:z.y,kind:'rifle',star:0,hp:100,max:100});
   b.refresh();
   b.zombie(z);
-  assert.ok(prey.incubate>0 && z.cd>0);
+  assert.ok(prey.hp>0 && prey.hp<prey.max && !prey.incubate && z.cd>0);
   checkZombie(z);
 }
 console.log('PASS: six individual traits, three horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');

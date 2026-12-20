@@ -102,14 +102,16 @@ function lab(){
   }).join('')+button('close','Done','secondary'));
 }
 function guide(){
-  panel('guide','Outbreak Protocol / v97','Field guide',[
-    ['Deploy the cloud','Aim over a cluster of mercenaries, then press Deploy gas. Walls block the cloud. A bite or gas starts a five-second countdown. Turn every merc to win.'],
+  panel('guide','Outbreak Protocol / v98','Field guide',[
+    ['Deploy the cloud','Aim at a group and include at least one green ring. Green targets will reach zero HP. Amber targets will survive wounded. The opening cloud drains 25 HP per second for four seconds. Walls and closed doors block gas.'],
+    ['Wear them down','A basic merc has 100 HP. A walker bites for 40 damage at rank zero. Mercs can fight until their HP runs out. At zero they drop gear and start turning. Five seconds later they join your horde. Turn every merc to win.'],
+    ['Gas damage','Bloom lasts 3.2 seconds and gas from fallen zombies lasts 2.6 seconds. Each drains 25 HP per second while a merc stays inside. Follow up with bites to finish wounded mercs.'],
     ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
-    ['Surge & Bloom','Surge boosts speed and reduces damage for four seconds. For a second cloud, select Bloom and tap a group. Interrupt a radio call by infecting the marked caller before the countdown expires.'],
+    ['Surge & Bloom','Surge boosts speed and reduces damage for four seconds. Select Bloom and tap a group to release more gas. Stop a radio call by bringing the marked caller to zero HP before backup arrives.'],
     ['Know your units','Riflemen become walkers. Snipers become runners. Heavies become brutes that smash doors. Flamethrowers become carriers that release gas when killed.'],
     ['Random evolution','Each zombie rolls a trait on conversion, plus one per inherited or absorbed star. Traits stack. Tap Horde to see each zombie’s build. Seven conversions grant one random horde bonus for the rest of the outbreak.'],
     ...traitKeys.map(key=>[traits[key][0],traits[key][2]]),
-    ['Combat stars','Mercs and zombies can rank up indefinitely. Higher ranks keep improving combat stats with diminishing returns. Mercs gain stars from gear and every second kill. Zombies inherit half their former rank, rounded up. Each pool gives the fallen zombie’s rank plus one.'],
+    ['Combat stars','Mercs and zombies can rank up indefinitely. Higher ranks keep improving combat stats with diminishing returns. Mercs gain health with each star earned from gear or every second kill. Zombies inherit half their former rank, rounded up. Each pool gives the fallen zombie’s rank plus one.'],
     ['Veterans','White helmets are mercs. They retrieve gold gear, gain ranks, fire harder and set blue slowing traps. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Campaign medals','Clear the sector for one star. Earn a second by finishing within 45 seconds and a third by losing no more than six zombies. Each bonus is independent.'],
     ['Lockdown','Select the endless sector from the home screen. Reinforcements keep coming, even without a caller. Between waves, surplus zombies beyond the strongest 32 leave the field. End the run from Pause to bank DNA.']
@@ -117,7 +119,7 @@ function guide(){
 }
 function options(){
   const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
-  panel('settings','Outbreak Protocol / v97','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v98','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -179,7 +181,7 @@ function summary(){
   const bonus=groupEffects.find(row=>row[0]===b.mutation);
   body+='<p class="lime">Highest zombie rank · '+b.peakRank+(b.peakRank===1?' star':' stars')+(bonus?' · '+bonus[2]:'')+'</p>';
   if(win)body+='<p>'+(b.time<=45?'✓':'–')+' Clear within 45s &nbsp; '+(b.dead<=6?'✓':'–')+' Lose 6 or fewer</p>';
-  if(!win&&!b.endless)body+='<p>Try a larger opening group or send a cloud behind the firing line.</p>';
+  if(!win&&!b.endless)body+='<p>Aim for more green rings in your opening cloud. Use Bloom to weaken mercs ahead of the horde.</p>';
   if(b.endless)body+='<p>Personal best · Wave '+pad(data.best)+' / '+data.record+' points</p>';
   body+=button(win&&b.stage<5?'start':'restart',win&&b.stage<5?'Next sector':'Play again','attack')+'<div class="actionrow">'+button('lab','Mutation lab')+button('home','Main menu')+'</div>';
   panel('end',b.info[1]+' / '+clock(b.time),win?(b.stage===5?'Campaign clear':'Sector cleared'):b.done==='exit'?'Run ended':'Horde wiped out',body,false);
@@ -190,7 +192,7 @@ function launch(i){
   b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V97';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V98';
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
   $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();
@@ -207,13 +209,14 @@ function hud(){
   show('clock',clock(Math.max(0,Math.ceil((b.call?b.call.arrival:b.next)-b.time))));
   show('wave',b.call?'INBOUND':'WAVE '+pad(b.wave+1));$('clock').parentNode.classList.toggle('hot',!!b.call);
   if(!b.started){
-    let n=aim&&b.valid(aim)?b.covers(aim,b.startRadius).length:0;
-    show('deployInfo',aim?'CLOUD  /  '+n+' IN RANGE':'OPENING CLOUD');
-    show('hint',n?'Infect '+n+' merc'+(n===1?'':'s'):aim?'Aim on open floor near mercs':'Tap mercs to aim');
-    $('deploy').disabled=!n;return;
+    const targets=aim&&b.valid(aim)?b.covers(aim,b.startRadius):[];
+    const n=targets.length,down=targets.filter(u=>u.hp<=b.openingDamage).length;
+    show('deployInfo',aim?'CLOUD  /  '+n+' IN RANGE':'CLOUD  /  100 DMG IN 4S');
+    show('hint',down?down+' will turn'+(n>down?' · '+(n-down)+' wounded':''):n?'Include a basic merc':aim?'Aim closer to mercs':'Tap mercs to aim');
+    $('deploy').disabled=!down;return;
   }
   show('points',b.score+' PTS');
-  show('instructions',command==='bloom'?'Tap mercs to infect':command==='rally'?'Tap a rally point':b.call&&b.call.caller?'Turn the caller!':b.surge?'Surge · '+Math.ceil(b.surge)+'s':b.mark?'Regrouping · '+Math.ceil(b.mark.life)+'s':b.stance==='feed'?'Seeking essence':b.turning.length&&!b.zeds.length?'Turning in '+Math.ceil(Math.min(...b.turning.map(u=>u.incubate)))+'s':'Tap map to rally');
+  show('instructions',command==='bloom'?'Tap to release gas':command==='rally'?'Tap a rally point':b.call&&b.call.caller?'Drop the caller to 0 HP':b.surge?'Surge · '+Math.ceil(b.surge)+'s':b.mark?'Regrouping · '+Math.ceil(b.mark.life)+'s':b.stance==='feed'?'Seeking essence':!b.zeds.length&&!b.turning.length&&b.gas.length?'Gas draining 25 HP/s':b.turning.length&&!b.zeds.length?'Turning in '+Math.ceil(Math.min(...b.turning.map(u=>u.incubate)))+'s':'Tap map to rally');
   for(let k of ['surge','rally','bloom']){
     let e=$('cmd-'+k),time=b.cool[k],max=k==='rally'?6:k==='surge'?15-b.tier.pulse:22-b.tier.pulse*1.5;
     e.classList.toggle('selected',k===command||k==='surge'&&b.surge>0);
@@ -255,7 +258,7 @@ function action(a){
     }
     if(a==='deploy'&&b.deploy(aim)){
       $('plan').hidden=true;$('fight').hidden=false;aim=null;scene();v.resize();last=0;acc=0;
-      say('Cloud deployed · '+b.turning.length+' exposed');
+      say('Gas · '+b.covers(b.gas[0],b.startRadius).length+' exposed');
     }
     if(a==='mode'){b.stance=b.stance==='hunt'?'feed':'hunt';command='';aim=null}
     if(b.started&&Object.prototype.hasOwnProperty.call(b.cool,a)){
@@ -343,8 +346,8 @@ function run(now){
         const perk=groupEffects.find(row=>row[0]===e.bonus);
         sound.play('upgrade');say('Horde bonus · '+perk[2],GREEN,2.6);
       }
-      if(e.key==='turn'&&b.converted===b.zeds.length&&b.time<5.3&&!b.mutation)say('Tap Horde to inspect mutations',ICE,2.3);
-      if(e.key==='radio')say(b.call?.caller?'Radio call · Turn the caller!':'Reinforcements inbound',GOLD,1.55);
+      if(e.key==='turn'&&e.first)say('Tap Horde to inspect mutations',ICE,2.3);
+      if(e.key==='radio')say(b.call?.caller?'Radio call · Stop the caller!':'Reinforcements inbound',GOLD,1.55);
       if(e.key==='jam')say('Radio silenced · Wave stopped');
       if(e.key==='wave'&&e.n>0)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD);
     }

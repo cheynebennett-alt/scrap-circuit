@@ -10,14 +10,27 @@ for(let seed=0;seed<40;seed++)for(let i=0;i<7;i++)for(let landscape of [false,tr
   connected++;
 }
 const frame=(b,n)=>{for(let i=0;i<n;i++){b.step();b.events.length=0}};
-const best=(b,r)=>b.f.floor.reduce((p,q)=>b.covers(q,r).length>b.covers(p,r).length?q:p,b.mercs[0]);
+function best(b,r){
+ let tile,score=0;
+ for(const p of b.f.floor){
+  const inRange=b.covers(p,r);
+  // Prefer a cluster that will actually seed the horde. Bloom can target anyone.
+  const count=b.started?inRange.length:inRange.filter(u=>u.hp<=100).length;
+  const value=count*100+inRange.length;
+  if(count && value>score){tile=p;score=value}
+ }
+ assert.ok(tile,'No valid gas target');
+ return tile;
+}
 {
- const b=new Battle(),first=best(b,b.startRadius),n=b.covers(first,b.startRadius).length;
+ const b=new Battle(),first=best(b,b.startRadius);
  frame(b,1000);assert.equal(b.time,0);assert.equal(b.wave,0);
  assert.equal(b.deploy({x:0,y:0}),false);
- assert.ok(b.deploy(first));assert.equal(b.turning.length,n);assert.equal(b.mercs.length,16-n);
- assert.ok(!b.deploy(first));frame(b,149);assert.equal(b.converted,0);
- frame(b,1);assert.equal(b.converted,n);assert.ok(b.zeds.length);assert.ok(b.ability('surge'));assert.ok(!b.ability('surge'));
+ assert.ok(b.deploy(first));assert.equal(b.turning.length,0);assert.equal(b.mercs.length,16);
+ assert.ok(!b.deploy(first));assert.ok(!b.ability('surge'));
+ frame(b,Math.round(5/STEP));assert.equal(b.converted,0);
+ for(let i=0;i<Math.round(10/STEP)&&!b.converted;i++)frame(b,1);
+ assert.ok(b.zeds.length);assert.ok(b.ability('surge'));assert.ok(!b.ability('surge'));
  assert.ok(b.ability('rally',first));frame(b,151);assert.equal(b.mark,null);
 }
 {
@@ -34,7 +47,10 @@ const best=(b,r)=>b.f.floor.reduce((p,q)=>b.covers(q,r).length>b.covers(p,r).len
  frame(b,radio-1);assert.equal(b.call,null);frame(b,1);assert.ok(b.call.caller);
  frame(b,90);assert.equal(b.wave,1);assert.equal(b.units.length,22);
  frame(b,radio);assert.equal(b.wave,2);assert.equal(b.units.length,30);
- frame(b,Math.round((b.next-b.time)/STEP));assert.ok(b.call);b.infect(b.call.caller);frame(b,1);assert.equal(b.jams,1);assert.equal(b.call,null);
+ frame(b,Math.round((b.next-b.time)/STEP));assert.ok(b.call);
+ const caller=b.call.caller;
+ b.hurtMerc(caller,1);frame(b,1);assert.equal(b.call.caller,caller);assert.equal(b.jams,0);
+ b.hurtMerc(caller,caller.hp);frame(b,1);assert.equal(b.jams,1);assert.equal(b.call,null);
 }
 let totals={waves:0,gear:0,pools:0,wins:0,losses:0};
 for(let n=0;n<14;n++){
@@ -56,4 +72,5 @@ for(let n=0;n<14;n++){
 assert.ok(totals.waves&&totals.gear&&totals.pools&&totals.wins);
 console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, rally, surge and 14 battles.',totals);
 
+require('./health-test.cjs');
 require('./evolution-test.cjs');

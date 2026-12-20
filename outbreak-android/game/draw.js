@@ -41,7 +41,8 @@ class View{
     this.clock+=dt;this.hit=Math.max(0,this.hit-dt);const t=reduce?0:this.clock;
     const shake=reduce?0:this.hit*9;
     g.resetTransform();g.clearRect(0,0,this.cv.width,this.cv.height);
-    g.setTransform(scale,0,0,scale,this.dpr*(this.ox+shake*Math.sin(t*71)),this.dpr*(this.oy+shake*Math.cos(t*87)));
+    const ox=this.dpr*(this.ox+shake*Math.sin(t*71)),oy=this.dpr*(this.oy+shake*Math.cos(t*87));
+    g.setTransform(scale,0,0,scale,ox,oy);
     g.lineCap='round';g.lineJoin='round';
     const disk=(p,r,fill,stroke,w=2)=>{
       g.beginPath();g.arc(p.x,p.y,r,0,TAU);
@@ -99,12 +100,13 @@ class View{
     }
     if(b.call)ring(b.call.pad,36+4*Math.cos(t*7),'#ff8752');
     if(b.mark)ring(b.mark,33,ICE);
+    let targets;
     if(aim){
       const radius=b.started?b.bloomRadius:b.startRadius;
-      const valid=b.valid(aim),targets=valid?b.covers(aim,radius):[];
-      const col=targets.length?GREEN:'#ff864e';
+      targets=b.valid(aim)?b.covers(aim,radius):[];
+      const col=targets.some(u=>b.started||u.hp<=b.openingDamage)?GREEN:GOLD;
       ring(aim,radius,col);
-      for(let p of targets)disk(p,23,'#d5ff423b',GREEN,3);
+      for(let p of targets)disk(p,23,b.started||p.hp<=b.openingDamage?'#d5ff423b':'#ffab342e');
       for(let d of [-1,1]){line(aim.x+4*d,aim.y,aim.x+13*d,aim.y,col,3);line(aim.x,aim.y+4*d,aim.x,aim.y+13*d,col,3)}
     }
     for(let u of b.units){
@@ -135,5 +137,20 @@ class View{
       g.globalAlpha=1;e.life-=dt;
     }
     this.fx=this.fx.filter(e=>e.life>0);
+    if(targets){
+      // A broken amber ring marks a merc who would survive the opening cloud.
+      g.save();
+      for(const p of targets){
+        const survives=!b.started&&p.hp>b.openingDamage;
+        g.setLineDash(survives?[8,10]:[]);
+        const gap=p.star ? .87 : 0;
+        g.beginPath();g.arc(p.x,p.y,23,-TAU/4+gap,TAU*.75-gap);
+        g.strokeStyle='#051416df';g.lineWidth=5;g.stroke();
+        g.strokeStyle=survives?GOLD:GREEN;g.lineWidth=3;g.stroke();
+      }
+      g.restore();
+    }
+    g.resetTransform();
+    for(const u of b.mercs)if(u.hp>0&&u.hp<u.max)drawMercHealth(g,u,scale,ox,oy);
   }
 }
