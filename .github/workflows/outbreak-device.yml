@@ -37,7 +37,7 @@ jobs:
           if [ -e /dev/kvm ]; then sudo chown "$(whoami)" /dev/kvm; fi
           cat > "$GITHUB_WORKSPACE/check.sh" <<'CHECK'
           set -eu
-          trap 'if [ "$?" -ne 0 ]; then timeout 6 adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -60 || true; fi' EXIT
+          trap 'if [ "$?" -ne 0 ]; then timeout 4 adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -60 || true; fi' EXIT
           adb shell wm size 1080x1920
           adb shell wm density 420
           adb shell settings put system accelerometer_rotation 0
@@ -52,7 +52,7 @@ jobs:
           adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug98/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
-          sleep 16
+          sleep 11
           adb shell input tap 924 598
           sleep 3
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug98
@@ -166,6 +166,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 300
           script: bash ./check.sh
       - name: Retain Android captures for review
