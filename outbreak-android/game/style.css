@@ -287,3 +287,41 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
   .bossName strong,.bossInfo{font-size:15px}
   .bossName small,.bossInfo small{font-size:9px}
 }
+
+/* Equipment and masteries use the same compact stat lines on both teams. */
+.packPanel,.gearList,.masteryPanel{background:#0b1719;border:1px solid #344648;padding:0 10px}
+.packPanel{background:linear-gradient(105deg,#322919,#171e1b);border-color:#795c2d;border-left:3px solid var(--amber)}
+.packPanel summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:57px;padding:8px 0;color:#ffc871}
+.packPanel summary::-webkit-details-marker{display:none}
+.packPanel summary strong{display:block;font-size:20px;line-height:1.12}
+.packPanel summary small{margin-top:3px;font-size:10px;letter-spacing:.25px;color:#e5d9bf}
+.packPanel summary>i:first-child{font-size:22px}
+.packPanel summary>i:last-child{font-size:15px}
+.packPanel[open] summary>i:last-child{transform:rotate(90deg)}
+.packPanel summary:focus-visible{outline:2px solid var(--aqua);outline-offset:-1px}
+.packPanel .floorPack{background:#101b1b;border:1px solid #514633;padding:0 8px;margin:2px 0 9px}
+.packPanel>p{padding:2px 0 10px}
+.gearList,.masteryPanel{margin:8px 0}
+.gearList{border-color:#685431}
+.kitTitle,.upgradeInfo{display:flex;gap:3px 8px;align-items:center;flex-wrap:wrap}
+.kitTitle{padding:8px 0;font:17px Bar,sans-serif;text-transform:uppercase;color:#ffbf60;letter-spacing:.35px}
+.kitTitle small,.upgradeInfo small{margin-left:auto}
+.packLocation{position:relative;width:21px;height:21px;background:repeating-linear-gradient(90deg,#8d744777 0 1px,transparent 1px 7px),repeating-linear-gradient(#8d744777 0 1px,transparent 1px 7px),#29241a;box-shadow:inset -1px -1px #8d744777}
+.packLocation::before{content:"";position:absolute;left:calc(var(--x)*7px + 1px);top:calc(var(--y)*7px + 1px);width:6px;height:6px;background:#ffbf60}
+.upgradeCard{display:grid;grid-template-columns:27px minmax(0,1fr);gap:8px;padding:8px 0;overflow-wrap:anywhere}
+.gearList .upgradeCard,.packPanel .upgradeCard,.masteryPanel .upgradeCard+.upgradeCard{border-top:1px solid #324244}
+.upgradeCard i{display:grid;place-items:center;color:var(--accent);background:#081010;border:1px solid #344244;border-bottom:3px solid currentColor;height:30px;font-size:16px}
+.upgradeCard .upgradeInfo b,.kitTitle small,.upgradeCard small{font:10px/1.3 DM,monospace;text-transform:uppercase;letter-spacing:.3px}
+.upgradeCard .upgradeInfo b,.upgradeCard strong{color:var(--accent)}
+.upgradeCard strong{font:18px/1.1 Bar,sans-serif;display:inline-block;margin:2px 5px 0 0}
+.upgradeCard .itemExtra{font:11px/1.25 DM,monospace;color:#ffe29f;display:inline-block}
+.content .upgradeCard p{font-size:13px;line-height:1.35;padding:2px 0 4px}
+.upgradeCard small{margin-top:0}
+@media(max-width:360px){
+  .packPanel,.gearList,.masteryPanel{padding:0 7px}
+  .upgradeCard{gap:6px;grid-template-columns:23px minmax(0,1fr)}
+  .upgradeCard i{font-size:14px;height:26px}
+  .packPanel summary{gap:7px}.packPanel summary strong{font-size:18px}
+  .upgradeCard .upgradeInfo b,.kitTitle small,.upgradeCard small{letter-spacing:0}
+}
+.gearList .baseNote{padding:0 0 8px}

@@ -15,7 +15,7 @@ class SoundTrack {
     const skills = { arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
       frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7,
       plague:.4, smash:.39, sprint:.37, rend:.34, miasma:.68, hex:1.25, entry:.85,
-      signature:.44, chain:.18, mech:1.2, wreck:.6 };
+      signature:.44, chain:.18, mech:1.2, wreck:.6, packShot:.19, packCast:.48, mastery:.58 };
     this.skills = new Set(Object.keys(skills));
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
       grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
@@ -145,6 +145,13 @@ class SoundTrack {
     this.last.set(name,t);
     const level = danger ? 1/Math.sqrt(1 + voices*.19) : combat ? 1/Math.sqrt(1 + voices*.55) : 1;
     if (chain) return this._voice(name,t,level,climb,0,false);
+    if (name==='packShot'||name==='packCast'||name==='mastery'){
+      // Shared buffers keep memory constant even when a mech collects a
+      // full arsenal. One short cue covers a multi-target activation.
+      const pitch={rail:.78,scatter:.63,tesla:1.27,cryo:1.57,mortar:.52,laser:1.12,
+        pulse:.71,repair:1.18,barrier:.93,haste:1.42,disrupt:.8,siphon:.64};
+      return this._voice(name,t,level*.8,pitch[event?.id]??(event?.side==='zombie' ? .69 : 1),pan,false);
+    }
     if (name === 'signature') {
       // One cached sound per side. Heavier classes play lower in the scale.
       const key = {heavy:-7,grenadier:-5,flame:-2,rifle:0,medic:3,sniper:5,scout:7}[event?.kind] ?? 0;
@@ -302,6 +309,22 @@ class SoundTrack {
         chime(.046,349.23,.126,.19);
         chime(.089,440,.148,.26);
         tone(.096,.237,.071,222,220,.009,3.5,1.99,.29);
+        break;
+      case 'packShot':
+        hiss(0,.08,.23,1980,.94);
+        tone(.002,.127,.14,980,117,.003,3.6,1.53,.72);
+        tone(.031,.14,.07,258,66,.004,3.5,2.1,.52);
+        break;
+      case 'packCast':
+        tone(0,.27,.14,231,683,.019,2.25,1.99,.49);
+        hiss(.035,.185,.12,2360,1.14);
+        chime(.12,782,.12,.11);
+        break;
+      case 'mastery':
+        hiss(0,.24,.17,840,.9);
+        tone(0,.24,.2,191,55,.008,3.3,1.35,.95);
+        tone(.059,.28,.11,246,488,.02,2.5,1.5,.4);
+        tone(.132,.3,.085,731,715,.008,3,1.9,.25);
         break;
       case 'signature':
         // A ratcheting latch resolving into a short metallic ring.

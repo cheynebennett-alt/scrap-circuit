@@ -511,6 +511,7 @@ const drawActor = (() => {
         c.fillStyle='#fff8d6';c.fillText(glyph,0,.6,8)
       })(ctx,-width/2+19+8*i,offset)
     }
+    return width;
   }
   // Use travelled distance for footfalls so a snare slows the animation and
   // a wall stops it. Keep the render phase separate from combat and portraits.
@@ -764,9 +765,41 @@ const drawActor = (() => {
     g.fillStyle=lime;g.font='bold 14px sans-serif';g.textAlign='center';g.textBaseline='middle';
     g.fillText(Math.ceil(u.incubate),0,.6-r);g.restore();
   };
+  // The coloured strip under each weapon is the paired ability. Keep
+  // the gold handle and reinforced corners even on compact rank badges.
+  const weaponMarks={
+    rail:'M-10 2L3 -5L1 -7H10L6 1L5 -2L-7 5ZM-5 7L6 1L5 5L-2 8Z',
+    scatter:'M-10 -2L8 -8L9 -4L-7 -1ZM-9 -1H11V2H-9ZM-9 2L9 5L8 9Z',
+    tesla:'M-1 -8H7L2 -2H8L-6 9L-2 2H-8Z',
+    mortar:'M-7 3L-3 -5L3 -7L7 -3L5 4L-2 7ZM-5 5L-8 8H-11L-9 3ZM4 -6L7 -9L10 -7L9 -4Z',
+    laser:'M-10 -1H1L3 -8L5 -2L11 0L5 2L3 8L1 2H-10Z',
+    fallback:'M-8 -2H-2V-6H3V-2H8V3H3V7H-2V3H-8Z'
+  };
+  drawActor.pack=(g,p,x,y,small=false)=>{
+    const gun=p.weapon||p.lastWeapon,ability=p.ability||p.lastAbility;
+    const shot=packWeapons[gun]?.color||'#fff3cb',cast=packAbilities[ability]?.color||'#fdb750';
+    const mark=gun==='cryo'?'cryo':weaponMarks[gun]?gun:'fallback';
+    const key='supply'+mark+shot+cast;
+    const sprite=paint(key,-22,-22,44,40,(c,path)=>{
+      path('M-7 -11V-17H7V-11',null,6);
+      path('M-7 -11V-17H7V-11',null,2.5,'#ffca52');
+      path('M-18 -8L-14 -12H14L18 -8V10L14 14H-14L-18 10Z','#e88d20',3);
+      path('M-17 -8L-14 -11H14L17 -8V0H-17Z','#ffda66');
+      path('M-19 -2H19V2H-19ZM-13 -10H13V13H-13Z',ink);
+      c.translate(0,-1);c.scale(.98,.88);
+      if(mark==='cryo')path('M-9 -5L9 5M-9 5L9 -5M0 -9V9',null,3.5,shot);
+      else path(weaponMarks[mark],shot);
+      path('M-10 12H10V16H-10Z',cast);
+    });
+    if(small){
+      g.save();g.translate(x,y);g.scale(.56,.56);sprite(g);g.restore();
+    }else sprite(g,x,y);
+  };
   // Keep digits independent of the pose, recoil and rank multiplier.
   drawActor.rank=(g,u,y=u.y+fieldRankY(u))=>{
     g.save();g.translate(u.x,y);
+    const gear=u.team==='merc'&&u.gear>0;
+    if(gear)g.translate(-10,0);
     if(u.boss){
       const left=Math.min(6,String(u.star).length)*4;
       g.fillStyle=ink;g.fillRect(-54-left,-10,108+2*left,20);
@@ -774,7 +807,9 @@ const drawActor = (() => {
       g.font='bold 15px sans-serif';g.fillStyle=bone;g.textAlign='center';g.textBaseline='middle';
       g.fillText('MECH',-21-left,1);g.translate(23,0);
     }
-    badge(g,u.star,0);g.restore();
+    const width=badge(g,u.star,0);
+    if(gear)drawActor.pack(g,u,u.boss?43+Math.min(6,String(u.star).length)*4:width/2+11,1,true);
+    g.restore();
   };
   return drawActor;
 })();

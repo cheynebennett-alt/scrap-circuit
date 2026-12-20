@@ -4,7 +4,8 @@ const reactionLife={
   arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
-  signature:.62,chain:.98,mech:1.18,wreck:.85,claw:.23
+  signature:.62,chain:.98,mech:1.18,wreck:.85,claw:.23,
+  packShot:.26,packCast:.56,mastery:.69
 };
 // Keep area effects on the visible side of cover. Use the same occlusion
 // mask for the Witch aura, Brute shockwave and Plague Bomber detonation.
@@ -138,6 +139,23 @@ class View{
       if(e.n<3)return;
       this.fx=this.fx.filter(old=>old.key!=='chain');
     }
+    if(e.key==='pickup'&&e.r===15){
+      // The item label and promotion arrive on the same tick. The slot
+      // beside the star shows the promotion, so keep the item name here.
+      const prior=this.fx[this.fx.length-1];
+      if(prior?.key==='promote'&&prior.x===e.x&&prior.y===e.y)this.fx.pop();
+    }
+    if(e.key==='packShot'||e.key==='packCast'||e.key==='mastery'){
+      // An overclocked weapon can fire several times in one render frame.
+      // Merge only its visual trail, never its damage or cooldown.
+      for(let i=this.fx.length-1;i>=0;i--){
+        const old=this.fx[i];
+        if(old.key===e.key&&old.id===e.id&&Math.abs(old.x-e.x)<9&&Math.abs(old.y-e.y)<9){
+          if(e.id==='scatter'&&Math.hypot(old.tx-e.tx,old.ty-e.ty)>14)continue;
+          this.fx.splice(i,1);break;
+        }
+      }
+    }
     if(e.key==='mech'||e.key==='wreck'||e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
     if(reactionLife[e.key]){
@@ -148,7 +166,7 @@ class View{
         const packs=e.packs||[];
         e.packs=packs.length<=36?packs:Array.from({length:36},(_,i)=>packs[Math.floor(i*packs.length/36)]);
       }
-      e.floor=['mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
+      e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
       if(e.key==='signature'){
         // Keep big, multi-target casts compact and clip from the impact,
         // not the caster. Build one occlusion path for the whole effect.
@@ -156,7 +174,7 @@ class View{
         e.impact=fieldMask({x:e.tx??e.x,y:e.ty??e.y},e.radius+10,this.b.f);
       }
       if(e.key==='smash'||e.key==='plague')e.mask=fieldMask(e,e.r+3,this.b.f);
-      if(e.key==='arc')e.bolt=arcBolt(e.length);
+      if(e.key==='arc'||(e.key==='packShot'&&e.id==='tesla'))e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
       e.color=e.hacked?hackPink:e.key==='snare'?ICE:e.key==='blast'?'#ff702f':['death','breach','hit','wave','radio'].includes(e.key)?GOLD:GREEN;
       e.dots=Array.from({length:e.key==='gas'?36:e.key==='blast'?24:10},()=>[Math.random()*TAU,20+Math.random()*(e.r||50),2+Math.random()*4]);
@@ -202,6 +220,115 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'packShot':{
+          const c=e.color||GOLD,start=Math.min(22,l*.42);
+          const lead=reduce?l:start+(l-start)*Math.min(1,.36+a*3);
+          const spark=(radius,n)=>{
+            g.translate(l,0);
+            for(let i=0;i<n;i++){
+              g.rotate(TAU/n);
+              const d=radius*(.34+a*.75);
+              line(d,0,d+(1-a)*11,0,c,3.5);
+            }
+          };
+          if(e.id==='scatter'){
+            for(let i=-2;i<=2;i++){
+              const spread=i*Math.min(11,l*.09);
+              line(start,0,lead,spread,c+'88',3);
+              line(lead-(lead-start)*.23,.77*spread,lead,spread,'#fff5cf',3);
+              disk({x:lead,y:spread},3.8,c);
+            }
+          }else if(e.id==='tesla'){
+            stroke(e.bolt,'#100e38bb',12);stroke(e.bolt,c,7);stroke(e.bolt,'#fffaff',2.5);
+            spark(24,6);
+          }else if(e.id==='mortar'){
+            const lift=Math.min(59,l*.28);
+            g.beginPath();g.moveTo(start,0);g.quadraticCurveTo((start+l)/2,-lift*2,l,0);
+            g.setLineDash([8,9]);g.strokeStyle=c;g.lineWidth=3;g.stroke();g.setLineDash([]);
+            const k=reduce?1:Math.min(1,a*3);
+            disk({x:start+(l-start)*k,y:-4*k*(1-k)*lift},7,'#281019',c,3);
+            if(k>=1){
+              disk(end,8+35*a,c+'33',c,3);
+              disk(end,Math.max(1,18*(1-a)),'#fff7b7');spark(34,8);
+            }
+          }else if(e.id==='cryo'){
+            line(start,0,lead,0,c+'96',9);line(start,0,lead,0,'#edffff',3);
+            g.translate(l,0);g.rotate(-e.direction);
+            for(let i=0;i<6;i++){
+              g.rotate(TAU/6);g.save();g.translate(13+a*13,0);
+              g.beginPath();g.moveTo(-8,0);g.lineTo(7,-5);g.lineTo(13,0);g.lineTo(5,4);g.closePath();
+              g.fillStyle=c;g.fill();line(0,0,10,0,'#edffff',2);g.restore();
+            }
+          }else if(e.id==='laser'){
+            line(start,0,l,0,c+'66',15);line(start,0,l,0,c,7);line(start,0,l,0,'#fff',2.7);
+            for(const s of [-1,1])line(l,0,l+7*s,18*s,c,5);
+            disk(end,6,'#fff7de');
+          }else{
+            for(const s of [-1,1])line(start,5*s,lead,5*s,c,2.8);
+            line(start,0,lead,0,'#f8fdff',3.5);
+            for(let i=0;i<2;i++){
+              const x=lead-13*i;
+              if(x>start){line(x-6,-10,x,0,c,4);line(x-6,10,x,0,c,4)}
+            }
+            spark(19,4);
+          }
+          break;
+        }
+        case 'packCast':{
+          const c=e.color||ICE,rad=reduce?38:30+15*(1-(1-a)**3);
+          if(l>10){
+            const k=e.id==='siphon'?1-a:a;
+            line(0,0,l,0,c+'80',7);
+            for(let i=0;i<3;i++)disk({x:((k+i/3)%1)*l,y:0},4,'#fff',c,2.5);
+          }
+          g.translate(l,0);g.rotate(-e.direction);
+          disk(cx,rad,c+'21',c,2);
+          if(e.id==='barrier'){
+            g.scale(rad/20,rad/20);
+            stroke(guardHex,'#0a1725',5);stroke(guardHex,c,2.9);
+          }else if(e.id==='repair'){
+            for(const s of [-1,1]){
+              const x=s*rad*.86,y=-a*15;
+              line(x-8,y,x+8,y,'#112c23',9);line(x,y-8,x,y+8,'#112c23',9);
+              line(x-8,y,x+8,y,c,5);line(x,y-8,x,y+8,c,5);
+            }
+          }else if(e.id==='haste'){
+            g.rotate(e.direction);
+            for(const s of [-1,1])for(let i=0;i<2;i++){
+              const x=-16+23*a+i*13,y=s*rad*.8;
+              line(x-6,y-8,x,y,c,4);line(x-6,y+8,x,y,c,4);
+            }
+          }else if(e.id==='disrupt'){
+            for(let i=0;i<6;i++){
+              g.rotate(TAU/6);line(rad-8,-8,rad+5,-3,c,4);line(rad+5,-3,rad-5,3,c,4);line(rad-5,3,rad+6,8,c,4);
+            }
+          }else if(e.id==='siphon'){
+            g.rotate(1.8*a);
+            for(let i=0;i<3;i++){
+              g.rotate(TAU/3);
+              g.beginPath();g.arc(0,0,rad+3,0,1.1);
+              g.strokeStyle=c;g.lineWidth=5;g.stroke();disk({x:rad+3,y:0},5,'#fff',c,3);
+            }
+          }else{
+            disk(cx,rad+10+11*a,null,c,4);
+            disk(cx,rad-8,null,'#fffad4',2);
+          }
+          break;
+        }
+        case 'mastery':{
+          const c=e.color||(e.side==='zombie'?GREEN:GOLD),d=32+13*a;
+          if(l>25){
+            line(0,0,l,0,c+'90',6);
+            disk(end,26+6*a,c+'23',c,3);
+          }
+          g.rotate(-e.direction+TAU/8);disk(cx,d,c+'2a');
+          for(let i=0;i<8;i++){
+            g.rotate(TAU/8);g.beginPath();g.moveTo(d-6,-8);
+            g.lineTo(d+(i%2?7:15)*(1-a),0);g.lineTo(d-6,8);g.closePath();
+            g.fillStyle=i%2?'#fff1bd':c;g.fill();g.strokeStyle='#18212a';g.lineWidth=2;g.stroke();
+          }
+          break;
+        }
         case 'claw':{
           // A tapered sickle follows the strike, then splits into three
           // scratches. Its curve stays distinct from a straight gun tracer.
@@ -237,7 +364,7 @@ class View{
             const k=1-progress**2;
             line(x,y,0,0,'#19110b95',5);line(x,y,0,0,'#ffad46a9',2);
             line(x*k,y*k,x*Math.max(0,k-.13),y*Math.max(0,k-.13),'#fff7a6',4);
-            if(!reduce)pack(x*k,y*k);
+            if(!reduce)drawActor.pack(g,p,x*k,y*k);
           }
           break;
         }
@@ -504,11 +631,14 @@ class View{
       }
       disk(p,6,'#d6f65f','#48642e');disk(p,2,'#ffffff');
     }
-    const pack=(x,y)=>{
-      g.save();g.translate(x,y);g.fillStyle='#081213';g.fillRect(-14,-11,28,22);g.fillRect(-7,-15,14,5);
-      g.fillStyle=GOLD;g.fillRect(-11,-8,22,16);g.fillStyle='#54381c';g.fillRect(-9,-1,18,3);g.fillRect(-3,-4,6,9);g.restore();
-    };
-    for(const p of b.packs)if(!p.used)pack(p.x,p.y+Math.sin(t*3)*2);
+    for(const p of b.packs)if(!p.used){
+      const ready=p.ready==null||p.ready<=b.time;
+      const y=p.y+(ready?Math.sin(t*3+p.x*.025)*2:0);
+      if(ready)glow(p,27,packWeapons[p.weapon]?.color||GOLD);
+      else g.globalAlpha=.7;
+      drawActor.pack(g,p,p.x,y);
+      g.globalAlpha=1;
+    }
     for(const p of b.traps){
       if(p.life<=0)continue;
       const armed=p.arm<=0,edge=p.hacked?hackPink:armed?ICE:'#8c9fa4';
@@ -722,7 +852,9 @@ class View{
         const c=e.key==='sniper'?ICE:'#ffce67';
         line(e.x,e.y,e.tx,e.ty,c+'56',7);line(e.x,e.y,e.tx,e.ty,c,2.7);
         disk({x:e.tx,y:e.ty},3+age*6,'#fff5a7');
-      }else if(e.msg)label({x:e.x,y:e.y-25-age*34},e.msg,e.color);
+      }else if(e.msg){
+        if(e.key!=='pickup'||e.r!==15)label({x:e.x,y:e.y-25-(reduce?18:age*34)},e.msg,e.color);
+      }
       else if(e.key==='blast'){
         const r=e.r*(reduce?1:Math.min(1,.34+age*2.2));
         disk(e,r,e.hacked?'#fd23bc31':'#ff4a202f',e.hacked?hackPink:'#ff9b40',4);
@@ -744,6 +876,29 @@ class View{
       g.globalAlpha=1;e.life-=dt;
     }
     this.fx=this.fx.filter(e=>e.life>0);
+    // Prioritise item names over frequently triggered masteries. Keep text
+    // inside the current zoom and avoid stacking labels over each other.
+    const notices=[];
+    for(const key of ['pickup','mastery'])for(let i=this.fx.length-1;i>=0&&notices.length<3;i--){
+      const e=this.fx[i],gear=key==='pickup';
+      if(e.key!==key||!e.msg||(gear&&e.r!==15))continue;
+      const c=e.color||GOLD,msg=e.msg.toUpperCase(),height=gear?21:18;
+      const left=-this.ox/this.s,right=left+this.w/this.s,top=(25-this.oy)/this.s,bottom=(this.h-this.oy)/this.s;
+      if(e.x<left||e.x>right||e.y<top||e.y>bottom)continue;
+      g.font=height+'px Bar, sans-serif';
+      const w=Math.min((right-left)*.46,Math.ceil(g.measureText(msg).width*.5)+12);
+      const x=clamp(e.x,left+w+4,right-w-4),rise=66+(reduce?0:16*(1-e.life/e.max));
+      let y=e.y-rise;
+      const busy=()=>y<top+17||y>bottom-17||notices.some(n=>Math.abs(n.x-x)<w+n.w+4&&Math.abs(n.y-y)<32);
+      if(busy()){y=e.y+rise;if(busy())continue}
+      notices.push({x,y,w});
+      g.save();g.translate(x,y);g.globalAlpha=Math.min(1,e.life*4);
+      g.fillStyle='#071116ed';g.fillRect(-w,-14,2*w,28);
+      g.fillStyle=c;g.fillRect(-w,-14,4,28);
+      g.textAlign='center';g.textBaseline='middle';
+      g.fillText(msg,2,0,2*w-15);
+      g.restore();
+    }
     // A numbered shield below the face distinguishes spawn protection
     // from the hexagonal Bulwark charge above the merc's armour.
     const placed=[];
@@ -829,8 +984,8 @@ class View{
       drawActor.countdown(g,u);
       occupied.push({x:u.x,y:u.y-20*fieldBodyScale(u),h:9});
     }
-    for(const u of visible)if((u.boss||u.star>0)&&!u.incubate&&!u.dead){
-      const base=u.y+fieldRankY(u)-(u.boss?4:0),w=u.boss?62:21;
+    for(const u of visible)if((u.boss||u.star>0||u.gear>0)&&!u.incubate&&!u.dead){
+      const base=u.y+fieldRankY(u)-(u.boss?4:0),w=(u.boss?62:21)+(u.gear>0?11:0);
       let y=base;
       for(let i=0;i<2;i++){
         if(!occupied.some(p=>Math.abs(p.x-u.x)<(p.w||21)+w&&Math.abs(p.y-y)<p.h+8))break;
