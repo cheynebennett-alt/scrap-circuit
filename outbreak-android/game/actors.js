@@ -167,13 +167,65 @@ const drawActor = (() => {
     p('M-6 0L-2 -2L3 -11L4 -3L20 -5L9 -1L24 3L7 2L0 12L1 3Z','#ff922b');
     p('M-4 0L4 -4L3 -1L13 1L4 1L1 5L1 2Z','#ffffc8')
   });
+  // Each mutation is drawn on its own body part. Higher stacks get a second
+  // ridge or highlight. Only three art variants are needed per trait.
+  const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff'};
+  function trait(k,level){
+    const n=level>3?3:level>1?2:1;
+    return paint('trait'+k+n,-32,-24,66,48,(c,p,d)=>{
+      const color=colors[k];
+      if(k==='siphon'){
+        p('M1 8L5 6L7 10L14 12L17 8L16 14L11 16L4 13Z',color,1.5);
+        p('M3 9L5 12L13 14L7 11Z','#fff3de');
+        if(n>=2)d(14,17,2.7,color,1.1);
+        if(n>=3)d(8,16,1.8,color,.9);
+      }else if(k==='regen'){
+        d(-7,-6,6.8,'#137451',1.7);
+        p('M-9 -11H-5V-8H-2V-4H-5V-1H-9V-4H-12V-8H-9Z',n>=2?'#ecfff6':color);
+        if(n>=3)d(-12,-12,2.4,color,1);
+      }else if(k==='reach'){
+        p('M15 -5Q23 -9 31 -1L24 -3L19 0L26 3L30 9L20 5L14 3L17 0Z',color,1.65);
+        p('M17 -5L23 -5L27 -3L21 -4L17 -2Z',bone);
+        if(n>=2)p('M19 0L26 -1L31 3L23 2Z',n===3?bone:color,1.2);
+      }else for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        if(k==='shell'){
+          p('M-16 0L-14 10L-6 16L3 14L-2 8L-9 6L-10 0Z','#14658a',1.8);
+          p('M-16 0L-14 10L-6 16L1 14L-6 12L-11 9L-13 0Z',color);
+          if(n>=2)p('M-12 7L-12 16L-5 14L-9 12Z',color,1.2);
+          if(n===3)p('M-12 9L-11 14L-9 12Z',bone);
+        }else if(k==='swift'){
+          p('M-6 11L-14 13L-11 15L-29 17L-19 13L-22 11L-9 8Z',color,1.5);
+          if(n>=2)p('M-12 17L-26 21L-16 21L-9 18Z',n===3?bone:color,1);
+        }else if(k==='rupture'){
+          d(-14,5,5.8,'#6539ac',1.8);d(-15,4,4,color);d(-16,3,1.8,bone);
+          if(n>=2)d(-20,8,3.4,color,1.2);
+          if(n===3)d(-21,2,2.6,color,1.2);
+        }
+        c.restore()
+      }
+    })
+  }
+  // Cache glyphs, not every possible rank. Rank growth cannot exhaust the
+  // texture cache on an endless run.
   function badge(ctx,level,offset){
-    paint('rank'+level,-14,-7,28,14,(c,p)=>{
-      p('M-5 -6L-3 -2L2 -2L-2 1L0 6L-5 3L-9 6L-8 1L-12 -2L-7 -2Z','#ffdc62',1.5);
-      c.font='bold 12px sans-serif'; c.textAlign='center';
-      c.strokeStyle=ink;c.lineWidth=3;c.strokeText(level,6,4);
-      c.fillStyle='#fff4bc';c.fillText(level,6,4)
-    })(ctx,0,offset)
+    let label=String(level);
+    if(level>=10000){
+      const group=Math.min(5,Math.floor(Math.log10(level)/3));
+      label=Math.floor(level/1000**group)+['','k','M','B','T','Q'][group];
+    }
+    const width=17+label.length*8;
+    ctx.fillStyle=ink;ctx.fillRect(-width/2,offset-7.5,width,15);
+    paint('rankIcon',-8,-8,16,16,(_,p)=>{
+      p('M0 -7L2 -2L7 -2L3 1L4.5 6L0 3L-4.5 6L-3 1L-7 -2L-2 -2Z','#ffda47')
+    })(ctx,-width/2+7.5,offset);
+    for(let i=0;i<label.length;i++){
+      const glyph=label[i];
+      paint('rankDigit'+glyph,-5,-8,10,16,c=>{
+        c.font='bold 14px sans-serif';c.textAlign='center';c.textBaseline='middle';
+        c.fillStyle='#fff8d6';c.fillText(glyph,0,.6,8)
+      })(ctx,-width/2+19+8*i,offset)
+    }
   }
   return function drawActor(g,u,time){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
@@ -181,7 +233,7 @@ const drawActor = (() => {
     const walk=u.moving?Math.sin(phase):0, bob=u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=(u.scale||1)*(kind==='heavy'?1.13:kind==='sniper' ? .94 : 1);
-    const layers=make(kind,z);
+    const layers=make(kind,z),tr=z&&u.traits;
     g.save();
     g.translate(u.x,u.y);g.scale(size,size);
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
@@ -196,19 +248,28 @@ const drawActor = (() => {
     g.restore();
     g.translate(dx*thrust,dy*thrust-bob);
     g.save();g.rotate(a+walk*.065);
+    if(tr&&tr.swift)trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
     layers.torso(g);
     if(z){
+      if(tr&&tr.shell)trait('shell',tr.shell)(g);
+      if(tr&&tr.rupture)trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
         g.rotate(.22+walk*s*.4-.58*fire);
-        layers.arm(g,fire*3+walk*s*2,0);g.restore()
+        const swing=fire*3+walk*s*2;
+        layers.arm(g,swing,0);
+        if(tr&&tr.reach)trait('reach',tr.reach)(g,swing,0);
+        g.restore()
       }
     }
     g.restore();
     const behind=dy<-.52, side=dx<0?-1:1;
     if(!z&&behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     g.save();g.translate(dx*(z?4:1.7),dy*3-5);g.scale(dx<0?-1:1,1);
-    g.rotate(dy*.34+walk*(z ? .18 : .055));layers.face(g);g.restore();
+    g.rotate(dy*.34+walk*(z ? .18 : .055));layers.face(g);
+    if(tr&&tr.siphon)trait('siphon',tr.siphon)(g,fire*2,0);
+    if(tr&&tr.regen)trait('regen',tr.regen)(g);
+    g.restore();
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     if(!z&&fire>.15){
       g.save();g.rotate(a);g.translate(guns[kind]+2,side*8);g.scale(fire,fire);
@@ -222,10 +283,10 @@ const drawActor = (() => {
       g.fillStyle=ink;g.beginPath();g.arc(0,-20,8,0,tau);g.fill();
       g.fillStyle=lime;g.font='bold 13px sans-serif';g.textAlign='center';g.textBaseline='middle';
       g.fillText(Math.ceil(u.incubate),0,-19.4);g.restore()
-    } else if(u.star>0)badge(g,u.star,-22);
+    } else if(u.star>0)badge(g,u.star,-24);
     if(z && u.mutated){
-      g.save();g.translate(-15,-13);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-5,-5,10,10);
-      g.fillStyle='#e8a2ff';g.fillRect(-3.5,-3.5,7,7);g.restore()
+      g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
+      g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()
     }
     if(u.hp<u.max){
       const y=infected?22:18;

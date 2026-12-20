@@ -45,7 +45,6 @@ for(let n=0;n<14;n++){
   if(i%30===0&&n%2&&b.mercs.length){
     if(!b.cool.bloom)b.ability('bloom',best(b,b.bloomRadius));
     b.ability('surge');
-    if(b.converted>=7)b.mutate('rush');
   }
   frame(b,1);
   assert.ok(b.units.length<=72);
@@ -56,3 +55,5 @@ for(let n=0;n<14;n++){
 }
 assert.ok(totals.waves&&totals.gear&&totals.pools&&totals.wins);
 console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, rally, surge and 14 battles.',totals);
+
+require('./evolution-test.cjs');

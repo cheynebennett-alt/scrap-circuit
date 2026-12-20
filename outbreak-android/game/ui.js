@@ -55,10 +55,10 @@ const upgrades=[
  ['cloud','cloud','Wide release','+8 range for your opening cloud.'],
  ['pulse','surge','Catalyst','Cut Surge by 1s and Bloom by 1.5s per rank.']
 ];
-const choices=[
- ['mist','cloud','Dense mist','Refresh Bloom now and expand its radius by 38%.'],
+const groupEffects=[
+ ['mist','cloud','Dense mist','Bloom recharged and its radius grew by 38%.'],
  ['leech','feed','Leech','Every bite restores 46 health to the attacker.'],
- ['rush','run','Stampede','Move 27% faster and refresh Surge now.']
+ ['rush','run','Stampede','Horde speed increased by 27% and Surge recharged.']
 ];
 const cost=k=>35+35*data.tier[k];
 function homeUI(){
@@ -102,32 +102,52 @@ function lab(){
   }).join('')+button('close','Done','secondary'));
 }
 function guide(){
-  panel('guide','Outbreak Protocol / v96','Field guide',[
+  panel('guide','Outbreak Protocol / v97','Field guide',[
     ['Deploy the cloud','Aim over a cluster of mercenaries, then press Deploy gas. Walls block the cloud. A bite or gas starts a five-second countdown. Turn every merc to win.'],
     ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
     ['Surge & Bloom','Surge boosts speed and reduces damage for four seconds. For a second cloud, select Bloom and tap a group. Interrupt a radio call by infecting the marked caller before the countdown expires.'],
     ['Know your units','Riflemen become walkers. Snipers become runners. Heavies become brutes that smash doors. Flamethrowers become carriers that release gas when killed.'],
+    ['Random evolution','Each zombie rolls a trait on conversion, plus one per inherited or absorbed star. Traits stack. Tap Horde to see each zombie’s build. Seven conversions grant one random horde bonus for the rest of the outbreak.'],
+    ...traitKeys.map(key=>[traits[key][0],traits[key][2]]),
+    ['Combat stars','Mercs and zombies can rank up indefinitely. Higher ranks keep improving combat stats with diminishing returns. Mercs gain stars from gear and every second kill. Zombies inherit half their former rank, rounded up. Each pool gives the fallen zombie’s rank plus one.'],
     ['Veterans','White helmets are mercs. They retrieve gold gear, gain ranks, fire harder and set blue slowing traps. Fallen zombies leave green pools that heal and mutate the horde.'],
-    ['Earn three stars','Clear the sector for one star. Earn a second by finishing within 45 seconds and a third by losing no more than six zombies. Each bonus is independent.'],
+    ['Campaign medals','Clear the sector for one star. Earn a second by finishing within 45 seconds and a third by losing no more than six zombies. Each bonus is independent.'],
     ['Lockdown','Select the endless sector from the home screen. Reinforcements keep coming, even without a caller. Between waves, surplus zombies beyond the strongest 32 leave the field. End the run from Pause to bank DNA.']
   ].map(([h,d])=>'<strong>'+h+'</strong><p>'+d+'</p>').join('')+button('close','Understood','attack'));
 }
 function options(){
   const opts=[['music','Music'],['fx','Sound effects'],['reduced','Reduced motion']];
-  panel('settings','Outbreak Protocol / v96','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v97','Settings',opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+button('toggle-'+k,data[k]?'On':'Off','secondary '+(data[k]?'lime':''))+'</div>').join('')+'<p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
 }
-function evolve(){
-  panel('mutation','7 conversions / choose one','Horde mutation','<p>This adaptation lasts for the current outbreak.</p>'+choices.map(([k,i,n,d])=>button('mutate-'+k,icon(i)+'<div class="left"><strong>'+n+'</strong><p>'+d+'</p></div>'+icon('next'),'choice')).join(''),false);
+function inspect(){
+  if(!b||b.done)return;
+  const units=b.zeds.slice().sort((a,c)=>c.star-a.star||a.id-c.id);
+  const bonus=groupEffects.find(row=>row[0]===b.mutation);
+  const forms={rifle:'Walker',heavy:'Brute',flame:'Carrier',sniper:'Runner'};
+  let html='<div class="adapt">'+icon(bonus?bonus[1]:'dna')+'<div><strong>'+(bonus?bonus[2]:'Horde bonus · '+b.converted+' / 7')+'</strong><p>'+(bonus?bonus[3]:'Turn seven mercs to unlock a random bonus for this run.')+'</p></div></div>';
+  html+='<p>Each zombie rolls a trait when it turns and another per star. Repeats strengthen a trait. Tap a portrait row for effects.</p>';
+  if(!units.length)html+='<div class="row"><strong>No active zombies</strong></div>';
+  for(const u of units){
+    const types=traitKeys.filter(k=>u.traits[k]>0);
+    const pills=types.map(k=>'<span style="color:'+traits[k][1]+'">'+traits[k][0]+' ×'+u.traits[k]+'</span>').join('');
+    const info=types.map(k=>'<p><b style="color:'+traits[k][1]+'">'+traits[k][0]+'</b> · '+traits[k][2]+'</p>').join('');
+    html+='<details class="unitRow"><summary><canvas width="156" height="156" aria-hidden="true"></canvas><div class="grow"><div class="unitName"><strong>'+forms[u.kind]+' #'+u.id+'</strong><span>'+icon('star')+u.star+'</span></div><div class="traitList">'+pills+'</div><small>'+Math.ceil(u.hp)+' / '+Math.ceil(u.max)+' HP</small></div>'+icon('next')+'</summary>'+info+'</details>';
+  }
+  panel('roster','Combat paused · '+units.length+' active','Horde evolution',html+button('close','Resume','attack'));
+  $('dialog').querySelectorAll('.unitRow canvas').forEach((canvas,i)=>{
+    const ctx=canvas.getContext('2d');ctx.translate(78,78);ctx.scale(2.7,2.7);
+    drawActor(ctx,{...units[i],x:0,y:0,scale:1,star:0,angle:0,moving:false,flash:0,firing:0,hp:units[i].max},0);
+  });
 }
 function pause(){
-  if(!b||b.done||screen==='mutation')return;
+  if(!b||b.done)return;
   panel('pause',b.info[1]+' / '+clock(b.time),'Paused',button('resume','Resume','attack')+button('guide','Field guide')+button('settings','Settings')+button('restart','Restart sector')+button('quit',b.started?'End run & bank DNA':'Main menu'));
 }
 function back(){
-  if(screen==='mutation')return true;
+  if(screen==='roster'){close();return true}
   if(screen==='privacy'){options();return true}
   if(screen==='lab'&&b&&b.done){summary();return true}
   if(screen==='end'){home();return true}
@@ -156,6 +176,8 @@ function summary(){
   let body=win?'<div class="resultstars">'+stars(rank)+'</div>':'';
   body+='<div class="report">'+[['Turned',b.converted],['Lost',b.dead],['Waves',b.wave],['DNA','+'+dna]].map(([k,n])=>'<div><strong class="'+(k==='DNA'?'lime':'')+'">'+n+'</strong><small>'+k+'</small></div>').join('')+'</div>';
   body+='<p>'+b.score+' points · '+b.jams+' calls stopped · '+b.absorbed+' pools absorbed</p>';
+  const bonus=groupEffects.find(row=>row[0]===b.mutation);
+  body+='<p class="lime">Highest zombie rank · '+b.peakRank+' stars'+(bonus?' · '+bonus[2]:'')+'</p>';
   if(win)body+='<p>'+(b.time<=45?'✓':'–')+' Clear within 45s &nbsp; '+(b.dead<=6?'✓':'–')+' Lose 6 or fewer</p>';
   if(!win&&!b.endless)body+='<p>Try a larger opening group or send a cloud behind the firing line.</p>';
   if(b.endless)body+='<p>Personal best · Wave '+pad(data.best)+' / '+data.record+' points</p>';
@@ -168,7 +190,7 @@ function launch(i){
   b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V96';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V97';
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
   $('zoom').innerHTML=icon('zoom');v=new View(cv,b);result=null;aim=null;command='';speed=1;acc=0;last=0;lastHUD=0;close();hud();
@@ -213,6 +235,7 @@ function action(a){
   else if(a==='guide')guide();
   else if(a==='lab')lab();
   else if(a==='home')home();
+  else if(a==='inspect')inspect();
   else if(a==='pause')pause();
   else if(a==='resume')close();
   else if(a==='start')launch(data.stage);
@@ -224,8 +247,6 @@ function action(a){
   }else if(a.startsWith('buy-')){
     const k=a.slice(4);
     if(data.tier[k]<4&&cost(k)<=data.dna){data.dna-=cost(k);data.tier[k]++;save();sound.play('upgrade');homeUI();lab()}
-  }else if(a.startsWith('mutate-')){
-    b.mutate(a.slice(7));command='';aim=null;close();sound.play('upgrade');say('Mutation active');hud();
   }else if(!screen&&b){
     if(a==='speed')speed=speed===1?2:1;
     if(a==='zoom'){
@@ -315,10 +336,14 @@ function run(now){
     acc+=dt*speed;
     while(acc>=STEP&&!b.done){
       b.step();acc-=STEP;
-      if(!b.mutation&&b.converted>=7&&b.mercs.length>1&&!b.done){evolve();break}
     }
     for(let e of b.events){
       v.push(e);sound.play(e.key,clamp(e.x/b.f.W*2-1,-1,1));
+      if(e.key==='adapt'){
+        const perk=groupEffects.find(row=>row[0]===e.bonus);
+        sound.play('upgrade');say('Horde bonus · '+perk[2],GREEN,2.6);
+      }
+      if(e.key==='turn'&&b.converted===b.zeds.length&&b.time<5.3&&!b.mutation)say('Tap Horde to inspect mutations',ICE,2.3);
       if(e.key==='radio')say(b.call?.caller?'Radio call · Turn the caller!':'Reinforcements inbound',GOLD,1.55);
       if(e.key==='jam')say('Radio silenced · Wave stopped');
       if(e.key==='wave'&&e.n>0)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD);
