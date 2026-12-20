@@ -1,4 +1,4 @@
-name: Check the v100 APK on Android
+name: Check the v101 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50602401079' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50608064778' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v100 debug build
+      - name: Fetch this branch's v101 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50602401079
+          run-id: 50608064778
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -50,7 +50,7 @@ jobs:
           sleep 4
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug100/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug101/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           sleep 10
           python3 - <<'PY'
@@ -113,6 +113,8 @@ jobs:
               tap(x,y)
               if enabled(shot('03-target',.9)):break
           else:raise AssertionError('No deployable target')
+          panel(632,'03-conversions',True)
+          back('03-return')
           for _ in range(3):
               tap(852,1690)
               cloud=shot('04-cloud',1.25)
@@ -133,7 +135,7 @@ jobs:
           panel(84,'07-pause')
           print('PASS. Installed offline, opened merc ranks, deployed gas, observed timed conversions, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug100
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug101
           CHECK
       - name: Install and play on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
