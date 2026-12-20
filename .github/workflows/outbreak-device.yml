@@ -1,4 +1,4 @@
-name: Check the v101 APK on Android
+name: Check the v102 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50608064778' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50612544281' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v101 debug build
+      - name: Fetch this branch's v102 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50608064778
+          run-id: 50612544281
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -48,10 +48,10 @@ jobs:
           adb shell svc wifi disable || true
           adb shell svc data disable || true
           # Allow Android system services to settle after a cold boot and density change.
-          sleep 18
+          sleep 12
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug101/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug102/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           sleep 10
           python3 - <<'PY'
@@ -111,7 +111,7 @@ jobs:
               title=shot('01-title-retry',3)
           assert lime(title)>42000,'Title did not render'
           tap(540,1540)
-          time.sleep(10)
+          time.sleep(6)
           # A cold WebView can keep displaying the title while drawing its first map.
           for _ in range(7):
               base=shot('02-map',1.7)
@@ -148,21 +148,22 @@ jobs:
               for _ in range(17):
                   if changed(shot(name,.6),zone):break
               else:raise AssertionError('Missing counter change '+name)
-          panel(265,'06-evolution')
+          panel(265,'06-shields')
           back('06-return')
           panel(84,'07-pause')
           print('PASS. Installed offline, opened merc ranks, deployed gas, observed timed conversions, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug101
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug102
           CHECK
-      - name: Install and play on Android 15
+      - name: Install and play on Android 14
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
           ram-size: 3072M
+          disable-animations: true
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 300
           script: bash ./check.sh
