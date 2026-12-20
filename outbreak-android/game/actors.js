@@ -2,7 +2,7 @@
 // heads, recoil, attack, conversion and rank move independently in world space.
 const drawActor = (() => {
   const art = new Map(), ink='#050f13', bone='#fff4d8', lime='#c1ff24', amber='#ff6727', tau=Math.PI*2;
-  const guns={rifle:25,heavy:26,sniper:33,flame:24};
+  const guns={rifle:25,heavy:26,sniper:33,flame:24,scout:19,grenadier:26,medic:21};
   function paint(key, x,y,w,h, fn){
     let a=art.get(key);
     if(a) return a;
@@ -25,24 +25,40 @@ const drawActor = (() => {
   function make(kind,z){
     const key=(z?'z':'m')+kind;
     if(art.has(key))return art.get(key);
-    const brute=kind==='heavy', swift=kind==='sniper', fire=kind==='flame';
-    const steel=fire?'#ff692d':swift?'#77b4bf':brute?'#95a6b0':'#c1d2ce';
-    const rim=fire?'#ffd483':swift?'#d4fbff':'#fff9df';
-    const skin=swift?'#e5ff34':fire?'#81fe66':brute?'#98da3e':'#bded5c';
+    const brute=kind==='heavy', sniper=kind==='sniper', fire=kind==='flame';
+    const scout=kind==='scout', medic=kind==='medic', bomber=kind==='grenadier';
+    const steel=fire?'#ff692d':sniper?'#77b4bf':brute?'#899eaf':medic?'#ddfff6':bomber?'#ffc02c':scout?'#46dafa':'#c1d2ce';
+    const rim=fire?'#ffd483':sniper||scout?'#d4fbff':'#fff9df';
+    const skin=scout?'#edff34':fire?'#81fe66':brute?'#98da3e':sniper?'#83ffe5':medic?'#c5a2fb':bomber?'#e1e849':'#bded5c';
     const boot=paint('boot'+z,-8,-5,16,10,(_,p)=>{
       p('M-6 -3L3 -3L6 -1V2L3 3H-6Z',z?'#477044':'#53626a',2.2);
       p('M1 -2H4L5 0H1Z',z?'#b4e568':'#bbc8bf')
     });
-    const torso=paint(key+'T',-24,-23,45,46,(c,p,d)=>{
-      if(z && swift){
+    const torso=paint(key+'T',-28,-23,48,46,(c,p,d)=>{
+      if(z && scout){
         p('M-3 -10L-22 -14L-16 -8L-21 -9L-10 0L-22 9L-15 8L-20 13L2 8Z','#568936',1.6);
         p('M-5 -5L-20 -13L-12 -6M-4 4L-18 12L-12 5',skin)
+      }else if(sniper){
+        p('M-4 -10L-17 -15L-14 -8L-25 -6L-17 0L-23 6L-15 7L-17 15L-3 11Z',z?'#1e3d49':'#3f6873',2);
+        p('M-5 -6L-16 -13L-11 -6L-22 -6L-12 -2L-6 7L-15 9L-16 13L-12 11Z',z?'#45b5ba':'#82adb4');
+      }else if(!z&&scout){
+        p('M-5 -8L-17 -10L-12 -5L-23 -3L-15 1L-18 5L-5 3Z',steel,2);
+        p('M-6 -5L-12 -1L-20 -3Z',rim);
       }
       p('M-12 -8L-6 -12L5 -11L11 -5V5L5 11L-6 12L-12 8Z',z?'#385446':'#586772',2.5);
       p('M-8 -10H-4V10H-8Z',z?'#a1d645':'#f85226');
       p('M-10 -6V6M5 -9L8 -6V6L5 9',null,1.7);
       for(const s of [-1,1]){
         c.save(); c.scale(1,s);
+        if(medic&&!z){
+          p('M-7 1H-17V8L-14 11H-7Z','#177760',2);
+          p('M-13 2H-9V8H-13Z',rim);
+        }
+        if(bomber&&!z){
+          p('M-8 1H-16L-17 5L-14 11H-9Z','#7a471d',2);
+          p('M-11 1H-15L-14 9H-11Z',steel);
+          p('M-16 4H-9V6H-16Z',ink);
+        }
         if(fire){
           if(z){
             d(-10,6,6,'#447a3a',2);d(-11,5,4,skin);d(-13,4,1.5,'#efffa2');
@@ -56,7 +72,10 @@ const drawActor = (() => {
           if(brute){
             p('M-6 8L-15 16L-8 15L-7 20L1 15L1 19L7 11Z',skin,2);
             p('M-9 7L-8 14L-3 16L4 14L7 10L2 6Z','#42793e',1.7)
-          }else{
+          }else if(medic){
+            p('M-7 4L-17 17L-9 14L-10 19L2 14L6 7Z','#532984',2);
+            p('M-14 15L-9 12L-7 14L-1 10L-2 7Z',skin);
+          }else if(!bomber){
             p('M-8 6L-10 13L-4 12L-6 16L3 14L7 10L5 7Z','#54853e',2);
             p('M-9 12L-7 7L-3 7L-5 10Z',skin)
           }
@@ -64,14 +83,24 @@ const drawActor = (() => {
         }else{
           p(brute?'M-10 7L-9 14L-4 17H4L7 14V8L3 5Z':'M-8 7L-7 12L-4 15H3L6 12V8L2 6Z',steel,2.3);
           p(brute?'M-8 8L-7 13L-4 15H2L-4 13V7Z':'M-7 8L-5 12L0 14L-3 11V8Z',rim);
-          p('M-2 9L0 13H4L2 9Z',ink); p('M-.5 9L1 12H3L1 9Z',amber)
+          p('M-2 9L0 13H4L2 9Z',ink); p('M-.5 9L1 12H3L1 9Z',medic?'#42f7c6':amber)
         }
         c.restore()
       }
     });
-    const face=paint(key+'H',-18,-18,34,35,(c,p,d)=>{
+    const face=paint(key+'H',-22,-19,39,37,(c,p,d)=>{
       if(z){
-        if(swift){
+        if(medic){
+          // Pinched cowl with a sunken face and three glowing eyes.
+          p('M-7 11L-14 13L-11 2L-15 -1L-12 -8L-18 -13L-9 -12L-2 -16L7 -12L13 -3L11 4L14 12L6 9Z','#6c36ae',2.5);
+          p('M-15 -12L-9 -11L-2 -15L6 -11L10 -5L3 -9L-4 -10L-11 -3L-10 -9Z',skin);
+          p('M-9 4L-7 -4L-1 -9L7 -7L11 -1L8 7L3 11L-4 8L-5 11L-12 10Z',ink,1.5);
+          p('M-3 -2L3 0L1 4L-2 2ZM6 0L10 -2L8 2L6 4ZM1 -5L3 -8L5 -5L3 -2Z','#ff83ff');
+          p('M-2 0L2 1L1 2ZM7 1L9 0L7 3ZM-2 5L0 8L1 6L3 9L5 6L6 8L7 4Z',bone);
+          p('M-6 -4L-4 -1L-4 4L-11 10L-7 4ZM8 -5L12 1L10 4L9 7L8 4L10 0Z','#ad68f5');
+          return;
+        }
+        if(scout){
           p('M-6 2L-16 -4L-10 -4L-15 -11L-6 -9L-9 -14L1 -11L3 -15L7 -6',skin,2);
           p('M-9 -9L-2 -5L-5 -9L3 -5L1 -9', '#64972b')
         }
@@ -80,14 +109,25 @@ const drawActor = (() => {
         p('M-8 -3L-5 -7L0 -8L5 -7L1 -7L-2 -5L-4 -6Z','#efff93');
         p('M-10 -2L-5 0L-5 6L-8 5L-9 3L-11 2Z','#3f7234',1.2);
         p('M-5 -8L-2 -6L-3 -5L1 -3L-1 -5V-7ZM7 -6L4 -3L6 -4',ink);
-        if(brute){
+        if(sniper){
+          p('M-6 7L-14 10L-12 3L-17 4L-12 -6L-14 -9L-4 -13L3 -11L11 -7L8 -3L2 -6L-5 -2Z','#193846',2);
+          p('M-14 1L-10 -6L-12 -8L-4 -12L4 -9L-3 -9L-8 -6Z',skin);
+          p('M-4 -2L1 -7L6 -5L10 -3L3 -3L2 -4Z','#428497');
+        }else if(bomber){
+          p('M-9 4L-15 -2L-12 -8L-5 -11L1 -9L-3 -6L-2 -1L-9 -2Z','#b64b1b',1.8);
+          d(-8,-6,5.1,'#ff9321',1.6);d(-9,-7,2.4,bone);
+        }else if(brute){
           p('M-11 -1L-9 -8L-4 -11L1 -10L0 -7L3 -5L-6 -4L-7 1Z','#546356',2);
           p('M-9 -5L-7 -8L-4 -9L-1 -9L-5 -8L-6 -6Z',bone)
         }
         p('M-5 -3L5 -1L10 -3L10 2L8 3L6 2L5 4L3 3L0 4L-4 2Z',ink,1.2);
         p('M-3 -1L3 0L2 2H-1ZM7 0L10 -1L9 1L7 2Z','#eaff25');
         d(.5,.7,1,'#fffecf'); d(8,.5,.75,'#fffecf');
-        if(fire){
+        if(bomber){
+          p('M-3 4Q3 2 9 4L12 10L6 13L-1 12L-4 9Z','#872b10',1.9);
+          p('M-2 6L1 9L3 5L5 9L7 5L10 6L10 10L4 11L-1 10Z','#ff9b11');
+          p('M0 11L2 8L4 10L5 15L3 15L2 12Z','#caff36',1);
+        }else if(fire){
           p('M-4 4L3 3L9 4L10 8L6 11L0 10Z','#51614b',1.5);
           d(-2,7,4,'#172d2a',1.4);d(-2,7,2.5,'#b5ff00');d(-2,7,1.1,ink);
           d(6,7,2,ink);d(6,7,1,'#80ff00')
@@ -97,13 +137,13 @@ const drawActor = (() => {
           p('M-5 3L-2 4L-1 8L-3 7L-4 8Z','#e85f49')
         }
       }else{
-        if(swift){
+        if(sniper){
           p('M-13 7L-7 -8L0 -12L8 -7L12 1L9 10L-1 12L-7 9Z','#335a65',2);
           p('M-11 4L-6 -8L-2 -10L-6 0L-7 6Z','#aad5d8')
         }
         p('M-9 -4L-4 -9H4L9 -6L11 -1L10 4L7 9L1 10L-5 6L-9 4Z','#24333f',2.6);
         p('M-7 -4L-1 -8L6 -7L10 -3L11 1L9 4L2 5L-5 2Z',ink,1);
-        if(swift){
+        if(sniper){
           p('M-2 -2L9 -3L9 2L0 3Z','#153037'); d(6,0,4.8,ink);d(6,0,3.6,'#ff4822');d(5,-1,1.7,'#ffe39b');
           p('M0 4L9 3L6 8L1 9L-3 6Z','#588390')
         }else{
@@ -120,18 +160,49 @@ const drawActor = (() => {
         p('M-9 0L-10 -5L-6 -10L1 -12L7 -10L11 -6L12 -3L-1 -3L-6 1Z',steel,2.2);
         p('M-9 -4L-6 -9L1 -11L6 -9L0 -9L-3 -7L-6 -7Z',rim);
         p('M-3 -4L8 -5L5 -8L9 -6L11 -4Z','#48616c');
-        if(!swift) p('M-3 -10L1 -11L5 -6L2 -6Z',fire?'#ffe757':'#fe531e');
+        if(medic){
+          // White cross on a green helmet distinguishes a medic from the kit perk.
+          p('M-7 -4L-5 -10L0 -13L7 -11L10 -5Z','#00856e',1.5);
+          p('M0 -12H3V-9H6V-6H3V-4H0V-6H-3V-9H0Z','#effff4');
+          p('M-2 4L5 3L10 4L8 9L3 10L-2 8Z','#64edc5',1.5);
+          p('M1 5L7 5L2 7Z',rim);
+        }else if(scout){
+          p('M-9 -7L1 -8L6 -7L14 -6L14 -3L1 -3L-8 -1Z','#176384',1.6);
+          p('M-6 -7L7 -6L12 -4H-2Z',steel);
+          p('M-4 3L4 5L9 4L9 8L3 11L-5 7Z','#206079',1.5);
+          p('M-3 5L3 8L8 6L4 9Z',steel);
+        }else if(bomber){
+          p('M-6 -7L-2 -12L7 -11L12 -5H-6Z','#ffc641',1.4);
+          p('M-5 -6L-3 -10L1 -11L-1 -6ZM2 -6L4 -11L7 -10L6 -6Z',ink);
+        }else if(brute){
+          p('M-8 -4L-5 -10L0 -13L8 -10L12 -4H2L-3 -6L-4 -4Z','#41505d',1.7);
+          p('M-5 -8L0 -12L7 -9L7 -7L1 -9Z','#c6d2d9');
+          p('M-1 -6L6 -5L4 -8L0 -8Z',amber);
+        }else if(!sniper) p('M-3 -10L1 -11L5 -6L2 -6Z',fire?'#ffe757':'#fe531e');
         p('M-10 -4L-5 -3L-4 3L-6 5L-10 3Z','#384a55',1.8);
         p('M-9 -2L-7 -2L-7 2L-9 1Z',rim)
       }
     });
-    const arm=z?paint(key+'C',-7,-12,33,24,(c,p,d)=>{
+    const arm=z?paint(key+'C',-7,-12,39,24,(c,p,d)=>{
+      if(medic){
+        p('M-4 -4L6 -7L13 -3L10 1L14 7L7 5L3 8L-3 4Z','#572885',2.2);
+        p('M-2 -3L3 -5L9 -4L1 1L3 5L-4 2Z',skin);
+        p('M9 -2L15 -6L20 -5L14 -3L21 0L15 0L18 5L12 2L9 3Z','#f3bdff',1.5);
+        return;
+      }
       p('M-4 -3L2 -5L8 -3L14 -5L17 1L13 5L7 4L1 5L-4 2Z','#467c42',2.2);
       p('M3 -4L13 -4L15 -2L11 -1L6 0L8 2L3 2Z',skin);
       p('M-3 -3L3 -4L5 -1L3 0L4 4L-2 4Z','#233632',1.4);
       if(brute){
         p('M10 -6L15 -8L20 -4L21 3L16 7L9 5L7 0Z',skin,2.2);
         p('M13 -7L14 -2M17 -5L18 -1M10 2L16 5',null,1.5)
+      }else if(sniper){
+        p('M10 -4Q20 -11 29 -3L18 -4L24 0L29 6L17 2L21 8L11 3Z','#298e98',2);
+        p('M12 -4Q19 -9 27 -4L17 -4L26 4L14 0L17 6L11 2Z',skin);
+        p('M14 -5Q18 -8 24 -5Z',bone);
+      }else if(bomber){
+        p('M8 -4L15 -6L18 0L16 5L11 4Z',skin,2);
+        d(11,1,3.8,'#ff9e16',1.4);d(10,0,1.6,bone);
       }else{
         p('M10 -3L15 -6L21 -5L16 -3L22 -1L16 0L20 5L14 3L10 3Z',skin,1.6);
         p('M13 -4L17 -5L15 -3L18 -1H15L17 3L12 1Z','#e1ff79')
@@ -148,11 +219,17 @@ const drawActor = (() => {
       if(fire){
         p('M17 -4L24 -6V4L17 2Z','#bd5031',1.8);p('M21 -4L23 -5V3H21Z','#ffce56');
         d(26,-1,1.9,'#ffff6e')
+      }else if(bomber){
+        p('M8 -5H21L23 -3H27V3H21L18 5H9Z','#656570',2);
+        p('M18 -4H22V3H18ZM24 -3H26V2H24Z',steel);
+        d(11,1,6,'#293741',1.8);d(11,1,4.2,steel);d(11,1,2.2,ink);
       }else if(brute){
         p('M11 -5H25V3H11Z','#607982',1.4);p('M11 -3H25M11 1H25M19 -5V3M23 -5V3',null,1.25);
       }else{
         p('M'+(n-4)+' -4H'+n+'V2H'+(n-4)+'Z',ink);
-        if(swift){p('M3 -7H14V-3H3Z','#4f6671',1.6);d(14,-5,1.65,'#fc492e')}
+        if(sniper){p('M3 -7H14V-3H3Z','#4f6671',1.6);d(14,-5,1.65,'#fc492e')}
+        if(medic)p('M3 -4H17V-1H3Z','#6deabf',1);
+        if(scout)p('M9 -4H16L13 1H7Z',steel,1);
       }
     });
     const result={boot,torso,face,arm};
@@ -162,6 +239,26 @@ const drawActor = (() => {
     const glow=g.createRadialGradient(0,0,3,0,0,23);
     glow.addColorStop(0,color);glow.addColorStop(1,color.slice(0,7)+'00');
     g.fillStyle=glow;g.fillRect(-24,-24,48,48)
+  });
+  // Animate cached role landmarks independently of the mutation layers.
+  const sacs=()=>paint('plagueSacs',-26,-18,24,36,(c,p,d)=>{
+    d(-15,0,9,'#be4b10',2);d(-16,-1,6.5,'#ff9627');d(-18,-3,3,'#ffdf57');
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      d(-11,9,7.4,'#982f0c',2);d(-12,9,5.6,'#ff8e16');
+      d(-13,10,4.2,'#ffda37');d(-14,11,1.7,'#fffdd9');
+      d(-19,7,3.7,'#fe892a',1.6);d(-19,8,1.5,bone);
+      c.restore();
+    }
+  });
+  const tendril=()=>paint('tendril',-30,0,34,21,(_,p,d)=>{
+    p('M0 12Q-5 13 -10 17Q-20 22 -21 13Q-20 8 -27 9Q-19 4 -16 12Q-14 16 -10 10L-4 4Z','#7d3eb4',1.9);
+    p('M-5 6Q-14 22 -17 12Q-20 6 -25 9Q-21 5 -16 11Q-14 15 -9 8Z','#d396ff');
+    d(-25,14,2.1,'#ffa2ff',1.1);
+  });
+  const slipstream=()=>paint('slipstream',-36,-16,33,31,(_,p)=>{
+    p('M-5 -7L-32 -12L-18 -7L-34 -6L-10 -3ZM-5 9L-29 13L-7 6Z','#ddff65ac');
+    p('M-9 -4L-34 -6L-12 -6ZM-11 9L-25 12L-12 8Z',bone);
   });
   const muzzle=()=>paint('muzzle',-18,-18,44,36,(_,p)=>{
     p('M-6 0L-2 -2L3 -11L4 -3L20 -5L9 -1L24 3L7 2L0 12L1 3Z','#ff922b');
@@ -341,38 +438,55 @@ const drawActor = (() => {
   }
   return function drawActor(g,u,time){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
-    const phase=time*(kind==='sniper'?19:z?15:12)+(u.id||0)*9.1;
-    const walk=u.moving?Math.sin(phase):0, bob=u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
+    const witch=z&&kind==='medic', bomber=z&&kind==='grenadier', scout=kind==='scout';
+    const phase=time*(scout?21:kind==='sniper'?17:z?15:12)+(u.id||0)*9.1;
+    const walk=u.moving&&!witch?Math.sin(phase):0;
+    const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
-    const size=(u.scale||1)*(kind==='heavy'?1.13:kind==='sniper' ? .94 : 1);
+    const size=(u.scale||1)*(kind==='heavy'?1.13:scout||kind==='sniper'? .94 : 1);
     const layers=make(kind,z),tr=z&&u.traits;
     g.save();
     g.translate(u.x,u.y);g.scale(size,size);
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
     if(z&&u.burn>0){
       unitHalo('burnGlow','#ff4614fa')(g);
+    }else if(witch){
+      unitHalo('witchGlow','#cd79fff4')(g);
+    }else if(bomber){
+      unitHalo('plagueGlow','#ffae29e2')(g);
     }else if(infected||z){
       unitHalo('acid','#a2ff00a0')(g,0,3);
     }
     g.beginPath();g.ellipse(0,5,16,12,0,-.55,Math.PI+.55);
     g.strokeStyle=z||infected?lime:'#ff633d';g.lineWidth=2.75;g.stroke();
-    g.save();g.translate(0,8);g.rotate(a);
-    g.lineWidth=6;g.strokeStyle=ink;g.beginPath();g.moveTo(-1+walk*9,-6);g.lineTo(-1-walk*9,6);g.stroke();
-    layers.boot(g,-1+walk*9,-6);layers.boot(g,-1-walk*9,6);
-    g.restore();
+    if(!witch){
+      g.save();g.translate(0,8);g.rotate(a);
+      g.lineWidth=6;g.strokeStyle=ink;g.beginPath();g.moveTo(-1+walk*9,-6);g.lineTo(-1-walk*9,6);g.stroke();
+      layers.boot(g,-1+walk*9,-6);layers.boot(g,-1-walk*9,6);
+      g.restore();
+    }
     g.translate(dx*thrust,dy*thrust-bob);
     g.save();g.rotate(a+walk*.065);
+    if(z&&scout&&u.moving)slipstream()(g,-3*Math.abs(walk),0);
+    if(witch)for(const s of [-1,1]){
+      g.save();g.scale(1,s);g.rotate(.19*Math.sin(phase*.36+s));
+      tendril()(g);g.restore();
+    }
     if(tr&&visibleTrait(u,'swift','spring'))trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
     if(tr&&visibleTrait(u,'spring','swift'))trait('spring',tr.spring)(g,3*Math.abs(walk)-fire*3,0);
     layers.torso(g);
     if(!z&&!infected&&u.star>0)kit(Math.min(u.star,4))(g);
     if(z){
+      if(bomber){
+        const pulse=1+.08*Math.sin(phase*(u.hp<u.max*.35?1:.47));
+        g.save();g.scale(pulse,pulse);sacs()(g);g.restore();
+      }
       if(visibleTrait(u,'shell','cinder'))trait('shell',tr.shell)(g);
       if(visibleTrait(u,'cinder','shell'))trait('cinder',tr.cinder)(g);
       if(visibleTrait(u,'rupture','howl'))trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
-        g.rotate(.22+walk*s*.4-.58*fire);
+        g.rotate((witch?.48+.15*Math.sin(phase*.24+s):.22+walk*s*.4)-.58*fire);
         const swing=fire*3+walk*s*2;
         layers.arm(g,swing,0);
         if(visibleTrait(u,'reach','scrap'))trait('reach',tr.reach)(g,swing,0);

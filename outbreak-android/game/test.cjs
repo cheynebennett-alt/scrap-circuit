@@ -76,3 +76,4 @@ require('./health-test.cjs');
 require('./evolution-test.cjs');
 require('./merc-test.cjs');
 require('./random-test.cjs');
+require('./class-test.cjs');

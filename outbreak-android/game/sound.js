@@ -13,7 +13,8 @@ class SoundTrack {
     this.hidden = () => typeof document !== 'undefined' && document.hidden;
     this.sync = () => this._sync();
     const skills = { arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
-      frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7 };
+      frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7,
+      plague:.4, smash:.39, sprint:.37, rend:.34, miasma:.68, hex:1.25, entry:.85 };
     this.skills = new Set(Object.keys(skills));
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
       grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
@@ -132,7 +133,9 @@ class SoundTrack {
     this.last.set(name,t);
     const rate = combat && name !== 'grenade' ? .93 + Math.random()*.14 : 1;
     const level = danger ? 1/Math.sqrt(1 + voices*.19) : combat ? 1/Math.sqrt(1 + voices*.55) : 1;
-    this._voice(name,t,level,rate,pan,false);
+    // Every entry fires on the same tick. Play one centred salvo, so the
+    // first door in the list doesn't imply a single direction of attack.
+    this._voice(name,t,level,rate,name === 'entry' ? 0 : pan,false);
   }
   _voice(name,time,volume,rate,pan,music) {
     const c = this.ctx;
@@ -400,6 +403,50 @@ class SoundTrack {
           tone(t,.095,.064,749,214,.002,3.5,2.89,1.81);
         }
         break;
+      case 'plague':
+        // Wet rupture and smaller rising pops, distinct from a grenade.
+        hiss(0,.098,.39,1320,.62);
+        tone(.004,.264,.207,319,62,.004,3.5,1.36,1.09);
+        hiss(.018,.504,.295,729,.47,.035,2.6);
+        for (const [i,t] of [.045,.09,.16,.269,.357].entries()) {
+          const f = [206,347,249,481,312][i];
+          tone(t,.088,.128-i*.014,f,2.66*f,.006,2.7,1.93,.49);
+        }
+        break;
+      case 'smash':
+        // Keep a midrange knock above the low thump for handheld speakers.
+        tone(0,.24,.24,213,51,.003,3.8,1.71,.92);
+        tone(.017,.329,.146,96,54,.01,3.8);
+        hiss(.003,.19,.46,773,.6);
+        for (const t of [.052,.085,.14,.203]) hiss(t,.1,.19-t*.46,2210-t*4280,1.19);
+        break;
+      case 'sprint':
+        hiss(0,.199,.17,2060,1.1,.076,1.46);
+        for (const [i,t] of [0,.078,.13].entries()) {
+          hiss(t,.065,.216,962+i*521,.78);
+          tone(t,.074,.112-i*.014,197+i*64,78+i*26,.002,3.5,1.71,.78);
+        }
+        break;
+      case 'rend':
+        for (const t of [0,.061]) {
+          hiss(t,.114,.312,3450-t*16300,.91,.018,2.33);
+          tone(t,.123,.082,1068-t*3200,191,.013,2.8,2.75,1.51);
+        }
+        tone(.088,.137,.138,232,88,.003,3,1.6,1.25);
+        break;
+      case 'miasma':
+        hiss(0,.37,.226,588,.71,.057,2.3);
+        tone(0,.297,.092,123,234,.033,2.2,2.13,1.8);
+        tone(.096,.316,.064,391,191,.046,2.4,2.01,.34);
+        hiss(.111,.328,.119,2477,1.36,.037,2.2);
+        break;
+      case 'hex':
+        // Invert the medic's ascending tones into a drifting minor lament.
+        tone(0,.502,.077,587,534,.051,2.6,2,.49);
+        tone(.089,.478,.068,466,442,.037,2.4,1.97,.53);
+        tone(.171,.498,.091,392,303,.04,2.5,2.03,.6);
+        hiss(.013,.642,.143,1123,1.29,.149,1.6);
+        break;
       case 'death':
         hiss(0,.32,.39,415); tone(.005,.23,.21,153,38,.004,3.5,1.3,.66);
         hiss(.07,.16,.18,1540);
@@ -415,6 +462,14 @@ class SoundTrack {
       case 'radio':
         hiss(0,.46,.23,2120,1.1,.016,1.6);
         for (const t of [.04,.24,.44]) tone(t,.146,.137,740,735,.006,1.2,2,.24);
+        break;
+      case 'entry':
+        // Four gate latches share a single voice underneath the wave horn.
+        for (const [i,t] of [0,.047,.099,.141].entries()) {
+          hiss(t,.064,.225,2370-i*260,1.17);
+          tone(t,.124,.094,442-i*43,281-i*26,.002,3.9,2.43,1.06);
+        }
+        hiss(.05,.236,.19,1046,.76,.049,2.4);
         break;
       case 'wave':
         tone(0,.77,.172,220,137,.04,2.2,1,.96);

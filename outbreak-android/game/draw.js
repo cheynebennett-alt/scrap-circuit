@@ -2,8 +2,34 @@ const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
   arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,dash:.5,frost:.34,
-  cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56
+  cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
+  plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1
 };
+// Keep area effects on the visible side of cover. Use the same occlusion
+// mask for the Witch aura, Brute shockwave and Plague Bomber detonation.
+const auraRays=Array.from({length:64},(_,i)=>[Math.cos(i*TAU/64),Math.sin(i*TAU/64)]);
+function fieldMask(u,r,f){
+  const path=new Path2D();
+  for(const [dx,dy] of auraRays){
+    let d=0;
+    while(d<r&&!f.blocked(u.x+dx*d,u.y+dy*d))d+=5;
+    d=Math.min(d,r);
+    path.lineTo(dx*d,dy*d);
+  }
+  path.closePath();
+  return path;
+}
+function witchField(u,b,cache){
+  const last=cache.get(u),r=u.aura;
+  if(last&&last.r===r&&last.breaches===b.breaches&&Math.abs(last.x-u.x)+Math.abs(last.y-u.y)<4)return last;
+  const field={x:u.x,y:u.y,path:fieldMask(u,r,b.f),r,breaches:b.breaches};
+  cache.set(u,field);return field;
+}
+// Rotate a south-facing gate towards the floor, also on rotated maps.
+function gateFacing(p,f){
+  const sides=[p.y,f.W-p.x,f.H-p.y,p.x];
+  return sides.indexOf(Math.min(...sides))*TAU/4;
+}
 // A bolt retains its silhouette for its whole lifetime, even at a slow frame rate.
 function arcBolt(length){
   const path=new Path2D(),w=Math.min(14,length*.19),n=4+Math.min(5,Math.floor(length/25));
@@ -22,11 +48,13 @@ function arcBolt(length){
 const guardHex=new Path2D('M-20 -11L0 -21L20 -11V10L0 21L-20 10Z');
 const flank=new Path2D('M-22 6L-28 -2L-24 -10M-17 5L-22 -2L-18 -9');
 const iceMark=new Path2D('M0 -8V8M-7 -4L7 4M-7 4L7 -4');
+const weakenMark=new Path2D('M-7 -7L0 -2L7 -7M-7 1L0 6L7 1');
+const blades=new Path2D('M-14 -14Q-1 -8 14 14Q-3 -2 -14 -7Z');
 class View{
   constructor(canvas,b){
     this.cv=canvas;this.ctx=canvas.getContext('2d');this.b=b;
     this.terrain=new Terrain(b.f.map,b.info[3],b.seed);this.zoom=1;this.dx=this.dy=0;
-    this.fx=[];this.hit=0;this.clock=0;this.resize();
+    this.fx=[];this.auras=new WeakMap();this.hit=0;this.clock=0;this.resize();
   }
   resize(){
     const c=this.cv,f=this.b.f;
@@ -50,12 +78,14 @@ class View{
   world(x,y){return {x:(x-this.ox)/this.s,y:(y-this.oy)/this.s}}
   push(e){
     const shot=e.tx!==undefined;
-    if(e.key==='grenade'||e.key==='trap'||e.key==='ignite')return; // State is drawn directly.
+    if(e.key==='grenade'||e.key==='trap'||e.key==='ignite'||e.key==='hex')return; // State is drawn directly.
     if(e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
-      e.length=Math.hypot(dx,dy);e.direction=Math.atan2(dy,dx);
+      e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
+      e.floor=['smash','plague','miasma','sprint','entry'].includes(e.key);
+      if(e.key==='smash'||e.key==='plague')e.mask=fieldMask(e,e.r+3,this.b.f);
       if(e.key==='arc')e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
       e.color=e.hacked?hackPink:e.key==='snare'?ICE:e.key==='blast'?'#ff702f':['death','breach','hit','wave','radio'].includes(e.key)?GOLD:GREEN;
@@ -98,8 +128,71 @@ class View{
     // preserves the gameplay cues as briefly held shapes with a soft fade.
     const reaction=(e,age)=>{
       const a=reduce?.35:age,l=e.length,r=e.r||44,cx={x:0,y:0},end={x:l,y:0};
-      g.save();g.translate(e.x,e.y);g.rotate(e.direction);
+      g.save();g.translate(e.x,e.y);
+      if(e.mask)g.clip(e.mask);
+      g.rotate(e.direction);
       switch(e.key){
+        case 'entry':
+          // Spent smoke trails the team onto the striped threshold.
+          g.rotate(gateFacing(e,f));
+          for(let i=0;i<6;i++){
+            const sign=i%2?1:-1;
+            disk({x:sign*(13+i+a*12),y:-26+a*(28+i*6)},6+i+6*a,'#ffcf9157');
+          }
+          for(const sign of [-1,1])line(18*sign,-32+38*a,22*sign,-12+45*a,'#ffb45a',3);
+          break;
+        case 'plague':{
+          const k=r*(reduce?1:Math.min(1,.18+2.1*a));
+          disk(cx,k,'#d3ff2728','#e4ff49',3);
+          for(let i=0;i<13;i++){
+            g.rotate(TAU/13);
+            const dist=k*(.63+.1*(i*7%5)),s=3+(i%4)*1.5;
+            line(dist*.44,0,dist,0,'#89d92b7a',s);
+            disk({x:dist,y:0},s,'#9de82c','#4f8126',2);
+            disk({x:dist-1,y:-1},s*.45,'#f7ffac');
+            if(i%2)disk({x:dist-8,y:10},3,'#eaff64');
+          }
+          break;
+        }
+        case 'smash':{
+          const k=r*(reduce?1:Math.min(1,.34+2*a));
+          disk(cx,k,'#ffaf3019','#ffbc6d',3);
+          for(let i=0;i<7;i++){
+            g.rotate(TAU/7);
+            const d=k*(i%2?.8:1);
+            g.beginPath();g.moveTo(12,0);g.lineTo(d*.64,-6);g.lineTo(d*.6,2);g.lineTo(d,0);
+            g.strokeStyle='#301e17';g.lineWidth=6;g.stroke();
+            g.strokeStyle='#ffdc8c';g.lineWidth=2;g.stroke();
+            g.fillStyle=i%2?'#ffc18b':'#bf7049';g.fillRect(d-8,-11,7,5);
+          }
+          break;
+        }
+        case 'sprint':
+          for(let i=-1;i<=1;i++){
+            const tip=3+55*a-12*Math.abs(i);
+            line(tip-35,i*10,tip,i*10,'#0d5c659a',7);
+            line(tip-35,i*10,tip,i*10,'#86ffee',3);
+          }
+          g.translate(8+55*a,0);g.rotate(-TAU/4);
+          stroke(weakenMark,'#0e3439',7);stroke(weakenMark,'#c8fff2',3);
+          break;
+        case 'rend':
+          g.translate(l+10*a-5,8*a-4);
+          for(let i=-1;i<=1;i++){
+            g.save();g.translate(-i*7,i*6);
+            stroke(blades,'#43182a',4);g.fillStyle='#ff658f';g.fill(blades);
+            line(-10,-10,4,2,'#ffecc9',2);g.restore();
+          }
+          break;
+        case 'miasma':
+          for(let i=0;i<6;i++){
+            g.rotate(TAU/6);
+            for(let j=0;j<3;j++){
+              const p=(a+j*.1)*1.8,k=r*(.28+a*.4+j*.08);
+              disk({x:k*Math.cos(p),y:k*Math.sin(p)},(4+j*3)*(1+.4*a),'#7cdd8c60','#a2ffcea0',2);
+            }
+          }
+          break;
         case 'arc':
           stroke(e.bolt,'#173271c4',12);
           stroke(e.bolt,'#529cff',7-a*3);
@@ -191,6 +284,39 @@ class View{
       g.restore();
     };
     this.terrain.draw(g,t);
+    // The four exterior hatches sit behind the striped entry pads. Only the
+    // shutters move, so the warning never covers a playable tile or a unit.
+    const inbound=b.call?.entries||[];
+    const until=b.call?Math.max(0,b.call.arrival-b.time):0;
+    for(const p of f.exits){
+      const called=inbound.some(e=>e.pad.x===p.x&&e.pad.y===p.y&&e.amount);
+      const entry=this.fx.find(e=>e.key==='entry'&&e.x===p.x&&e.y===p.y);
+      const open=entry?(reduce?1:clamp(entry.life/.5,0,1)):called?(reduce?1:clamp(1-until,.04,1)):0;
+      const active=called||entry;
+      g.save();g.translate(p.x,p.y);g.rotate(gateFacing(p,f));
+      g.fillStyle='#081015';g.fillRect(-24,-70,48,46);
+      if(active){
+        glow({x:0,y:-22},46,'#ff8627');
+        g.fillStyle='#692812';g.fillRect(-17,-66,34,42);
+        g.fillStyle='#ffbb63';g.fillRect(-17,-27,34,3);
+      }
+      for(const d of [-1,1]){
+        line(21*d,-66,21*d,-27,'#49535a',5);
+        line(21*d,-60,21*d,-46,active?'#ff6b32':'#c97c32',4);
+        if(open<1){
+          g.save();g.scale(d,1);
+          g.fillStyle='#3b4549';g.fillRect(17*open,-65,17*(1-open),40);
+          for(let y=-61;y<-27;y+=8)line(17*open,y,17,y,'#1e272b',3);
+          line(17*open,-65,17*open,-27,active?'#ffce74':'#a3885d',2);
+          g.restore();
+        }
+      }
+      if(active){
+        g.translate(0,reduce?0:-8+16*(t*2%1));g.scale(1.6,1.6);
+        stroke(weakenMark,'#391810',6);stroke(weakenMark,'#ffbd50',3);
+      }
+      g.restore();
+    }
     for(let p of f.doors.values()){
       g.save();g.translate(p.x,p.y);if(p.vertical)g.rotate(TAU/4);
       g.fillStyle='#091318';g.fillRect(-25,-10,50,23);
@@ -237,7 +363,23 @@ class View{
       }
       g.restore();
     }
-    if(b.call)ring(b.call.pad,36+4*Math.cos(t*7),'#ff8752');
+    for(const z of b.zeds)if(z.aura>0&&!z.dead){
+      const {x,y,r,path}=witchField(z,b,this.auras);
+      g.save();g.translate(x,y);
+      g.fillStyle='#a34ffe20';g.fill(path);
+      stroke(path,'#d193ff80',2);
+      g.clip(path);
+      const center={x:0,y:0};
+      g.setLineDash([r*.21,r*.1]);g.lineDashOffset=-t*19;
+      disk(center,r-5,null,'#da97ffb0',2.5);g.setLineDash([]);
+      for(let i=0;i<6;i++){
+        const a=i*TAU/6+t*.37,d=r*(.73+Math.sin(a*3+t)*.08);
+        const mote={x:Math.cos(a)*d,y:Math.sin(a)*d};
+        disk(mote,5,'#d264ff70');disk(mote,2.4,'#eed6ff');
+      }
+      g.restore();
+    }
+    for(const {pad,amount} of inbound)if(amount)ring(pad,32+2*Math.cos(t*6),'#ff8752');
     if(b.mark)ring(b.mark,33,ICE);
     const grenades=b.grenades||[];
     for(const p of grenades){
@@ -258,7 +400,26 @@ class View{
       for(let p of targets)disk(p,23,b.started||p.hp<=b.openingDamage?'#d5ff423b':'#ffab342e');
       for(let d of [-1,1]){line(aim.x+4*d,aim.y,aim.x+13*d,aim.y,col,3);line(aim.x,aim.y+4*d,aim.x,aim.y+13*d,col,3)}
     }
+    // Ground impacts stay below actors so that bites, HP and aiming remain
+    // readable when several class abilities fire at once.
+    for(const e of this.fx)if(e.floor){
+      g.globalAlpha=Math.min(1,e.life/e.max*1.75);
+      reaction(e,1-e.life/e.max);g.globalAlpha=1;e.life-=dt;
+    }
+    const wounded=[];
     for(let u of b.units){
+      // Keep combat coordinates untouched during the short entrance animation.
+      if(!reduce&&u.entry&&u.hp===u.max&&b.time<u.entry.at+u.entry.delay+.28){
+        const p=u.entry,k=(b.time-p.at-p.delay)/.28;
+        if(k<0)continue;
+        // Cross the threshold before fanning out, even for side slots.
+        const a=gateFacing(p,f),distance=dist(p,u),travel=k*(32+distance)-32;
+        const approach=Math.min(0,travel),fan=Math.max(0,travel)/Math.max(distance,.01);
+        const x=p.x-approach*Math.sin(a)+(u.x-p.x)*fan;
+        const y=p.y+approach*Math.cos(a)+(u.y-p.y)*fan;
+        u={...u,x,y,moving:true,angle:travel<0?a+TAU/4:Math.atan2(u.y-p.y,u.x-p.x)};
+      }
+      if(u.team==='merc'&&u.hp>0&&u.hp<u.max)wounded.push(u);
       if(u.team==='zombie'&&b.surge)glow(u,36,'#f1ff4d');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
       if(u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
@@ -267,6 +428,10 @@ class View{
       }
       drawActor(g,u,t);
       if(u.slow>0)disk(u,20,'#81edff55',ICE,3);
+      if(u.team==='merc'&&!u.incubate&&u.weak>0){
+        g.save();g.translate(u.x-17,u.y-4+Math.sin(5*t)*1.5);
+        stroke(weakenMark,'#281337',7);stroke(weakenMark,'#e6a3ff',3.5);g.restore();
+      }
       if(u.team==='merc'&&!u.incubate&&u.chill>0){
         disk(u,18,'#61dfff44');
         g.save();g.translate(u.x+15,u.y-7);
@@ -278,12 +443,8 @@ class View{
         stroke(flank,'#241644',6);stroke(flank,'#d9a0ff',3);g.restore();
       }
     }
-    if(b.call){
-      const u=b.call.caller,p=b.call.pad;
-      if(u){ring(u,33,'#ff9054');label({x:u.x,y:u.y-45},'CALLER'+(b.call.amount?'  +'+b.call.amount:''),'#ffbd53',20)}
-      label({x:p.x,y:p.y},Math.ceil(b.call.arrival-b.time)+'s','#ffbf6d',26);
-    }
     for(let e of this.fx){
+      if(e.floor)continue;
       const age=1-e.life/e.max;
       g.globalAlpha=Math.min(1,e.life/e.max*1.75);
       if(reactionLife[e.key]){
@@ -372,7 +533,29 @@ class View{
       }
       g.restore();
     }
+    if(b.call){
+      const u=b.call.caller;
+      if(u){
+        ring(u,33,'#ff9054');
+        label({x:clamp(u.x,58,f.W-58),y:u.y-43},'CALLER +'+b.call.amount,'#ffbd53',20);
+      }
+      for(const {pad:p,amount} of inbound)if(amount){
+        const vertical=p.x<96||p.x>f.W-96;
+        const x=vertical?(p.x<96?24:f.W-24):p.x-76;
+        const y=vertical?p.y-76:(p.y<96?24:f.H-24);
+        const w=vertical?21:46,h=vertical?46:20;
+        g.save();g.translate(x,y);
+        g.fillStyle='#20140f';g.fillRect(-w,-h,w*2,h*2);
+        g.lineWidth=2.5;g.strokeStyle='#ff9049';g.strokeRect(-w,-h,w*2,h*2);
+        label({x:vertical?0:-20,y:vertical?-20:0},'+'+amount,'#ffd784',26);
+        label({x:vertical?0:22,y:vertical?20:0},Math.ceil(until)+'s','#fff2d7',25);
+        const remaining=clamp(until/3,0,1);
+        if(vertical)line(w-3,h,w-3,h-2*h*remaining,'#ffaf53',3);
+        else line(-w,h-3,-w+2*w*remaining,h-3,'#ffaf53',3);
+        g.restore();
+      }
+    }
     g.resetTransform();
-    for(const u of b.mercs)if(u.hp>0&&u.hp<u.max)drawMercHealth(g,u,scale,ox,oy);
+    for(const u of wounded)drawMercHealth(g,u,scale,ox,oy);
   }
 }

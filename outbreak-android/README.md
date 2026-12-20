@@ -4,10 +4,16 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug100` | 0.100-debug · 100 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.100 · 100 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug101` | 0.101-debug · 101 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.101 · 101 | Unsigned unless a private upload key is supplied |
 
-The v100 preview has its own package and saves so v96 through v99 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v101 preview has its own package and saves so v96 through v100 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+
+## Class evolution and reinforcements
+
+Each merc class has a distinct conversion and two possible class traits. A zombie gains a random class trait on conversion and at every second star, alongside its random general traits. After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs.
+
+Each completed radio call splits its squad across the four exterior doors. The countdown shows how many mercs will arrive at each door. Defeat the caller before the countdown ends to cancel the entire wave. The game waits for four free spaces before announcing the next squad.
 
 ## Build on a development machine
 
