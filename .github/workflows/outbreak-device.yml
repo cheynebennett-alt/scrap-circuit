@@ -94,6 +94,9 @@ jobs:
           def enabled(im):
               return lime(im.crop((700,1600,1040,1800)))>15000
           
+          # The system's first immersive launch prompt covers the game.
+          tap(924,502)
+          tap(924,598)
           title=shot('01-title',1)
           if lime(title)<=42000:
               # On overloaded emulators a system-process dialog can cover
