@@ -45,11 +45,20 @@ const area=(u,r)=>ranked(u,r,r*1.6);
 const control=(u,seconds)=>ranked(u,seconds,4);
 // Positive combat buffs keep their entire duration. A ward is spent after one hit.
 const boon=(u,seconds)=>ranked(u,seconds);
-// Resistance is a base stat, independent of class rolls and lab upgrades.
-// Recompute from the current star count so conversions and multi-star
-// pickups cannot carry over or double-apply protection.
-const rankResistance=star=>.30*star/(star+10);
-const rankDamage=(u,raw)=>raw*(1-rankResistance(u.star));
+// All permanent armour starts from its own default, including class traits.
+// Clamp the complete hit once, after conditional armour, ward and Surge.
+// Spawn protection is a separately timed immunity, checked before damage.
+const BASE_ARMOUR=.05, MAX_ARMOUR=.99;
+const armour=(star,base)=>Math.min(MAX_ARMOUR,base*strength(star));
+const rankResistance=star=>armour(star,BASE_ARMOUR);
+function mitigation(u,surge=false,conditional=0){
+  const fraction=u.team==='zombie'?(u.damageFactor??1)*(surge ? .57 : 1):
+    (u.ward>0?1-u.blockFraction:1);
+  const base=rankResistance(u.star);
+  if(fraction===1&&!conditional)return base;
+  return Math.min(MAX_ARMOUR,1-(1-base)*fraction*(1-conditional));
+}
+const rankDamage=(u,raw,surge=false,conditional=0)=>raw*(1-mitigation(u,surge,conditional));
 const genePower=(n,max)=>n?max*n/(n+2):0;
 // Cooldowns stay in seconds. Each star adds 10% of base frequency, so
 // a ten-star fighter takes half the time between attacks and skill uses.
@@ -61,7 +70,7 @@ const mercBackup=m=>m?.kind==='rifle'&&m.skills.command&&m.star>=3?Math.min(6,m.
 const specialties={
   ricochet:['Ricochet','#ffd061','Shots bounce to a second nearby zombie. Extra ranks shorten the wait.'],
   command:['Squad leader','#ffbf52','Moves faster to gear. From 3 stars, calls 2 extra mercs, then one more per star up to 6.'],
-  shield:['Bulwark','#72cfff','Blocks 50% of a bite before star bonuses, up to 66%. Extra ranks recharge the shield faster.'],
+  shield:['Bulwark','#72cfff','Blocks 50% of a bite before star bonuses, up to 99% total mitigation. Extra ranks recharge the shield faster.'],
   wire:['Razor wire','#f9904c','Sets stronger traps more frequently.'],
   dash:['Smoke dash','#efa0ff','Dashes away from close attackers. Ice blocks the dash. Extra ranks shorten the wait.'],
   reflex:['Quickstep','#72dcff','Moves faster when retreating from a zombie.'],
@@ -168,7 +177,7 @@ function evolveClass(u,rolls,random){
   }
   // Called immediately after evolveUnit, which resets the base modifiers.
   const g=u.genes;
-  if(u.kind==='heavy')u.damageFactor*=1-ranked(u,genePower(g.plate,.025),.035);
+  if(u.kind==='heavy')u.damageFactor*=1-armour(u.star,genePower(g.plate,.025));
   if(u.kind==='sniper')u.biteRange+=14+ranked(u,genePower(g.barbs,11),12);
   // Apply a common ceiling after all size, claw and trait bonuses.
   // A giant still has to close in and have a clear line to its target.
@@ -176,7 +185,7 @@ function evolveClass(u,rolls,random){
   if(u.kind==='medic')u.aura=ranked(u,132+genePower(g.curse,78),217);
 }
 
-const gasInterval=6,gasDamage=5,openingDuration=4; // Player gas ticks five times per second at 30 Hz.
+const gasInterval=6,gasDamage=5,openingDuration=4,openingPulse=gasDamage/(1-BASE_ARMOUR); // Player gas ticks five times per second at 30 Hz.
 const traits = {
   thorns:['Bone spurs','#ffbd7c','Returns damage to a nearby shooter when hit at close range.'],
   blast:['Concussion','#f2ed66','The death blast slows surviving mercs inside the gas.'],
@@ -202,7 +211,7 @@ function evolveUnit(u,rolls,random){
     u.traits[trait]=(u.traits[trait]||0)+1;u.lastTrait=trait;
   }
   const {shell=0,swift=0,reach=0,siphon=0,regen=0,rupture=0}=u.traits;
-  u.damageFactor=1-ranked(u,genePower(shell,.035),.055);
+  u.damageFactor=1-armour(u.star,genePower(shell,.035));
   u.stride=1+ranked(u,genePower(swift,.09),.14);
   // Larger shamblers gain reach against rapid fire without speeding up.
   // Runners already sprint and Stalkers get an extra claw bonus below.
@@ -434,13 +443,13 @@ class Battle {
     const [name,color]=specialties[u.lastSpec];
     this.event('promote',u,{msg:u.star+'★ '+name.toUpperCase(),color});
   }
-  hurtMerc(u,damage){
+  hurtMerc(u,damage,conditional=0){
     if(u.team!=='merc'||u.dead||u.incubate>0||shielded(u)||u.hp<=0||!(damage>0))return;
+    u.hp-=rankDamage(u,damage,false,conditional);
     if(u.ward>0){
-      damage*=1-u.blockFraction;u.ward=0;this.stats.blocks++;
+      u.ward=0;this.stats.blocks++;
       this.event('block',u,{r:30});
     }
-    u.hp-=rankDamage(u,damage);
     if(u.hp>1e-8)return;
     u.hp=0;
     if(u.boss){
@@ -456,7 +465,7 @@ class Battle {
     this.gas.push({...pos(p),damage,residue,radius:r,life,max:life,age:0,cold,choke});
     this.event('gas',p,{r});
   }
-  get openingDamage(){return gasDamage*Math.floor(openingDuration/STEP/gasInterval)}
+  get openingDamage(){return openingPulse*Math.floor(openingDuration/STEP/gasInterval)}
   willTurn(u){return !u.boss&&!shielded(u)&&u.hp<=rankDamage(u,this.openingDamage)+1e-8}
   gasStep(){
     for(const g of this.gas){
@@ -466,7 +475,7 @@ class Battle {
         u.exposed=true;
         if(g.choke)u.slow=Math.max(u.slow,g.choke);
         if(g.cold)u.chill=Math.max(u.chill,1.6);
-        if(pulse)this.hurtMerc(u,(g.damage??gasDamage)*(g.residue&&u.kind==='flame' ? .7 : 1));
+        if(pulse)this.hurtMerc(u,g.damage??gasDamage,g.residue&&u.kind==='flame'?armour(u.star,.30):0);
       }
       g.life-=STEP;
     }
@@ -484,7 +493,7 @@ class Battle {
   }
   deploy(p){
     if(this.started||!this.valid(p)||!this.covers(p,this.startRadius).some(u=>this.willTurn(u)))return false;
-    this.started=true;this.cloud(p,this.startRadius,openingDuration);return true;
+    this.started=true;this.cloud(p,this.startRadius,openingDuration,false,0,openingPulse);return true;
   }
   ability(k,p){
     if(this.done||!this.started||this.cool[k]!==0)return false;
@@ -553,7 +562,7 @@ class Battle {
       else apply=a=>{a.slow=0;a.frenzy=Math.max(a.frenzy,boon(u,elite?2.5:1.5))};
     }else if(merc&&k==='heavy'){
       targets=nearby(allies,u,115,a=>!a.ward,health).slice(0,count);
-      apply=a=>{a.ward=boon(u,3);a.blockFraction=ranked(u,elite ? .55:.4,.85)};
+      apply=a=>{a.ward=boon(u,3);a.blockFraction=armour(u.star,elite ? .55:.4)};
     }else if(!merc&&k==='heavy'){
       r=45;
       targets=nearby(enemies,primary,100).slice(0,count);
@@ -638,7 +647,7 @@ class Battle {
     if(shielded(u))return;
     if(u.team==='merc')return this.hurtMerc(u,dmg);
     if(u.dead)return;
-    u.hp-=rankDamage(u,dmg)*(u.damageFactor||1)*(this.surge>0 ? .57 : 1);
+    u.hp-=rankDamage(u,dmg,this.surge>0);
     if(!periodic)u.flash=1;
     if(!periodic&&u.traits.thorns&&by?.team==='merc'&&!by.incubate&&!shielded(by)&&dist(u,by)<=area(u,76)&&this.f.visible(u,by)){
       this.hurtMerc(by,genePower(u.traits.thorns,2)*strength(u.star));by.flash=1;
@@ -651,8 +660,8 @@ class Battle {
       const {volatile,fallout}=u.genes,r=area(u,92+genePower(volatile,51));
       this.stats.plagues++;this.event('plague',u,{r});
       for(const m of this.covers(u,r)){
-        const falloff=1-.5*dist(u,m)/r,armour=m.kind==='heavy' ? .65 : 1;
-        this.hurtMerc(m,(40+genePower(volatile,11))*falloff*armour*strength(u.star));
+        const falloff=1-.5*dist(u,m)/r,blastGuard=m.kind==='heavy'?armour(m.star,.35):0;
+        this.hurtMerc(m,(40+genePower(volatile,11))*falloff*strength(u.star),blastGuard);
         if(u.traits.blast&&!m.incubate)m.slow=Math.max(m.slow,control(u,genePower(u.traits.blast,2)));
       }
       this.cloud(u,area(u,78+genePower(fallout,72)),2+control(u,genePower(fallout,1.2)),false,0,2*strength(u.star),true);
@@ -796,7 +805,7 @@ class Battle {
     if(z.traits.cinder&&z.cinderCD<=0){
       z.cinderCD=interval(z,recharge(5,z.traits.cinder));z.burn=0;z.fireLock=2;z.fireSource=null;
       this.event('cinder',z,{r:area(z,95)});this.stats.cinders++;
-      for(const m of this.covers(z,area(z,95)))this.hurtMerc(m,(m.kind==='flame'?4:22)*strength(z.star));
+      for(const m of this.covers(z,area(z,95)))this.hurtMerc(m,22*strength(z.star),m.kind==='flame'?armour(m.star,18/22):0);
       return;
     }
     // Fire can outlive its owner. A later promotion or conversion must
@@ -818,7 +827,7 @@ class Battle {
       const victim=this.nearest(t,this.mercs,(m,d)=>d<26&&this.f.visible(t,m)).hit;
       if(victim){
         t.life=0;victim.slow=Math.max(victim.slow,Math.min(4,(victim.kind==='heavy' ? .55 : 1.4)*strength(t.hackerRank||0)));
-        this.event('snare',t,{r:30,hacked:true});this.hurtMerc(victim,(victim.kind==='heavy'?8:26)*strength(t.hackerRank||0));
+        this.event('snare',t,{r:30,hacked:true});this.hurtMerc(victim,26*strength(t.hackerRank||0),victim.kind==='heavy'?armour(victim.star,18/26):0);
       }
     }
     // Resolve the blast at the marked location, even if the thrower has turned.
@@ -1091,12 +1100,13 @@ class Battle {
       u.angle=Math.atan2(prey.y-u.y,prey.x-u.x);
       for(let i=0;i<128&&u.cd<=1e-9&&!prey.incubate&&!prey.dead&&!u.dead;i++){
         u.firing=1;prey.flash=1;
-        let damage=this.classBite(u,prey,bitePower[u.kind])*(.80+.40*this.combatRoll());
+        const damage=this.classBite(u,prey,bitePower[u.kind])*(.80+.40*this.combatRoll());
+        let guard=0;
         if(prey.skills.shield&&!prey.guardCD){
-          prey.guardCD=interval(prey,recharge(6,prey.skills.shield));damage*=1-ranked(prey,.5,.66);
+          prey.guardCD=interval(prey,recharge(6,prey.skills.shield));guard=armour(prey.star,.5);
           this.stats.blocks++;this.event('block',prey,{r:32});
         }
-        this.hurtMerc(prey,damage);
+        this.hurtMerc(prey,damage,guard);
         this.classStrike(u,prey);
         this.specialBite(u,prey);
         this.signature(u,prey);
@@ -1362,4 +1372,4 @@ class Battle {
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,strength,rankResistance,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

@@ -5,7 +5,7 @@ const slots={rifle:0,heavy:2,scout:1,grenadier:7,medic:4,sniper:10,flame:13};
 const sides=['merc','zombie'];
 const events=(b,key)=>b.events.filter(e=>e.key===key);
 function convert(b,u){
-  b.hurtMerc(u,u.hp*10);
+  b.hurtMerc(u,u.hp*101);
   b.turn(u);
   assert.equal(u.team,'zombie');
 }
@@ -45,7 +45,7 @@ function checkImpact({b,u,allies,enemies},elite){
       else assert.equal(allies.filter(a=>!a.slow && a.frenzy===(elite?2.5:1.5)*scale).length,count);
       break;
     case 'heavy':
-      if(merc)assert.equal(allies.filter(a=>a.ward===3*scale && a.blockFraction===Math.min(.85,(elite ? .55 : .4)*scale)).length,count);
+      if(merc)assert.equal(allies.filter(a=>a.ward===3*scale && a.blockFraction===Math.min(.99,(elite ? .55 : .4)*scale)).length,count);
       else{
         assert.equal(hurt.length,count);
         assert.ok(hurt.every(a=>!a.incubate && a.cd===Math.min(1.5,.55*scale) && (elite?a.slow===Math.min(4,1.2*scale):!a.slow)));
@@ -179,8 +179,8 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
   const {b,u,target,allies}=group('heavy','merc',5);
   assert.ok(b.signature(u,target));
   const a=allies[0],hp=a.hp;
-  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*(1-.55*1.5));
-  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*(1-.55*1.5)-20);
+  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*.95*(1-.55*1.5));
+  b.hurtMerc(a,20);assert.equal(a.hp,hp-20*.95*(1-.55*1.5)-19);
   convert(b,u);
   assert.ok(!u.signatureCD && u.protection===3);
   convert(b,allies[1]);

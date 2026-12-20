@@ -178,17 +178,19 @@ function guide(part='basics'){
   let html='<div class="tabs">'+Object.entries(tabs).map(([k,name])=>'<button data-a="guide-'+k+'" aria-pressed="'+(part===k)+'">'+name+'</button>').join('')+'</div>';
   if(part==='basics'){
     html+=items([
-    ['Deploy the cloud','Aim at a group and include at least one green ring. Green targets will reach zero HP. Amber targets will survive wounded. The opening cloud drains up to 25 HP per second for four seconds. Walls and closed doors block gas.'],
+    ['Deploy the cloud','Aim at a group and include at least one green ring. Green targets will reach zero HP. Amber targets will survive wounded. The opening cloud drains 25 HP per second for four seconds against 0★ mercs. Walls and closed doors block gas.'],
     ['Wear them down','Gas and bites drain HP. Mercs keep fighting until their HP runs out. At zero they drop gear and start turning. Five seconds later they join your horde. Turn every merc to win.'],
-    ['Combat stars','Each star adds 10% of base HP, damage, class power and size. Mercs and zombies gain current and maximum HP immediately. Rank also reduces incoming damage. Shields, movement, control effects and area have limits.'],
+    ['Combat stars','Each star adds 10% of base HP, damage, class power and size. Mercs and zombies gain current and maximum HP immediately. Movement, control effects and area have limits.'],
+    ['Armour','Mercs, zombies and mechs start with 5% armour. Each star adds 10% of that base, or 0.5 percentage points. A 10★ fighter has 10% armour and takes 90 damage from a 100-damage hit before other defences.'],
+    ['Why 99%?','Combined damage reduction stops at 99% so even a veteran can fall. At 188★, armour alone reaches the cap. Tap Horde or Mercs for current protection, including active bonuses. Spawn shields are separate and briefly block all damage.'],
     ['Faster attacks','Each star adds 10% of the base firing or biting rate and 10% of the base ability recharge rate. A 10★ fighter attacks twice as often and recharges in half the time. Your horde commands keep their own timers.'],
     ['Lockdown','Endless waves start with six reinforcements. Each wave brings 10% more, rounded to whole troops, before officer bonuses. Extra troops queue until there’s room. Every fifth wave adds an elite leader and a boss.'],
     ])+mechGuide()+items([
     ['Three-second shield','A cyan ring counts down from the moment a zombie turns or reinforcements arrive at the doors. Protected units can move and collect gear or essence. They can’t attack, use combat abilities or take damage until the ring expires.'],
-    ['Gas damage','Bloom drains up to 25 HP per second for 3.2 seconds. Gas from Carriers and Plague Bombers scales with their stars. Mercs can retreat from a cloud after a zombie dies.'],
+    ['Gas damage','Bloom deals 25 damage per second before armour for 3.2 seconds. Gas from Carriers and Plague Bombers scales with their stars. Mercs can retreat from a cloud after a zombie dies.'],
     ['Command the horde','Tap the map to rally nearby and distant zombies for five seconds. Hunt pursues mercs. Switch to Feed to collect green essence before hunting. Pinch to zoom or drag while zoomed.'],
     ['Horde movement','Runners can sprint and outrun mercs. Other zombies move at 75% of their former class’s normal speed, even during Rally and spawn protection. Snares still slow them. Mercs fall back in short bursts to fire.'],
-    ['Surge & Bloom','For four seconds, Surge reduces incoming damage and makes Runners move 60% faster. Other zombies bite 60% faster instead. Select Bloom and tap a group to release more gas.'],
+    ['Surge & Bloom','For four seconds, Surge cuts damage left after armour by 43%, up to the 99% total limit. Runners move 60% faster and other zombies bite 60% faster. Select Bloom and tap a group to release more gas.'],
     ['Stop the call','Backup enters through all four outer doors at once. Drop the marked caller to zero HP during the three-second countdown to stop the whole wave.'],
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Each class can only learn its own abilities.'],
@@ -221,7 +223,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v108','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v109','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -236,7 +238,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v108','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v109','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -291,7 +293,23 @@ function abilityDetail(u,k,entry){
 // Percentage boosts can leave a tiny fraction above a whole HP value.
 const displayHP=n=>n>0?Math.max(1,Math.ceil(n-1e-8)):0;
 const showPercent=ratio=>Math.round(ratio*1000)/10+'%';
-function rankDetails(u,reduction){
+function armourReadout(u){
+  const surge=u.team==='zombie'&&b?.surge>0;
+  const total=mitigation(u,surge);
+  const reduction=Math.round(total*10000)/100+'%';
+  const base=showPercent(rankResistance(u.star));
+  const extra=[];
+  if(u.traits?.shell)extra.push('Carapace');
+  if(u.genes?.plate)extra.push('Bone plates');
+  if(surge)extra.push('Surge');
+  if(u.team==='merc'&&u.ward>0)extra.push('Covering shield for the next hit');
+  const sources=extra.length?base+' armour + '+extra.join(' + '):'Armour';
+  const note=u.skills?.shield?' Bulwark can also block bites within the 99% cap.':'';
+  const badge='<small class="rankResist" aria-label="'+reduction+' less damage before special defences">'+icon('shell')+'−'+reduction+'</small>';
+  const details='<p class="rolePower" style="--ink:#ffd676"><b>'+sources+'</b> · '+reduction+' less damage'+(total>=.99?' (cap)':'')+'.'+note+'</p>';
+  return {badge,details};
+}
+function rankDetails(u){
   const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
   const raw=(merc?stats[u.kind][1]:bitePower[u.kind])*power;
   const hit=Math.round(raw*10)/10;
@@ -303,27 +321,24 @@ function rankDetails(u,reduction){
     '<div><img alt=""><small>0★</small></div><div><img alt=""><small>'+u.star+'★</small></div></div>';
   return '<div class="rankBonus">'+comparison+'<div class="rankValues">'+
     '<strong>'+factor+'× size</strong>'+
-    '<span>+'+boost+' max HP</span><span>'+reduction+' less damage taken</span>'+
+    '<span>+'+boost+' max HP</span>'+
     '<span>'+hit+' '+(merc?'shot':'bite')+' damage</span><span>'+displayRate(power)+' class power</span>'+
     '<span>'+displayRate(power)+' '+(merc?'fire':'bite')+' rate</span><span>'+displayRate(power)+' ability recharge</span>'+
     (!merc&&u.biteRange?'<span>'+Math.round(u.biteRange)+' bite reach</span>':'')+
     '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
 }
 function unitRow(u,name,tags,info){
-  let resistance='';
+  const armour=armourReadout(u);
   info=signaturePanel(u.kind,u.team,u)+info;
-  if(u.star>0){
-    const reduction=showPercent(rankResistance(u.star));
-    resistance='<small class="rankResist" aria-label="'+reduction+' less damage taken due to rank">'+icon('shell')+'−'+reduction+'</small>';
-    info=rankDetails(u,reduction)+info;
-  }
+  if(u.star>0)info=rankDetails(u)+info;
+  info=armour.details+info;
   if(u.protection>0){
     const pickup=u.team==='merc'?'gear packs':'essence';
     tags=tag('shield','Protected '+secondsLeft(u.protection),ICE)+tags;
     info='<p class="rolePower" style="--ink:'+ICE+'">Can move and collect '+pickup+'. Combat abilities, attacks and damage are blocked until the shield expires.</p>'+info;
   }
   const bar='<span class="healthTrack"><span style="width:'+clamp(100*u.hp/u.max,0,100)+'%"></span></span>';
-  const vitals='<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small>'+resistance+'</div>';
+  const vitals='<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small>'+armour.badge+'</div>';
   return '<details class="unitRow"><summary>'+portraitCanvas+'<div class="grow"><div class="unitName"><strong>'+name+' #'+u.id+'</strong><span>'+icon('star')+u.star+'</span></div><div class="traitList">'+tags+'</div>'+vitals+'</div>'+icon('next')+'</summary>'+info+'</details>';
 }
 function portraits(units,selector='.unitRow canvas'){
@@ -351,17 +366,18 @@ const bossInbound=()=>b.endless&&b.call&&(b.wave+1)%5===0;
 const packLabel=n=>n+(n===1?' pack':' packs');
 function mechRow(u,open){
   const power=strength(u.star),damage=Math.round(120*power)/10;
+  const armour=armourReadout(u);
   const status=u.protection>0?tag('shield','Shield '+secondsLeft(u.protection),ICE):tag('hunt','Vulnerable','#ff926b');
   const bar='<span class="healthTrack"><span style="width:'+clamp(100*u.hp/u.max,0,100)+'%"></span></span>';
   return '<details class="unitRow mechRow"'+(open?' open':'')+'><summary>'+portraitCanvas+
     '<div class="grow"><div class="unitName"><strong>Siege Mech #'+u.id+'</strong><span>'+icon('star')+u.star+'</span></div>'+
     '<div class="traitList">'+status+tag('scrap',packLabel(u.gear),GOLD)+'</div>'+
-    '<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small></div></div>'+icon('next')+'</summary>'+
+    '<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small>'+armour.badge+'</div></div>'+icon('next')+'</summary>'+
     '<p class="rolePower" style="--ink:'+(u.protection>0?ICE:'#ff9369')+'">'+(u.protection>0?
       'Its five-second shield blocks all damage. Rally your horde before the cannons come online.':
       'Shield down. Attack from cover and collect the essence when it falls.')+'</p>'+
     '<p><b>Twin cannons</b> · '+damage+' damage each · '+displayRate(power)+' fire rate · 240 range</p>'+
-    '<p><b>Armour</b> · '+showPercent(rankResistance(u.star))+' less damage from rank.</p>'+
+    armour.details+
     '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing. Each pack added its stars to the mech.':'No gear packs were on the floor at landing.')+'</p>'+
     '<p><b>Mechanical</b> · Cannot turn. Leaves '+u.star+'★ essence when destroyed.</p></details>';
 }
@@ -391,7 +407,6 @@ function inspectMercs(focusBoss=false){
     if(u===caller)perk('On radio','Stop the call before backup arrives.',GOLD);
     if(u.ward>0){
       tags+=tag('shield','Guarded '+secondsLeft(u.ward),GOLD);
-      info+='<p>Covering shield · The next hit deals '+showPercent(u.blockFraction)+' less damage.</p>';
     }
     if(u.weak>0){
       tags+=tag('curse','Weakened',roles.medic.color);
@@ -513,7 +528,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V108';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V109';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
@@ -565,7 +580,7 @@ function hud(){
   if(!b.started){
     const targets=openingTargets();
     const n=targets.length,down=targets.filter(u=>b.willTurn(u)).length;
-    show('deployInfo',n?'Tap Mercs for classes':'CLOUD / UP TO '+b.openingDamage+' DMG');
+    show('deployInfo',n?'Tap Mercs for classes':'CLOUD / UP TO '+Math.round(rankDamage({team:'merc',star:0},b.openingDamage))+' DMG');
     show('hint',down?down+' will turn'+(n>down?' · '+(n-down)+' wounded':''):n?'Include a basic merc':aim?'Aim closer to mercs':'Tap mercs to aim');
     $('deploy').disabled=!down;return;
   }

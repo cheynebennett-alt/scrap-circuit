@@ -11,7 +11,7 @@ function arena(){
 }
 const at=x=>({x,y:120});
 function turn(b,u){
-  b.hurtMerc(u,u.hp);b.turn(u);b.refresh();b.packs=[];
+  b.hurtMerc(u,101*u.hp);b.turn(u);b.refresh();b.packs=[];
   return u;
 }
 
@@ -21,8 +21,8 @@ function turn(b,u){
   const b=arena(),m=b.spawn(at(155),0),witch=b.spawn(at(180),4),other=b.spawn(at(465),0);
   b.refresh();
   assert.ok(b.mercs.every(u=>!u.protection));
-  b.hurtMerc(witch,witch.hp);b.packs=[];
-  ticks(b,30);b.hurtMerc(other,other.hp);b.packs=[];
+  b.hurtMerc(witch,101*witch.hp);b.packs=[];
+  ticks(b,30);b.hurtMerc(other,101*other.hp);b.packs=[];
   ticks(b,119);assert.equal(b.zeds.length,0);
   b.step();assert.equal(witch.protection,3);
   ticks(b,30);assert.equal(other.protection,3);
@@ -58,7 +58,7 @@ function turn(b,u){
   assert.ok(!m.incubate && !target.chill && target.slow<=0);
   b.step();
   assert.ok(arrivals.every(u=>u.protection===0));
-  assert.equal(target.hp,target.max-5,'Only the gas pulse at expiry applies');
+  assert.equal(target.hp,target.max-5*.95,'Only the gas pulse at expiry applies');
 }
 
 // A fresh zombie can walk to essence and evolve without becoming a target.

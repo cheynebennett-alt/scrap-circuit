@@ -15,7 +15,7 @@ function arena(upgrades={}){
 function convert(b,star=0,slot=0){
   const u=b.spawn(at(144),slot);
   b.promote(u,star);
-  b.hurtMerc(u,1e6);
+  b.hurtMerc(u,101*u.max);
   b.turn(u);b.refresh();b.packs=[];
   assert.equal(u.team,'zombie');
   assert.equal(u.star,Math.ceil(star/2));
@@ -41,13 +41,16 @@ function damage(star,shot){
   else{z.cd=0;b.zombie(z)}
   return victim.max-victim.hp;
 }
-assert.equal(rankResistance(0),0);
+assert.equal(rankResistance(0),.05);
 assert.equal(healthFactor(0),1);
-const shot=damage(0,true),bite=damage(0,false);
-assert.ok(shot>0 && bite>0);
-for(const star of [1,2,5,6,20,100,10000]){
+const shot=21.4,bite=40;
+close(damage(0,true),shot*.95,'Starting rifle damage');
+close(damage(0,false),bite*.95,'Starting Walker damage');
+for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
   const resist=rankResistance(star);
-  assert.ok(resist>rankResistance(star-1) && resist<1);
+  close(resist,Math.min(.99,.05+.005*star),'Armour at '+star+' stars');
+  if(star<=188)assert.ok(resist>rankResistance(star-1));
+  else assert.equal(resist,rankResistance(star-1));
   assert.ok(healthFactor(star)>healthFactor(star-1));
   close(damage(star,true),shot*(1-resist),'Shot at '+star+' stars');
   close(damage(star,false),bite*(1-resist),'Bite at '+star+' stars');
@@ -64,11 +67,11 @@ for(const star of [1,2,5,6,20,100,10000]){
     assert.equal(m.star,Math.floor(i/2));
   }
   close(m.max,base*healthFactor(1),'Health after two kills');
-  close(m.hp,m.max-35,'Wound after two kills');
+  close(m.hp,m.max-35*.95,'Wound after two kills');
   pickup(b,m,4);
   assert.equal(m.star,5);
   close(m.max,base*healthFactor(5),'Four-star pack');
-  close(m.hp,m.max-35,'Wound after a pack');
+  close(m.hp,m.max-35*.95,'Wound after a pack');
   const hp=m.hp;
   b.hit(m,20,null);
   close(hp-m.hp,20*(1-rankResistance(5)),'Resistance after a pack');
@@ -94,18 +97,18 @@ for(const star of [1,2,5,6,20,100,10000]){
   close(z.max-z.hp,Math.max(0,wound-42),'Max HP increase plus essence healing');
 }
 
-// Damage reduction from class armour and Surge remains multiplicative.
-{
-  const b=arena(),z=convert(b,8,2);
+// Armour and Surge stack on the remaining damage down to 1% of raw.
+for(const star of [4,187,188,200]){
+  const b=arena(),z=convert(b,star*2,2);
   assert.ok(z.damageFactor>0 && z.damageFactor<1);
   z.protection=0;
   const damage=30*(1-rankResistance(z.star))*z.damageFactor;
   b.hit(z,30,null);
-  close(z.max-z.hp,damage,'Brute armour');
+  close(z.max-z.hp,Math.max(.3,damage),'Brute armour');
   assert.ok(b.ability('surge'));
   const hp=z.hp;
   b.hit(z,30,null);
-  close(hp-z.hp,damage*.57,'Brute armour during Surge');
+  close(hp-z.hp,Math.max(.3,damage*.57),'Brute armour during Surge');
 }
 
 // A wounded veteran can be below 100 HP but still survive the opening.
@@ -113,9 +116,10 @@ for(const star of [1,2,5,6,20,100,10000]){
 {
   const b=arena(),m=b.spawn(at(120),0);
   b.started=false;b.refresh();b.promote(m,5);
+  close(b.openingDamage*.95,100,'Opening cloud against starting armour');
   const factor=1-rankResistance(m.star);
   b.hurtMerc(m,(m.hp-b.openingDamage*factor-1)/factor);
-  assert.ok(m.hp<b.openingDamage);
+  assert.ok(m.hp<100);
   assert.ok(!b.willTurn(m) && !b.deploy(m));
   b.hurtMerc(m,1/factor);
   assert.ok(b.willTurn(m) && b.deploy(m));

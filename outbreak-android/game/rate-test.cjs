@@ -9,7 +9,8 @@ function arena(slot=0,star=0,distance=24){
   const wall='#'.repeat(18),line='#'+'.'.repeat(16)+'#';
   b.f=new Field([wall,line,line,line,wall]);
   const m=b.spawn(at(100),slot),z=b.spawn(at(100+distance),slot);
-  b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,z.max*2);b.turn(z);
+  b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,z.max*101);b.turn(z);
+  assert.equal(z.team,'zombie');assert.equal(z.star,star);
   m.skills={};z.traits={};z.genes={};
   m.cd=z.cd=z.protection=0;m.build=10;
   m.hp=m.max=z.hp=z.max=1e9;

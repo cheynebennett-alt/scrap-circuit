@@ -11,7 +11,7 @@ function arena(seed=4154529){
   return b;
 }
 function infect(b,z){
-  b.hurtMerc(z,2*z.max);b.turn(z);z.protection=0;
+  b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;
   b.packs=[];b.refresh();
   assert.equal(z.team,'zombie');
 }

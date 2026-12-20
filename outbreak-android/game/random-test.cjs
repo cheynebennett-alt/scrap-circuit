@@ -22,7 +22,7 @@ function arena(mercs,zeds,mutations=[]){
       const trait=mutations[i-mercs.length]||'siphon';
       u.kind=Object.keys(roles).find(k=>roles[k].mutations.includes(trait));
       b.evolution=()=>roles[u.kind].mutations[0]===trait?0:.99;
-      b.hurtMerc(u,2*u.hp);
+      b.hurtMerc(u,101*u.hp);
       b.turn(u);
       assert.equal(u.lastTrait,trait);
       Object.assign(u,{protection:0,cd:0});
@@ -89,7 +89,7 @@ for(const [kind,role] of Object.entries(roles)){
   checkSkills(m);
   assert.equal(m.skills[one],5);
   assert.equal(m.skills[two],10000,'A large pickup rolls every star once');
-  b.hurtMerc(m,2*m.hp);
+  b.hurtMerc(m,101*m.hp);
   b.turn(m);
   assert.deepEqual(m.specs,[]);
   assert.deepEqual(Object.keys(m.skills),[],'All defender skills disappear on conversion');
@@ -227,8 +227,9 @@ assert.ok(chain(true)>chain(false));
 {
   const {b,m,z}=arena([[150,264]],[[130,264]]);
   train(m,b,'shield');
+  const beforeBlock=m.hp; // Class assignment may leave a pre-existing wound.
   b.zombie(z);
-  const guarded=m.max-m.hp;
+  const guarded=beforeBlock-m.hp;
   assert.ok(guarded>0);
   assert.ok(m.guardCD>0);
   has(b,'block');

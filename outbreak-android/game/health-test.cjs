@@ -34,11 +34,11 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   assert.ok(!b.deploy(m));
   assert.ok(b.mercs.every(u=>u.hp===u.max));
   assert.ok(!b.turning.length && !b.packs.length && !b.zeds.length);
-  // Twenty pulses at 5 raw HP each, including the pulse on expiry.
+  // Twenty opening pulses at 5 HP each after baseline armour, including the pulse on expiry.
   for(let i=1;i<=20;i++){
     advance(b,ticks(.2));
     for(const u of [m,h])assert.equal(u.hp,u.max-5*i);
-    assert.ok(Math.abs(v.hp-(v.max-5*i*(1-rankResistance(v.star))))<1e-8);
+    assert.ok(Math.abs(v.hp-(v.max-5/.95*i*(1-rankResistance(v.star))))<1e-8);
     if(i<20){
       assert.equal(b.mercs.length,3);
       assert.ok(!m.incubate && !b.turning.length && !b.packs.length && !b.converted);
@@ -96,7 +96,7 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
 {
   const b = fixture(basic,heavy), [m,z]=b.mercs;
   b.started=true;
-  b.hurtMerc(z,z.hp);
+  b.hurtMerc(z,101*z.hp);
   b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
   b.refresh();
   z.x=m.x+21;
@@ -134,7 +134,7 @@ for(const source of ['bloom','carrier']){
     b.cool.bloom=0;
     assert.ok(b.ability('bloom',m));
   }else{
-    b.hurtMerc(z,z.hp);
+    b.hurtMerc(z,101*z.hp);
     b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
     b.refresh();
     b.hit(z,1e6,null);
@@ -144,10 +144,10 @@ for(const source of ['bloom','carrier']){
   assert.equal(b.gas.length,1);
   assert.equal(m.hp,100);
   advance(b,ticks(1));
-  assert.equal(m.hp,75);
+  assert.equal(m.hp,100-25*.95);
   assert.ok(!m.incubate);
   advance(b,ticks(source==='bloom'?2.2:1.6));
-  assert.equal(m.hp,source==='bloom'?20:35);
+  assert.equal(m.hp,100-(source==='bloom'?80:65)*.95);
   assert.ok(!m.incubate);
 }
 
@@ -155,7 +155,7 @@ for(const source of ['bloom','carrier']){
   // A survivor leaves the Carrier's cloud once the attacker falls.
   const b=fixture(basic,['flame',0]), [m,z]=b.mercs;
   b.started=true;
-  b.hurtMerc(z,z.hp);b.turn(z);z.protection=0;b.refresh();
+  b.hurtMerc(z,101*z.hp);b.turn(z);z.protection=0;b.refresh();
   b.hit(z,1e6,null);
   const p={x:m.x,y:m.y};
   advance(b,ticks(.2));
@@ -169,7 +169,7 @@ for(const source of ['bloom','carrier']){
   // Combining pre-existing damage with gas should cause one defeat at exactly zero HP.
   const b=fixture(basic), m=b.mercs[0];
   b.started=true;
-  b.hurtMerc(m,81);
+  b.hurtMerc(m,81.75/.95);
   b.cool.bloom=0;
   assert.ok(b.ability('bloom',m));
   advance(b,ticks(.6));
