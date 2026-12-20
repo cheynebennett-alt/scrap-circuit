@@ -47,7 +47,8 @@ jobs:
           adb shell wm dismiss-keyguard || true
           adb shell svc wifi disable || true
           adb shell svc data disable || true
-          sleep 4
+          # Allow Android system services to settle after a cold boot and density change.
+          sleep 18
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
           adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug101/au.com.cheynebennett.outbreakprotocol.MainActivity
@@ -95,6 +96,17 @@ jobs:
           tap(924,502)
           tap(924,598)
           title=shot('01-title',1)
+          if lime(title)<=42000:
+              # On overloaded emulators a system-process dialog can cover
+              # the title. Only choose Wait for the system, never the game.
+              import re
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              ui=adb('shell','cat','/sdcard/window.xml').decode('utf-8','replace')
+              wait=re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui)
+              if wait and 'Process system' in ui and 'responding' in ui:
+                  x1,y1,x2,y2=map(int,wait.groups())
+                  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+              title=shot('01-title-retry',3)
           assert lime(title)>42000,'Title did not render'
           tap(540,1540)
           base=shot('02-map',4)
