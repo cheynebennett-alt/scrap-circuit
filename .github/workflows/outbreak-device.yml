@@ -64,7 +64,7 @@ jobs:
           sleep 8
           adb shell screencap -p /sdcard/map.png
           adb pull /sdcard/map.png captures/02-map.png
-          adb shell input tap 632 216
+          adb shell input tap 632 149
           sleep 2
           adb shell screencap -p /sdcard/ranks.png
           adb pull /sdcard/ranks.png captures/02-merc-ranks.png
@@ -99,10 +99,16 @@ jobs:
                   print('Deployment enabled')
                   break
           else: raise AssertionError('No valid starting formation')
+          for _ in range(3):
+              subprocess.check_call(['adb','shell','input','tap','852','1690'])
+              time.sleep(1.4)
+              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
+              pathlib.Path('captures/04-cloud.png').write_bytes(data)
+              button=Image.open(BytesIO(data)).convert('RGB').crop((705,1665,1055,1810))
+              if sum(g>221 and b<85 and r>157 for r,g,b in button.getdata())<13000:
+                  break
+          else: raise AssertionError('Cloud did not deploy')
           PY
-          adb shell input tap 845 1748
-          sleep 1.4
-          adb exec-out screencap -p > captures/04-cloud.png
           python3 - <<'PY'
           import time,subprocess,pathlib
           from io import BytesIO
@@ -119,8 +125,8 @@ jobs:
                       pathlib.Path('captures/'+filename+'.png').write_bytes(data)
                       return
               raise AssertionError('Missing counter change '+filename)
-          watch((409,207,507,269),'04-turning')
-          watch((222,207,319,269),'05-horde')
+          watch((409,135,503,197),'04-turning')
+          watch((222,135,319,197),'05-horde')
           PY
           python3 - <<'PY'
           from PIL import Image
@@ -138,17 +144,17 @@ jobs:
                   time.sleep(2)
                   im=capture(name)
                   pix=im.load()
-                  found=any(all(pix[x,y][1]>220 and pix[x,y][0]>175 and pix[x,y][2]<90 for x in range(90,1000,50)) for y in range(145,1260,2))
+                  found=any(all(pix[x,y][1]>220 and pix[x,y][0]>175 and pix[x,y][2]<90 for x in range(90,1000,50)) for y in range(52,1260,2))
                   print(name,'open',found)
                   if expected==found: return True
               return False
-          tap(226,215)
+          tap(265,149)
           if not panel('06-evolution'):
-              tap(226,215)
+              tap(265,149)
               assert panel('06-evolution'), 'Horde screen did not open'
           subprocess.check_call(['adb','shell','input','keyevent','4'])
           assert panel('06-return',False), 'Back did not return to gameplay'
-          tap(84,213)
+          tap(84,149)
           assert panel('07-pause'), 'Pause did not open'
           PY
           adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
@@ -159,10 +165,10 @@ jobs:
           assert lime(get('01-title'))>50000
           img=get('02-merc-ranks')
           pix=img.load()
-          assert any(all(pix[x,y][0]>225 and 120<pix[x,y][1]<215 and pix[x,y][2]<125 for x in range(90,1000,50)) for y in range(130,1200)), 'Merc rank header not visible'
+          assert any(all(pix[x,y][0]>225 and 120<pix[x,y][1]<215 and pix[x,y][2]<125 for x in range(90,1000,50)) for y in range(52,1200)), 'Merc rank header not visible'
           assert lime(get('04-cloud').crop((30,230,1050,1590)))>1100
           def counter(s):
-              return get(s).crop((409,207,507,269))
+              return get(s).crop((409,135,503,197))
           # The turning count must stay at zero through the first gas damage ticks.
           assert not ImageChops.difference(counter('02-map'),counter('04-cloud')).getbbox(), 'Unexpected early conversion'
           assert ImageChops.difference(counter('04-cloud'),counter('04-turning')).getbbox(), 'Zero-HP mercs not turning'
