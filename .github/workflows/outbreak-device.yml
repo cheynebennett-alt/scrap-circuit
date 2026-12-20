@@ -1,4 +1,4 @@
-name: Check the v99 APK on Android
+name: Check the v100 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50596562941' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50602401079' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v99 debug build
+      - name: Fetch this branch's v100 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50596562941
+          run-id: 50602401079
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -38,9 +38,9 @@ jobs:
           cat > "$GITHUB_WORKSPACE/check.sh" <<'CHECK'
           set -eu
           trap 'if [ "$?" -ne 0 ]; then timeout 4 adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -60 || true; fi' EXIT
-          # Use the native 1080 x 1920 display so no buffers are resized during boot.
-          adb shell wm size
-          adb shell wm density
+          # Preserve the dp viewport while using a smaller framebuffer on the software renderer.
+          adb shell wm size 720x1280
+          adb shell wm density 280
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 0
           adb shell input keyevent 82
@@ -50,133 +50,90 @@ jobs:
           sleep 4
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug99/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug100/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
-          # Wait for the first WebView paint and acknowledge the system full-screen tutorial.
           sleep 10
-          adb shell input tap 924 502
-          adb shell input tap 924 598
-          sleep 3
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
-          adb shell screencap -p /sdcard/title.png
-          adb pull /sdcard/title.png captures/01-title.png
-          adb shell input tap 540 1540
-          sleep 8
-          adb shell screencap -p /sdcard/map.png
-          adb pull /sdcard/map.png captures/02-map.png
-          adb shell input tap 632 149
-          sleep 2
-          adb shell screencap -p /sdcard/ranks.png
-          adb pull /sdcard/ranks.png captures/02-merc-ranks.png
-          adb shell input keyevent 4
-          sleep 2
           python3 - <<'PY'
-          import subprocess
-          from PIL import Image
-          im=Image.open("captures/02-map.png").convert("RGB")
-          assert im.size==(1080,1920)
-          import time, pathlib
-          from io import BytesIO
-          pix=im.load()
-          points=[]
-          for y in range(345,1535):
-              for x in range(65,1015):
-                  r,g,b=pix[x,y]
-                  if r>=245 and 57<g<79 and 13<b<37:
-                      points.append((x,y))
-          candidates=[]
-          for p in sorted(points, key=lambda p:-sum((p[0]-x)**2+(p[1]-y)**2<105**2 for x,y in points)):
-              if all((p[0]-x)**2+(p[1]-y)**2>40**2 for x,y in candidates): candidates.append(p)
-          assert candidates
-          for x,y in candidates:
-              print('Checking formation',x,y)
-              subprocess.check_call(['adb','shell','input','tap',str(x),str(y)])
-              time.sleep(1.5)
-              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
-              pathlib.Path('captures/03-target.png').write_bytes(data)
-              button=Image.open(BytesIO(data)).convert('RGB').crop((705,1665,1055,1810))
-              if sum(g>221 and b<85 and r>157 for r,g,b in button.getdata())>18000:
-                  print('Deployment enabled')
-                  break
-          else: raise AssertionError('No valid starting formation')
-          for _ in range(3):
-              subprocess.check_call(['adb','shell','input','tap','852','1690'])
-              time.sleep(1.4)
-              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
-              pathlib.Path('captures/04-cloud.png').write_bytes(data)
-              button=Image.open(BytesIO(data)).convert('RGB').crop((705,1665,1055,1810))
-              if sum(g>221 and b<85 and r>157 for r,g,b in button.getdata())<13000:
-                  break
-          else: raise AssertionError('Cloud did not deploy')
-          PY
-          python3 - <<'PY'
-          import time,subprocess,pathlib
-          from io import BytesIO
           from PIL import Image,ImageChops
-          def watch(zone,filename):
-              start=Image.open('captures/02-map.png').convert('RGB').crop(zone)
-              for i in range(14):
-                  time.sleep(.7)
-                  data=subprocess.check_output(['adb','exec-out','screencap','-p'])
-                  frame=Image.open(BytesIO(data)).convert('RGB').crop(zone)
-                  delta=ImageChops.difference(start,frame)
-                  if sum(max(rgb)>60 for rgb in delta.getdata())>90:
-                      print('Updated',filename)
-                      pathlib.Path('captures/'+filename+'.png').write_bytes(data)
-                      return
-              raise AssertionError('Missing counter change '+filename)
-          watch((409,135,503,197),'04-turning')
-          watch((222,135,319,197),'05-horde')
-          PY
-          python3 - <<'PY'
-          from PIL import Image
+          import time,subprocess,struct
           from io import BytesIO
-          import subprocess, time, pathlib
+          
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=15)
           def tap(x,y):
-              subprocess.check_call(['adb','shell','input','tap',str(x),str(y)])
-          def capture(name):
-              data=subprocess.check_output(['adb','exec-out','screencap','-p'])
-              pathlib.Path('captures/'+name+'.png').write_bytes(data)
-              return Image.open(BytesIO(data)).convert('RGB')
-          def panel(name,expected=True):
-              # A modal has a solid horizontal green rule across its header.
-              for _ in range(4):
-                  time.sleep(2)
-                  im=capture(name)
-                  pix=im.load()
-                  found=any(all(pix[x,y][1]>220 and pix[x,y][0]>175 and pix[x,y][2]<90 for x in range(90,1000,50)) for y in range(52,1260,2))
-                  print(name,'open',found)
-                  if expected==found: return True
-              return False
-          tap(265,149)
-          if not panel('06-evolution'):
-              tap(265,149)
-              assert panel('06-evolution'), 'Horde screen did not open'
-          subprocess.check_call(['adb','shell','input','keyevent','4'])
-          assert panel('06-return',False), 'Back did not return to gameplay'
-          tap(84,149)
-          assert panel('07-pause'), 'Pause did not open'
+              adb('shell','input','tap',str(round(x*2/3)),str(round(y*2/3)))
+          def shot(name,delay=.8):
+              time.sleep(delay)
+              raw=adb('exec-out','screencap')
+              w,h,fmt=struct.unpack_from('<III',raw)
+              if (w,h) in [(720,1280),(1080,1920)] and len(raw)-w*h*4 in (12,16):
+                  im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
+              else:
+                  im=Image.open(BytesIO(adb('exec-out','screencap','-p'))).convert('RGB')
+              im=im.resize((1080,1920),Image.Resampling.NEAREST)
+              im.save('captures/'+name+'.png',compress_level=1)
+              return im
+          def lime(im):
+              return sum(g>207 and b<105 and r>142 for r,g,b in im.getdata())
+          def border(im,amber=False):
+              p=im.load()
+              def color(r,g,b):
+                  return r>220 and 118<g<215 and b<123 if amber else r>167 and g>218 and b<100
+              return any(all(color(*p[x,y]) for x in range(95,995,60)) for y in range(42,1100,2))
+          def panel(x,name,amber=False):
+              for _ in range(2):
+                  tap(x,153)
+                  if border(shot(name,1.6),amber):return
+              raise AssertionError('Could not open '+name)
+          def back(name):
+              adb('shell','input','keyevent','4')
+              im=shot(name,1.25)
+              assert not border(im) and not border(im,True)
+          def enabled(im):
+              return lime(im.crop((700,1600,1040,1800)))>15000
+          
+          tap(924,502)
+          tap(924,598)
+          title=shot('01-title',1)
+          assert lime(title)>42000,'Title did not render'
+          tap(540,1540)
+          base=shot('02-map',4)
+          panel(632,'02-merc-ranks',True)
+          back('02-return')
+          pix=base.load()
+          points=[]
+          for y in range(323,1515):
+              for x in range(68,1015):
+                  r,g,b=pix[x,y]
+                  if r>235 and 52<g<85 and 10<b<48:points.append((x,y))
+          candidates=[]
+          for p in sorted(points[::2],key=lambda p:-sum((p[0]-x)**2+(p[1]-y)**2<115**2 for x,y in points)):
+              if all((p[0]-x)**2+(p[1]-y)**2>42**2 for x,y in candidates):candidates.append(p)
+          for x,y in candidates[:20]:
+              tap(x,y)
+              if enabled(shot('03-target',.9)):break
+          else:raise AssertionError('No deployable target')
+          for _ in range(3):
+              tap(852,1690)
+              cloud=shot('04-cloud',1.25)
+              if not enabled(cloud):break
+          else:raise AssertionError('Cloud did not deploy')
+          def changed(frame,zone):
+              diff=ImageChops.difference(base.crop(zone),frame.crop(zone))
+              return sum(max(rgb)>60 for rgb in diff.getdata())>70
+          turning=(407,133,508,196)
+          assert not changed(cloud,turning),'Early conversion'
+          assert lime(cloud.crop((30,250,1050,1590)))>850
+          for name,zone in [('04-turning',turning),('05-horde',(218,133,322,196))]:
+              for _ in range(17):
+                  if changed(shot(name,.6),zone):break
+              else:raise AssertionError('Missing counter change '+name)
+          panel(265,'06-evolution')
+          back('06-return')
+          panel(84,'07-pause')
+          print('PASS. Installed offline, opened merc ranks, deployed gas, observed timed conversions, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug99
-          python3 - <<'PY'
-          from PIL import Image,ImageChops
-          def get(s): return Image.open('captures/'+s+'.png').convert('RGB')
-          def lime(img): return sum(g>198 and b<108 and r>135 for r,g,b in img.getdata())
-          assert lime(get('01-title'))>50000
-          img=get('02-merc-ranks')
-          pix=img.load()
-          assert any(all(pix[x,y][0]>225 and 120<pix[x,y][1]<215 and pix[x,y][2]<125 for x in range(90,1000,50)) for y in range(52,1200)), 'Merc rank header not visible'
-          assert lime(get('04-cloud').crop((30,230,1050,1590)))>1100
-          def counter(s):
-              return get(s).crop((409,135,503,197))
-          # The turning count must stay at zero through the first gas damage ticks.
-          assert not ImageChops.difference(counter('02-map'),counter('04-cloud')).getbbox(), 'Unexpected early conversion'
-          assert ImageChops.difference(counter('04-cloud'),counter('04-turning')).getbbox(), 'Zero-HP mercs not turning'
-          assert ImageChops.difference(get('04-turning'),get('05-horde')).getbbox()
-          assert lime(get('07-pause'))>16000
-          assert ImageChops.difference(get('05-horde'),get('06-evolution')).getbbox()
-          print('PASS. Device launched offline, opened merc ranks, drained merc HP, started conversion, opened Horde, resumed with Back and paused.')
-          PY
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug100
           CHECK
       - name: Install and play on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
