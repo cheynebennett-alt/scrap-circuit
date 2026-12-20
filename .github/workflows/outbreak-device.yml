@@ -1,4 +1,4 @@
-name: Check the v111 APK on Android
+name: Check the v112 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50654954766' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50659590221' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v111 debug build
+      - name: Fetch this branch's v112 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50654954766
+          run-id: 50659590221
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -51,7 +51,7 @@ jobs:
           sleep 12
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug111/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug112/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           sleep 10
           python3 - <<'PY'
@@ -142,18 +142,24 @@ jobs:
               diff=ImageChops.difference(base.crop(zone),frame.crop(zone))
               return sum(max(rgb)>60 for rgb in diff.getdata())>70
           turning=(407,133,508,196)
-          assert not changed(cloud,turning),'Early conversion'
+          horde=(218,133,322,196)
+          # The first opening pulse starts incubation. The horde must
+          # remain empty until the separate five-second countdown ends.
+          if not changed(cloud,turning):
+              cloud=shot('04-opening-pulse',.9)
+          assert changed(cloud,turning),'Opening pulse failed to start incubation'
+          assert not changed(cloud,horde),'Horde present before incubation ended'
           assert lime(cloud.crop((30,250,1050,1590)))>850
-          for name,zone in [('04-turning',turning),('05-horde',(218,133,322,196))]:
+          for name,zone in [('05-horde',horde)]:
               for _ in range(17):
                   if changed(shot(name,.6),zone):break
               else:raise AssertionError('Missing counter change '+name)
           panel(265,'06-shields')
           back('06-return')
           panel(84,'07-pause')
-          print('PASS. Installed offline, opened merc ranks, deployed gas, observed timed conversions, inspected the horde and paused.')
+          print('PASS. Installed offline, opened merc ranks, deployed gas, observed the opening pulse and delayed conversion, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug111
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug112
           CHECK
       - name: Install and play on Android 14
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
