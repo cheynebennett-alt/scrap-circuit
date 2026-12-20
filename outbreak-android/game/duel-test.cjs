@@ -1,0 +1,86 @@
+// Run all 49 equal-star matchups, through normal promotion and conversion.
+// Four maps x five distances. No radio, pickups, shields or player upgrades.
+// Fighters begin at full HP, with varied readiness and class rolls.
+const assert=require('node:assert/strict');
+const {Battle,Field,STEP}=require('./sim.js');
+const rounds=20,stars=[0,1,4,8,20],base=326081,stage=2;
+const classes=['rifle','heavy','scout','grenadier','medic','sniper','flame'];
+const slot=[0,2,1,7,4,10,13]; // roles of merc slots in the initial squad
+const terrain=['open','hall','wall','corner'];
+const fields=terrain.map((_,k)=>new Field(Array.from({length:11},(__,y)=>Array.from({length:17},(__,x)=>{
+  if(x===0||y===0||x===16||y===10)return '#';
+  if(k===1&&y!==5)return '#'; // straight hallway
+  if(k===2&&(x<=2||x>=14||y<=2||y>=8))return '#'; // finite room with wall at merc's back
+  if(k===3&&(x<8&&y<5||x>8&&y>5))return '#'; // right-angle entrance
+  return '.';
+}).join(''))));
+const rand=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+function duel(a,c,star,i){
+ const seed=(base+Math.imul(i,30047)+Math.imul(star,89041)+Math.imul(a,590071)+Math.imul(c,185297))>>>0;
+ const R=rand(seed^912812566);
+ const b=new Battle(stage,false,{},seed); b.endless=false; b.next=Infinity;
+ const m=b.spawn({x:72,y:72},slot[a]),z=b.spawn({x:72,y:72},slot[c]);
+ assert.equal(m.kind,classes[a]);assert.equal(z.kind,classes[c]);
+ assert.ok(!m.star&&!z.star,'Choose test stage 0-3, all fighters must start at 0');
+ b.units=[m,z];b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,z.hp);b.turn(z);
+ assert.equal(z.star,m.star);assert.equal(z.star,star);
+ b.events=[];b.packs=[];b.refresh();b.started=true;z.protection=0;
+ const k=i%4,D=i%5,flip=(i+Math.floor(i/20))%2===0?1:-1;
+ b.f=fields[k];
+ const dist=48*(D+1)+(R()-.5)*22;
+ const axis=(p,x,y)=>{p.x=408+flip*x;p.y=264+flip*y};
+ if(k===0){
+  const ang=(R()-.5)*Math.PI/2;axis(m,.5*dist*Math.cos(ang),.5*dist*Math.sin(ang));axis(z,-.5*dist*Math.cos(ang),-.5*dist*Math.sin(ang));
+ }else if(k===1){
+   axis(m,.5*dist,0);axis(z,-.5*dist,0);
+ }else if(k===2){
+   const x=216+R()*29;axis(m,x,0);axis(z,x-dist,(R()-.5)*34);
+ }else{
+   axis(m,0,dist*.7);axis(z,dist*.7,0);
+ }
+ for(const u of b.units){
+   assert.ok(b.f.clear(u.x,u.y));u.cd=R()*.36;u.build=R()*5;
+ }
+ const maxFrames=Math.ceil(25/STEP);
+ for(let n=0;n<maxFrames;n++){
+   b.step(); b.events.length=0;
+   if(m.incubate||m.hp<=0)return z.dead?'D':'Z';
+   if(z.dead&&!b.gas.length)return 'M';
+   if(b.done)throw Error('Unexpected early end '+b.done);
+ }
+ return '?';
+}
+
+const mean=values=>values.reduce((sum,x)=>sum+x,0)/values.length;
+const pct=value=>(value*100).toFixed(1)+'%';
+const balanced=(value,margin,label)=>{
+  assert.ok(Math.abs(value-.5)<=margin,label+' scored '+pct(value)+' for mercs');
+};
+const results={M:0,Z:0,D:0};
+const grids=stars.map(rank=>{
+  const grid=classes.map((_,a)=>classes.map((_,c)=>{
+    let score=0;
+    for(let i=0;i<rounds;i++){
+      const result=duel(a,c,rank,i);
+      assert.notEqual(result,'?','Unresolved duel at '+rank+' stars');
+      results[result]++;
+      score+=result==='M'?1:result==='D' ? .5 : 0;
+    }
+    return score/rounds;
+  }));
+  balanced(mean(grid.map(mean)),.07,rank+' stars');
+  return grid;
+});
+// Pool by class across trials so a specific counter or a bad roll can
+// still matter. A mutual knockout gives each side half a point.
+const grid=classes.map((_,m)=>classes.map((_,z)=>mean(grids.map(g=>g[m][z]))));
+classes.forEach((name,i)=>{
+  balanced(mean(grid[i]),.07,name+' merc');
+  balanced(mean(grid.map(r=>r[i])),.07,name+' zombie');
+  balanced(grid[i][i],.14,name+' vs own form');
+  grid[i].forEach((value,j)=>balanced(value,.26,name+' vs '+classes[j]));
+});
+const overall=mean(grid.map(mean));
+balanced(overall,.035,'All 49 matchups');
+assert.ok(results.D < rounds*stars.length*49*.2,'Too many mutual knockouts');
+console.log('PASS: 4,900 equal-star duels at ranks 0, 1, 4, 8 and 20. Merc points',pct(overall),results);

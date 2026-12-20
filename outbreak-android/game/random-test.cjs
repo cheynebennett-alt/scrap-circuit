@@ -1,7 +1,7 @@
 // Run with node game/random-test.cjs. Use a clear corridor and one solid pillar.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP}=require('./sim.js');
-function arena(mercs,zeds,traits={}){
+const {Battle,Field,STEP,roles,specialties}=require('./sim.js');
+function arena(mercs,zeds,mutations=[]){
   const b=new Battle();
   b.f=new Field([
     '############',
@@ -17,16 +17,18 @@ function arena(mercs,zeds,traits={}){
   [...mercs,...zeds].forEach(([x,y],i)=>{
     const u=b.units[i];
     assert.ok(b.f.clear(x,y));
-    Object.assign(u,{x,y,kind:'rifle',star:0,hp:100,max:100,cd:0,specs:[]});
+    Object.assign(u,{x,y,kind:'rifle',star:0,hp:100,max:100,cd:0,specs:[],skills:{}});
     if(i>=mercs.length){
+      const trait=mutations[i-mercs.length]||'siphon';
+      u.kind=Object.keys(roles).find(k=>roles[k].mutations.includes(trait));
+      b.evolution=()=>roles[u.kind].mutations[0]===trait?0:.99;
       b.hurtMerc(u,u.hp);
       b.turn(u);
-      // Neutralise secondary stats inherited from the seeded roll for these isolated fixtures.
-      Object.assign(u,{protection:0,traits:{},cd:0,biteRange:34,lifeSteal:0,healing:0,stride:1,damageFactor:1,deathGas:0});
+      assert.equal(u.lastTrait,trait);
+      Object.assign(u,{protection:0,cd:0});
     }
   });
   b.refresh();
-  b.zeds[0].traits=traits;
   b.started=true;b.packs=[];b.events=[];
   return {b,m:b.mercs[0],z:b.zeds[0]};
 }
@@ -37,49 +39,84 @@ function tickHazards(b,count){
   for(let i=0;i<count;i++){b.time=++b.tick*STEP;b.hazards()}
 }
 
-const skills=['medic','shield','ricochet','dash'];
+function checkSkills(m){
+  const keys=Object.keys(m.skills);
+  assert.equal(m.specs.length,keys.length,'Repeated rolls stack in the same slot');
+  assert.deepEqual(new Set(m.specs),new Set(keys));
+  for(const key of keys){
+    assert.ok(roles[m.kind].specs.includes(key),m.kind+' rolled '+key);
+    assert.ok(Number.isSafeInteger(m.skills[key]) && m.skills[key]>0);
+  }
+  assert.equal(Object.values(m.skills).reduce((sum,n)=>sum+n,0),m.star,'One specialty per star');
+}
 function ranks(seed){
   const b=new Battle(5,false,{},seed);
-  for(const u of b.mercs){
-    assert.equal(u.specs.length,Number(u.star>=1)+Number(u.star>=4));
-    assert.equal(new Set(u.specs).size,u.specs.length);
+  for(const u of b.mercs)checkSkills(u);
+  const picks=[];
+  for(const kind of Object.keys(roles)){
+    const m=b.mercs.find(u=>u.kind===kind);
+    const old={...m.skills};
+    b.promote(m,1);
+    checkSkills(m);
+    const chosen=m.specs.find(key=>m.skills[key]>(old[key]||0));
+    assert.ok(chosen);
+    picks.push(chosen);
+    b.promote(m,4);
+    checkSkills(m);
+    assert.ok(m.skills[chosen]>(old[chosen]||0),'Later promotions keep previous skills');
   }
-  const m=b.mercs.find(u=>u.star===0);
-  b.promote(m,1);
-  assert.equal(m.specs.length,1);
-  const first=m.specs[0];
-  b.promote(m,2);
-  assert.deepEqual(m.specs,[first]);
-  b.promote(m,1);
-  assert.equal(m.specs.length,2);
-  assert.equal(m.specs[0],first);
-  assert.notEqual(m.specs[1],first);
-  assert.ok(m.specs.every(k=>skills.includes(k)));
-  const result=m.specs.slice();
-  b.promote(m,10000);
-  assert.deepEqual(m.specs,result,'High ranks retain their two distinct abilities');
-  const recruit=b.mercs.find(u=>u.star===0);
-  b.promote(recruit,5);
-  assert.equal(new Set(recruit.specs).size,2,'A large pickup can cross both unlocks at once');
-  b.hurtMerc(recruit,recruit.hp);
-  b.turn(recruit);
-  assert.deepEqual(recruit.specs,[],'Only mercs keep defender abilities');
-  assert.equal(recruit.star,3);
-  assert.equal(Object.values(recruit.traits).reduce((sum,n)=>sum+n,0),4);
-  return result;
+  return picks;
 }
 const firstSkills=new Set();
 for(let i=1;i<=32;i++){
   const seed=i*7823;
   const picks=ranks(seed);
   assert.deepEqual(picks,ranks(seed));
-  firstSkills.add(picks[0]);
+  for(const key of picks)firstSkills.add(key);
 }
-assert.deepEqual(firstSkills,new Set(skills));
+assert.deepEqual(firstSkills,new Set(Object.keys(specialties)));
+for(const [kind,role] of Object.entries(roles)){
+  const b=new Battle();
+  const m=b.mercs.find(u=>u.kind===kind&&!u.star),[one,two]=role.specs;
+  b.specRoll=()=>0;
+  b.promote(m,5);
+  assert.deepEqual(m.specs,[one]);
+  assert.equal(m.skills[one],5);
+  b.specRoll=()=>.99;
+  b.packs.push({x:m.x,y:m.y,rank:10000,ready:0,life:6});
+  b.collectPack(m);
+  b.collectPack(m);
+  checkSkills(m);
+  assert.equal(m.skills[one],5);
+  assert.equal(m.skills[two],10000,'A large pickup rolls every star once');
+  b.hurtMerc(m,m.hp);
+  b.turn(m);
+  assert.deepEqual(m.specs,[]);
+  assert.deepEqual(Object.keys(m.skills),[],'All defender skills disappear on conversion');
+  assert.equal(m.star,5003);
+  assert.equal(Object.values(m.traits).reduce((sum,n)=>sum+n,0),5004);
+  assert.ok(Object.keys(m.traits).every(key=>role.mutations.includes(key)));
+}
+{
+  const b=new Battle(6,true,{},538);
+  for(let wave=1;wave<=24;wave++){
+    const m=b.spawn(b.f.floor[wave],wave,wave);
+    checkSkills(m);
+  }
+}
+
+// Select a real specialty using the same promotion path as a recovered pack.
+function train(m,b,key){
+  m.kind=Object.keys(roles).find(k=>roles[k].specs.includes(key));
+  b.specRoll=()=>roles[m.kind].specs[0]===key?0:.99;
+  b.promote(m,1);
+  checkSkills(m);
+  assert.equal(m.skills[key],1);
+}
 
 // Chain lightning hits nearby mercs only. Chilled targets take extra damage.
 function chain(cold){
-  const {b,z}=arena([[120,264],[153,264],[186,264],[219,264],[400,264]],[[97,264]],{arc:1});
+  const {b,z}=arena([[120,264],[153,264],[186,264],[219,264],[400,264]],[[97,264]],['arc']);
   if(cold)for(const m of b.mercs)m.chill=2;
   b.zombie(z);
   has(b,'arc');
@@ -92,24 +129,25 @@ function chain(cold){
 }
 assert.ok(chain(true)>chain(false));
 {
-  const {b,z}=arena([[228,168],[300,168]],[[205,168]],{arc:1});
+  const {b,z}=arena([[228,168],[300,168]],[[205,168]],['arc']);
   assert.ok(!b.f.visible(...b.mercs));
   b.zombie(z);
   assert.equal(b.mercs[1].hp,100,'Lightning cannot cross solid cover');
 }
 {
-  const {b,m,z}=arena([[200,264]],[[100,264]],{spring:1});
+  const {b,m,z}=arena([[200,264]],[[100,264]],['spring']);
   b.zombie(z);
   assert.ok(z.x>110 && z.x<m.x && z.springCD>0);
   assert.ok(b.f.clear(z.x,z.y));
   has(b,'spring');
-  const blocked=arena([[314,168]],[[214,168]],{spring:1});
+  const blocked=arena([[314,168]],[[214,168]],['spring']);
   blocked.b.zombie(blocked.z);
   assert.ok(blocked.z.x<230 && blocked.b.f.clear(blocked.z.x,blocked.z.y));
   assert.ok(!blocked.b.events.some(e=>e.key==='spring'));
 }
 {
-  const {b,z,m}=arena([[155,264],[400,264]],[[120,264]],{cinder:1});
+  const {b,z,m}=arena([[155,264],[400,264]],[[120,264]],['cinder']);
+  m.kind='flame';
   b.ignite(z,m);
   assert.ok(!z.burn && z.cinderCD>0);
   assert.ok(m.hp<100 && m.hp>0);
@@ -120,21 +158,25 @@ assert.ok(chain(true)>chain(false));
   assert.equal(m.hp,hp,'No second vent while cooling down');
 }
 {
-  const {b,z,m}=arena([[144,264]],[[120,264],[90,264],[465,264]],{frost:1,howl:1});
-  const [,near,far]=b.zeds;
+  const {b,z,m}=arena([[144,264]],[[120,264],[144,294],[90,264],[465,264]],['frost','howl']);
+  const [,walker,near,far]=b.zeds;
+  m.kind='flame';
+  m.hp=m.max=300;
   near.slow=far.slow=2;
   b.ignite(near,m);b.ignite(far,m);
   b.zombie(z);
   assert.ok(m.chill>0 && z.frostCD>0);
-  assert.ok(!near.burn && near.frenzy>0 && near.slow<=0);
+  assert.ok(!near.burn && !near.frenzy && near.slow>0,'Frost puts out the fire without a howl');
+  b.zombie(walker);
+  assert.ok(near.frenzy>0 && near.slow<=0);
   assert.ok(far.burn>0 && !far.frenzy && far.slow>0);
   for(const key of ['howl','frost','steam'])has(b,key);
 }
 
 // Steal a live grenade, then place an ally in the returned blast to verify its allegiance.
 {
-  const {b,z,m}=arena([[100,264]],[[230,264],[230,298]],{scrap:1});
-  m.star=2;
+  const {b,z,m}=arena([[100,264]],[[230,264],[230,298]],['scrap']);
+  m.kind='grenadier';
   assert.ok(b.throwGrenade(m));
   const g=b.grenades[0];
   tickHazards(b,1);
@@ -151,8 +193,8 @@ assert.ok(chain(true)>chain(false));
   assert.ok(blast && blast.hacked);
 }
 {
-  const {b,z,m}=arena([[100,264]],[[230,264],[230,298]],{scrap:1});
-  m.star=2;
+  const {b,z,m}=arena([[100,264]],[[230,264],[230,298]],['scrap']);
+  m.kind='grenadier';
   assert.ok(b.throwGrenade(m));
   const g=b.grenades[0];
   g.life=.4;
@@ -160,11 +202,17 @@ assert.ok(chain(true)>chain(false));
   assert.ok(!g.hacked && z.hp<z.max && m.hp===m.max,'Late sabotage cannot cancel an imminent blast');
 }
 {
-  const {b,z,m}=arena([[90,264]],[[175,264]],{scrap:1});
-  const trap={x:175,y:264,arm:0,life:11,rank:1,owner:m};
+  const {b,z,m}=arena([[90,264]],[[175,264]],['scrap']);
+  m.kind='heavy';
+  const trap={x:175,y:264,arm:.3,life:11,rank:1,owner:m};
   b.traps.push(trap);
+  m.cd=.4;
+  tickHazards(b,1);
+  assert.ok(!trap.hacked && m.cd>0,'Only armed traps can be rewired');
+  trap.arm=0;
   tickHazards(b,1);
   assert.ok(trap.hacked);
+  assert.equal(m.cd,0,'The Heavy reloads as its trap is hacked');
   b.zombie(z);
   assert.equal(z.hp,z.max);
   z.cd=10;
@@ -175,20 +223,22 @@ assert.ok(chain(true)>chain(false));
   assert.ok(trap.life<=0 || trap.used || !b.traps.includes(trap));
 }
 
-// The four new defender specialties.
+// Defender reactions, support and attacks.
 {
   const {b,m,z}=arena([[150,264]],[[130,264]]);
-  m.specs=['shield'];
+  train(m,b,'shield');
   b.zombie(z);
-  assert.equal(m.hp,80);
+  const guarded=m.max-m.hp;
+  assert.ok(guarded>0);
   assert.ok(m.guardCD>0);
   has(b,'block');
+  const hp=m.hp;
   z.cd=0;b.zombie(z);
-  assert.equal(m.hp,40,'A second bite lands at full strength');
+  assert.ok(hp-m.hp>guarded,'A second bite bypasses the cooling shield');
 }
 {
   const {b,m}=arena([[100,264],[150,264],[358,264]],[[220,264]]);
-  m.specs=['medic'];
+  train(m,b,'medic');
   const [,near,far]=b.mercs;
   near.hp=far.hp=30;
   b.merc(m);
@@ -200,18 +250,18 @@ assert.ok(chain(true)>chain(false));
 }
 {
   const {b,m}=arena([[100,264]],[[230,264],[271,264],[404,264]]);
-  m.specs=['ricochet'];b.merc(m);
+  train(m,b,'ricochet');b.merc(m);
   const [a,c,d]=b.zeds;
   assert.ok(a.hp<a.max && c.hp<c.max && d.hp===d.max);
   has(b,'ricochet');
 }
 {
   const {b,m,z}=arena([[155,264]],[[225,264]]);
-  m.specs=['dash'];b.merc(m);
+  train(m,b,'dash');b.merc(m);
   assert.ok(m.dashCD>0 && b.f.clear(m.x,m.y) && Math.hypot(z.x-m.x,z.y-m.y)>70);
   has(b,'dash');
   const frozen=arena([[155,264]],[[225,264]]);
-  frozen.m.specs=['dash'];frozen.m.chill=1;
+  train(frozen.m,frozen.b,'dash');frozen.m.chill=1;
   frozen.b.merc(frozen.m);
   assert.equal(frozen.m.dashCD,0,'Chilled mercs cannot dash');
 }
@@ -239,4 +289,4 @@ for(const bonus of ['winter','rescue','overcharge']){
     has(b,'overcharge');
   }
 }
-console.log('PASS: random merc roles, chain and chill, pounce, howl, fire reactions, stolen gear and three new horde bonuses.');
+console.log('PASS: class-locked random promotions, chain and chill, pounce, howl, fire reactions, stolen gear and three new horde bonuses.');

@@ -78,3 +78,4 @@ require('./merc-test.cjs');
 require('./random-test.cjs');
 require('./class-test.cjs');
 require('./protection-test.cjs');
+require('./duel-test.cjs');

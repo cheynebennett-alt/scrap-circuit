@@ -138,6 +138,8 @@ for(const source of ['bloom','carrier']){
     b.refresh();
     b.hit(z,1e6,null);
   }
+  // Hold position here to measure all pulses. A free merc can escape a death cloud.
+  b.retreat=()=>{};
   assert.equal(b.gas.length,1);
   assert.equal(m.hp,100);
   advance(b,ticks(1));
@@ -146,6 +148,20 @@ for(const source of ['bloom','carrier']){
   advance(b,ticks(source==='bloom'?2.2:1.6));
   assert.equal(m.hp,source==='bloom'?20:35);
   assert.ok(!m.incubate);
+}
+
+{
+  // A survivor leaves the Carrier's cloud once the attacker falls.
+  const b=fixture(basic,['flame',0]), [m,z]=b.mercs;
+  b.started=true;
+  b.hurtMerc(z,z.hp);b.turn(z);z.protection=0;b.refresh();
+  b.hit(z,1e6,null);
+  const p={x:m.x,y:m.y};
+  advance(b,ticks(.2));
+  assert.equal(m.order,'retreat');
+  assert.ok(Math.hypot(m.x-p.x,m.y-p.y)>0);
+  advance(b,ticks(2.4));
+  assert.ok(m.hp>35 && m.hp<100);
 }
 
 {

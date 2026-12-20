@@ -4,16 +4,22 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug102` | 0.102-debug · 102 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.102 · 102 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug103` | 0.103-debug · 103 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.103 · 103 | Unsigned unless a private upload key is supplied |
 
-The v102 preview has its own package and saves so v96 through v101 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v103 preview has its own package and saves so v96 through v102 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Class evolution and reinforcements
 
 Newly turned zombies and incoming mercs have three seconds of protection in game time. They can move and collect essence or packs, but cannot attack or take damage. The cyan countdown is visible in battle and in the two rosters. The starting garrison is unprotected.
 
-Each merc class has a distinct conversion and two possible class traits. A zombie gains a random class trait on conversion and at every second star, alongside its random general traits. After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs.
+Mercs roll one of two class skills per star. Killing two zombies earns a star. Recovering a pack awards its full rank. Only Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
+
+When a merc turns, it loses all merc skills and inherits half its stars rounded up. Zombies roll one class mutation on conversion and per star, plus one class gene on conversion and every second star. Repeated rolls stack. Each of the seven classes has two exclusive skills, two mutations and two genes. The separate team bonus at seven conversions applies for the rest of that battle.
+
+After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
+
+Both sides gain base health and attack damage at the same rate. Star ranks are uncapped. Veteran mercs reload more quickly as zombie defences improve. Sector, wave and pack count do not provide additional weapon damage at a given star rank. Firing lanes favour mercs. Corners, tight spaces and ambushes favour the horde.
 
 Each completed radio call splits its squad across the four exterior doors. The countdown shows how many mercs will arrive at each door. Defeat the caller before the countdown ends to cancel the entire wave. The game waits for four free spaces before announcing the next squad.
 
@@ -49,6 +55,8 @@ Work in the `game` directory. The simulation is a 30 Hz fixed-step model in `sim
 node game/test.cjs
 python3 game/pack.py
 ```
+
+The test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 

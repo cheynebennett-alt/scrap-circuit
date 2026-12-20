@@ -161,7 +161,7 @@ const drawActor = (() => {
         p('M-9 -4L-6 -9L1 -11L6 -9L0 -9L-3 -7L-6 -7Z',rim);
         p('M-3 -4L8 -5L5 -8L9 -6L11 -4Z','#48616c');
         if(medic){
-          // White cross on a green helmet distinguishes a medic from the kit perk.
+          // The helmet cross identifies a medic even without a promotion.
           p('M-7 -4L-5 -10L0 -13L7 -11L10 -5Z','#00856e',1.5);
           p('M0 -12H3V-9H6V-6H3V-4H0V-6H-3V-9H0Z','#effff4');
           p('M-2 4L5 3L10 4L8 9L3 10L-2 8Z','#64edc5',1.5);
@@ -268,21 +268,13 @@ const drawActor = (() => {
     p('M-15 9L-6 -6L8 -15L-1 0ZM-7 15L3 1L16 -9L9 4Z','#ff472b',1.6);
     p('M-12 6L-4 -5L4 -11ZM-4 12L5 2L13 -6Z',bone);
   });
-  // Equipment stays on the merc's back and disappears on conversion.
-  const kit=rank=>paint('kit'+rank,-25,-19,20,38,(c,p,d)=>{
-    p('M-17 -8H-9V9H-17Z','#455764',2);
-    p('M-16 -5H-11V0H-16Z','#68eafb');
-    if(rank>=2){
-      d(-15,6,5,'#ac3723',1.8);d(-16,5,2.4,'#ffb535');
-    }
-    if(rank>=3){
-      p('M-15 -6L-20 -15',null,3.5);
-      d(-20,-15,2.6,'#ffd06a',1.2);
-    }
-    if(rank>=4){
-      p('M-19 -9H-12L-10 -6V9L-13 12H-19L-21 8V-5Z','#e53f23',2);
-      p('M-19 -4H-12V-1H-19ZM-19 5H-12V8H-19Z','#ffd460');
-    }
+  // The Heavy carries a folded snare even before the first promotion.
+  // Tanks, launcher shells and medical gear are built into their own torsos.
+  const snare=()=>paint('snare',-21,-14,14,28,(_,p,d)=>{
+    p('M-16 -11L-10 -8V8L-16 11L-19 7V-7Z','#243b4b',2);
+    p('M-17 -7L-12 -5V-2H-17ZM-17 7L-12 5V2H-17Z','#78dff5');
+    p('M-15 -8V8',null,1.8,ink);
+    d(-14,0,2.6,amber,1);
   });
   // Screen-facing shoulder gear stays legible as the shooter pivots.
   const specialty=k=>paint('spec-'+k,-12,-15,24,30,(c,p,d)=>{
@@ -307,7 +299,56 @@ const drawActor = (() => {
       p('M-8 -8L-3 -6L1 -8L9 0L1 8L-3 6L-8 8L-6 0Z','#663878',2);
       p('M-7 -7L0 0L-7 7L-6 2L-4 0L-6 -2ZM0 -7L8 0L0 7V3L3 0L0 -3Z','#efa0ff');
       p('M-1 -6L6 0L2 -2Z',bone);
+    }else if(k==='command'){
+      p('M-4 -5V-12M3 -4V-8',null,3.2);
+      d(-4,-11,2.8,'#ffec78',1);
+      p('M-7 -5H7V7L4 9H-5L-7 7Z','#f4a434',2.2);
+      p('M-5 -3H5V1H-5ZM-4 3H4V5H-4Z',ink);
+      p('M-4 -1L0 -4L4 -1',null,1.6,bone);
+    }else if(k==='wire'){
+      d(0,0,9,'#326178',2.2);d(0,0,6,ink);
+      p('M-7 -5L7 5M-7 5L7 -5',null,3,'#83eaff');
+      p('M-9 -2V-8H-4ZM9 2V8H4ZM-9 2V8H-4ZM9 -2V-8H4Z',bone,1);
+      d(0,0,2.8,'#ff9049',1.2);
+    }else if(k==='reflex'){
+      p('M-10 0Q0 -15 10 0Q0 15 -10 0Z','#5cddff',2.1);
+      d(0,0,5,ink);d(0,0,2.9,'#afffff');d(1,-1,1.3,bone);
+      p('M-6 -5L-5 -10L-2 -6ZM2 -6L5 -10L6 -5Z','#a1f5ff',1.4);
+    }else if(k==='shrapnel'){
+      p('M-9 -8L-2 -5L1 -11L4 -4L10 -5L6 0L10 5L3 4L1 10L-3 5L-9 7L-6 0Z','#ffac31',2.1);
+      p('M-4 -4L0 -2L3 -5L3 0L5 3L1 2L-2 5L-2 1L-6 0Z',bone);
+      d(0,0,2.1,'#ae2b10');
+    }else if(k==='fuse'){
+      d(0,1,8.5,'#ffe38a',2.1);d(0,1,6,'#722c15');
+      p('M-3 -7V-10H3V-7Z','#ff9143',1.7);
+      p('M0 -4V1L4 3',null,2.8,bone);
+    }else if(k==='stimulant'){
+      p('M-8 5L2 -5L5 -2L-5 8L-9 9Z','#176964',2);
+      p('M-7 2L0 -5L5 0L-2 7Z','#adff47',1.6);
+      p('M-5 3L1 -3',null,1.8,bone);
+      p('M1 -1L6 -6M3 -9L9 -3',null,4);
+      p('M1 -1L6 -6M3 -9L9 -3',null,2,'#6cffd0');
+    }else if(k==='focus'){
+      d(0,0,9,'#83def1',2);d(0,0,6.5,'#153c5b');
+      p('M0 -9V-4M0 9V4M-9 0H-4M9 0H4',null,2.4,bone);
+      d(0,0,2.6,'#ff754b');
+    }else if(k==='pierce'){
+      p('M-9 4L0 -5L9 -9L5 0L-4 9Z','#77baf6',2.2);
+      p('M-7 4L1 -4L6 -6L-4 6Z',bone);
+      p('M-5 0L0 5',null,2.2,ink);
+    }else if(k==='napalm'){
+      p('M-3 9Q-12 7 -7 -4L-4 0Q0 -5 -1 -11Q9 -6 8 3Q8 10 -3 9Z','#ff5225',2.2);
+      p('M-2 8Q-6 5 -3 1L-1 4L2 -4Q8 8 -2 8Z','#ffe174');
+      d(1,5,1.8,bone);
+    }else if(k==='bellows'){
+      p('M-9 -5L-4 -7L7 -9L9 8L-4 6L-9 4Z','#a22f18',2.1);
+      p('M-6 -4L-4 4M-1 -5L1 5M4 -6L6 6',null,2.4,'#ffbb55');
+      p('M-7 -4L5 -7',null,1.6,bone);
     }
+  });
+  const chevrons=double=>paint('chevron'+double,-9,4,18,12,(_,p)=>{
+    const path=double?'M-6 9L0 7L6 9M-6 13L0 11L6 13':'M-6 11L0 9L6 11';
+    p(path,null,5);p(path,null,2.4,'#ffdd56');
   });
   // A small set of flame frames lets a whole horde burn without generating
   // gradients or particle systems for every unit on every frame.
@@ -326,15 +367,11 @@ const drawActor = (() => {
   // Each mutation is drawn on its own body part. Higher stacks get a second
   // ridge or highlight. Only three art variants are needed per trait.
   const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff',
-    arc:'#78afff',spring:'#b5ff5d',cinder:'#ff733e',scrap:'#ff77dc',howl:'#ba92ff',frost:'#81fff7'};
-  // A crowded silhouette has room for one mutation per anatomical slot.
-  // Always show the latest roll, then prefer stronger stacks on other slots.
-  function visibleTrait(u,k,other){
-    const tr=u.traits;
-    if(!tr||!tr[k])return false;
-    if(!tr[other]||u.lastTrait===k)return true;
-    if(u.lastTrait===other)return false;
-    return tr[k]===tr[other]?k<other:tr[k]>tr[other];
+    arc:'#78afff',spring:'#b5ff5d',cinder:'#ff733e',scrap:'#ff77dc',howl:'#ba92ff',frost:'#81fff7',
+    thorns:'#ffbd7c',blast:'#f2ed66'};
+  // Both class mutations can be visible together. Reject old cross-class rolls.
+  function visibleTrait(tr,keys,k){
+    return tr && tr[k] && (!keys || keys.includes(k));
   }
   function trait(k,level){
     const n=level>3?3:level>1?2:1;
@@ -364,6 +401,13 @@ const drawActor = (() => {
         p('M16 -5L23 -8L27 -5L19 -5L18 4L24 5L22 6L16 4Z',color);
         d(14,0,3.3,ink);d(14,0,2,n===3?bone:color);
         if(n>=2)p('M19 -5L24 -6M18 4L24 5',null,1.7,bone);
+      }else if(k==='blast'){
+        // Fault lines on the volatile core pulse with the gas sacs.
+        p('M-30 1L-22 -3L-25 -11L-17 -7L-13 -13L-12 -5L-6 -4L-10 1L-7 8L-15 6L-21 13L-20 5Z','#902223',1.8);
+        p('M-28 1L-19 -2L-23 -9L-16 -5L-14 -9L-14 -3L-8 -3L-13 1L-9 6L-16 4L-20 10L-18 3Z','#ff6344');
+        p('M-23 0L-19 -1L-20 -5L-16 -2L-13 -2L-15 1L-13 4L-16 2L-18 5L-18 2Z',color);
+        d(-17,0,n===3?3.8:2.2,bone);
+        if(n>=2)p('M-29 -8L-27 -6L-30 -5ZM-27 6L-24 7L-28 10Z',n===3?bone:color,1);
       }else if(k==='howl'){
         // Paired resonating cheek fins and an open throat.
         p('M-7 -5L-13 -11L-13 -6L-20 -8L-15 0L-19 5L-10 4L-8 9L-4 3Z','#6235a4',1.9);
@@ -403,6 +447,13 @@ const drawActor = (() => {
           p('M-16 0L-14 10L-6 16L1 14L-6 12L-11 9L-13 0Z',color);
           if(n>=2)p('M-12 7L-12 16L-5 14L-9 12Z',color,1.2);
           if(n===3)p('M-12 9L-11 14L-9 12Z',bone);
+        }else if(k==='thorns'){
+          // Backward-facing quills extend beyond the Brute's shell on impact.
+          p('M-6 10L-11 19L-15 13L-24 16L-18 7L-11 5Z','#aa4a25',2);
+          p('M-8 10L-11 16L-14 11L-22 15L-17 8L-11 6Z',color);
+          p('M-22 15L-17 8L-14 9Z',bone);
+          if(n>=2)p('M-15 8L-26 5L-17 2L-11 5Z',color,1.4);
+          if(n===3)p('M-7 12L-5 21L-13 15Z',bone,1.4);
         }else if(k==='swift'){
           p('M-6 11L-14 13L-11 15L-29 17L-19 13L-22 11L-9 8Z',color,1.5);
           if(n>=2)p('M-12 17L-26 21L-16 21L-9 18Z',n===3?bone:color,1);
@@ -445,6 +496,7 @@ const drawActor = (() => {
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=(u.scale||1)*(kind==='heavy'?1.13:scout||kind==='sniper'? .94 : 1);
     const layers=make(kind,z),tr=z&&u.traits;
+    const role=typeof roles==='undefined'?null:roles[kind], mutations=role?.mutations;
     g.save();
     g.translate(u.x,u.y);g.scale(size,size);
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
@@ -472,25 +524,28 @@ const drawActor = (() => {
       g.save();g.scale(1,s);g.rotate(.19*Math.sin(phase*.36+s));
       tendril()(g);g.restore();
     }
-    if(tr&&visibleTrait(u,'swift','spring'))trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
-    if(tr&&visibleTrait(u,'spring','swift'))trait('spring',tr.spring)(g,3*Math.abs(walk)-fire*3,0);
+    if(visibleTrait(tr,mutations,'swift'))trait('swift',tr.swift)(g,-3-Math.abs(walk)*2,0);
+    if(visibleTrait(tr,mutations,'spring'))trait('spring',tr.spring)(g,3*Math.abs(walk)-fire*3,0);
     layers.torso(g);
-    if(!z&&!infected&&u.star>0)kit(Math.min(u.star,4))(g);
+    if(!z&&!infected&&kind==='heavy')snare()(g);
     if(z){
       if(bomber){
         const pulse=1+.08*Math.sin(phase*(u.hp<u.max*.35?1:.47));
-        g.save();g.scale(pulse,pulse);sacs()(g);g.restore();
+        g.save();g.scale(pulse,pulse);sacs()(g);
+        if(visibleTrait(tr,mutations,'blast'))trait('blast',tr.blast)(g);
+        g.restore();
       }
-      if(visibleTrait(u,'shell','cinder'))trait('shell',tr.shell)(g);
-      if(visibleTrait(u,'cinder','shell'))trait('cinder',tr.cinder)(g);
-      if(visibleTrait(u,'rupture','howl'))trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
+      if(visibleTrait(tr,mutations,'shell'))trait('shell',tr.shell)(g);
+      if(visibleTrait(tr,mutations,'thorns'))trait('thorns',tr.thorns)(g,-3*(u.flash||0),0);
+      if(visibleTrait(tr,mutations,'cinder'))trait('cinder',tr.cinder)(g);
+      if(visibleTrait(tr,mutations,'rupture'))trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
         g.rotate((witch?.48+.15*Math.sin(phase*.24+s):.22+walk*s*.4)-.58*fire);
         const swing=fire*3+walk*s*2;
         layers.arm(g,swing,0);
-        if(visibleTrait(u,'reach','scrap'))trait('reach',tr.reach)(g,swing,0);
-        if(visibleTrait(u,'scrap','reach'))trait('scrap',tr.scrap)(g,swing,0);
+        if(visibleTrait(tr,mutations,'reach'))trait('reach',tr.reach)(g,swing,0);
+        if(visibleTrait(tr,mutations,'scrap'))trait('scrap',tr.scrap)(g,swing,0);
         g.restore()
       }
     }
@@ -500,17 +555,24 @@ const drawActor = (() => {
     g.save();g.translate(dx*(z?4:1.7),dy*3-5);g.scale(dx<0?-1:1,1);
     g.rotate(dy*.34+walk*(z ? .18 : .055));layers.face(g);
     if(tr){
-      if(visibleTrait(u,'howl','rupture'))trait('howl',tr.howl)(g);
-      if(visibleTrait(u,'siphon','frost'))trait('siphon',tr.siphon)(g,fire*2,0);
-      if(visibleTrait(u,'frost','siphon'))trait('frost',tr.frost)(g,fire*2,0);
-      if(visibleTrait(u,'regen','arc'))trait('regen',tr.regen)(g);
-      if(visibleTrait(u,'arc','regen'))trait('arc',tr.arc)(g);
+      if(visibleTrait(tr,mutations,'howl'))trait('howl',tr.howl)(g);
+      if(visibleTrait(tr,mutations,'siphon'))trait('siphon',tr.siphon)(g,fire*2,0);
+      if(visibleTrait(tr,mutations,'frost'))trait('frost',tr.frost)(g,fire*2,0);
+      if(visibleTrait(tr,mutations,'regen'))trait('regen',tr.regen)(g);
+      if(visibleTrait(tr,mutations,'arc'))trait('arc',tr.arc)(g);
     }
     g.restore();
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     if(!z&&!infected&&u.specs?.length){
-      specialty(u.specs[0])(g,-side*14,2);
-      if(u.specs[1])specialty(u.specs[1])(g,side*14,2);
+      let slot=0;
+      for(const k of role?.specs||u.specs){
+        if(!u.specs.includes(k))continue;
+        g.save();g.translate(slot++?side*14:-side*14,3);g.scale(.84,.84);
+        specialty(k)(g);
+        const n=u.skills?.[k]||1;
+        if(n>1)chevrons(n>3)(g);
+        g.restore();
+      }
     }
     if(!z&&fire>.15){
       g.save();g.rotate(a);g.translate(guns[kind]+2,side*8);g.scale(fire,fire);
@@ -537,7 +599,7 @@ const drawActor = (() => {
         badge(g,u.star,-20);g.restore()
       }
     }
-    if(z && u.mutated){
+    if(z && u.mutated && visibleTrait(tr,mutations,u.lastTrait)){
       g.save();g.translate(-16,-11);g.rotate(.7854);g.fillStyle=ink;g.fillRect(-4.5,-4.5,9,9);
       g.fillStyle=colors[u.lastTrait]||'#e8a2ff';g.fillRect(-3,-3,6,6);g.restore()
     }

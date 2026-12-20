@@ -1,27 +1,45 @@
 // Run with node game/class-test.cjs. Use real conversions and wave calls.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,roles,classGenes}=require('./sim.js');
+const {Battle,Field,STEP,roles,classGenes,specialties,traits}=require('./sim.js');
 const forms={rifle:'Walker',heavy:'Brute',scout:'Runner',grenadier:'Plague Bomber',
   medic:'Witch',sniper:'Stalker',flame:'Carrier'};
 const total=map=>Object.values(map).reduce((sum,n)=>sum+n,0);
 const events=(b,key)=>b.events.filter(e=>e.key===key);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-function checkRolls(z){
-  assert.equal(total(z.traits),1+z.star,'Preserve every universal mutation');
-  assert.equal(total(z.genes),1+Math.floor(z.star/2),'One class roll at birth and one per two stars');
-  for(const [gene,count] of Object.entries(z.genes)){
-    assert.ok(roles[z.kind].genes.includes(gene) && Number.isSafeInteger(count) && count>0);
+// Verify assignments independently of the pools used by the game itself.
+const pairs={
+  rifle:    [['ricochet','command'],['howl','siphon'],['maul','feast']],
+  heavy:    [['shield','wire'],['shell','thorns'],['quake','plate']],
+  scout:    [['dash','reflex'],['swift','spring'],['ambush','wind']],
+  grenadier:[['shrapnel','fuse'],['scrap','blast'],['volatile','fallout']],
+  medic:    [['medic','stimulant'],['frost','regen'],['curse','wither']],
+  sniper:   [['focus','pierce'],['reach','arc'],['barbs','finish']],
+  flame:    [['napalm','bellows'],['rupture','cinder'],['seep','choke']]
+};
+assert.deepEqual(new Set(Object.keys(roles)),new Set(Object.keys(forms)));
+const catalog={specs:specialties,mutations:traits,genes:classGenes};
+for(const [i,[pool,definitions]] of Object.entries(catalog).entries()){
+  const assigned=new Set();
+  for(const [kind,form] of Object.entries(forms)){
+    const role=roles[kind];
+    assert.equal(role.form,form);
+    assert.deepEqual(role[pool],pairs[kind][i],kind+' '+pool);
+    for(const key of role[pool]){
+      assert.ok(!assigned.has(key) && definitions[key],key+' must be defined and unique to its class');
+      assigned.add(key);
+    }
   }
+  assert.deepEqual(assigned,new Set(Object.keys(definitions)),'Every '+pool+' entry must be reachable');
 }
-const expected=new Set();
-for(const [kind,form] of Object.entries(forms)){
-  const role=roles[kind];
-  assert.equal(role.form,form);
-  assert.equal(role.genes.length,2);
-  for(const gene of role.genes){
-    assert.ok(!expected.has(gene) && classGenes[gene],gene+' must be unique to its form');
-    expected.add(gene);
+
+function checkRolls(z){
+  assert.equal(total(z.traits),1+z.star,'One class mutation at birth and one per star');
+  assert.equal(total(z.genes),1+Math.floor(z.star/2),'One class roll at birth and one per two stars');
+  for(const [map,pool] of [[z.traits,'mutations'],[z.genes,'genes']]){
+    for(const [name,count] of Object.entries(map)){
+      assert.ok(roles[z.kind][pool].includes(name) && Number.isSafeInteger(count) && count>0,z.kind+' '+name);
+    }
   }
 }
 function convert(b,u){
@@ -29,6 +47,8 @@ function convert(b,u){
   b.turn(u);
   u.protection=0; // These fixtures exercise combat after the shield has expired.
   assert.equal(u.team,'zombie');
+  assert.deepEqual(u.specs,[]);
+  assert.deepEqual(Object.keys(u.skills),[]);
   checkRolls(u);
 }
 // Exercise all seven rolls on the same stream. A repeat seed must reproduce them.
@@ -47,10 +67,11 @@ for(let i=1;i<=24;i++){
   assert.deepEqual(picks,hatch(7867*i));
   for(const gene of picks)rolled.add(gene);
 }
-assert.deepEqual(rolled,expected);
+assert.deepEqual(rolled,new Set(Object.keys(classGenes)));
 for(const [i,kind] of Object.keys(forms).entries()){
   const b=new Battle(),u=b.units[0];
-  b.units=[u];Object.assign(u,{kind,star:i*2});
+  b.units=[u];u.kind=kind;
+  b.promote(u,i*2);
   convert(b,u);b.refresh();
   assert.equal(u.star,i);
   for(const rank of [1,1,7,100]){
@@ -63,9 +84,33 @@ for(const [i,kind] of Object.keys(forms).entries()){
   }
 }
 
+// A pack and an essence pool of the same rank should give corresponding
+// classes the same proportional health growth, including at veteran ranks.
+for(const kind of Object.keys(forms)){
+  const b=new Battle(),m=b.mercs.find(u=>u.kind===kind&&!u.star);
+  const z=b.spawn(b.f.floor[0],0);
+  z.kind=kind;convert(b,z);
+  b.units=[m,z];b.refresh();
+  z.protection=3; // Allow pickups without attacking the other test unit.
+  const mercBase=m.max,zombieBase=z.max;
+  b.packs=[];
+  for(const rank of [1,2,2,7,1000]){
+    const before=[m.max,z.max];
+    b.packs.push({x:m.x,y:m.y,ready:0,life:5,rank});
+    b.pools.push({x:z.x,y:z.y,ready:0,life:5,rank});
+    b.collectPack(m);b.zombie(z);
+    assert.equal(m.star,z.star);
+    assert.ok(m.max>before[0] && z.max>before[1]);
+    const delta=Math.abs(m.max/mercBase-z.max/zombieBase);
+    assert.ok(delta<.02,kind+' health scaling diverged at '+m.star+' stars');
+    checkRolls(z);
+  }
+}
+
 // A single pillar blocks the short diagonal from (229,161) to (257,133).
 function arena(mercs,zeds,choice){
   const b=new Battle();
+  b.combatRoll=()=>.5;
   if(choice!==undefined){
     b.classRoll=()=>choice;
     b.evolution=()=>0;
@@ -78,10 +123,10 @@ function arena(mercs,zeds,choice){
   [...mercs,...zeds].forEach(([kind,x,y=264],i)=>{
     const u=b.units[i];
     assert.ok(b.f.clear(x,y));
-    Object.assign(u,{kind,x,y,star:0,cd:0,hp:100,max:100,specs:[]});
+    Object.assign(u,{kind,x,y,star:0,cd:0,hp:100,max:100,specs:[],skills:{}});
     if(i>=mercs.length){
       convert(b,u);
-      // Prevent universal procs such as Volt or Pounce from masking the class power.
+      // Isolate class powers from mutation effects such as Volt or Pounce.
       Object.assign(u,{traits:{},cd:0,stride:1});
     }
   });
@@ -121,7 +166,7 @@ function arena(mercs,zeds,choice){
   assert.equal(far.hp,100);
 }
 
-// Hold the universal roll fixed and contrast the two branches of each class.
+// Hold the mutation roll fixed and contrast the two gene branches of each class.
 function branch(choice){
   const fight=kind=>arena([['rifle',124],['rifle',160]],[[kind,100],['rifle',65]],choice);
   const b=fight('rifle'),brute=fight('heavy'),runner=fight('scout'),bomb=fight('grenadier'),
@@ -207,11 +252,12 @@ for(const field of ['allyHP','gasTime','wither','execution','choke']){
 const seenClasses=new Set();
 for(const wide of [false,true])for(let stage=0;stage<7;stage++)for(const seed of [33,5001,27183]){
   const b=new Battle(stage,wide,{},seed),f=b.f;
-  const officer=b.mercs[0];b.promote(officer,6);
+  const officer=b.mercs.find(u=>u.kind==='rifle'&&!u.star);
+  b.specRoll=()=>.99;b.promote(officer,6);
   b.time=b.next;b.reinforcements();
   const {entries,amount,caller,arrival,bonus}=b.call;
   assert.equal(caller,officer);
-  assert.equal(amount,6+bonus);assert.ok(bonus>=2);
+  assert.equal(amount,6+bonus);assert.equal(bonus,5);
   assert.equal(entries.length,4);
   const counts=entries.map(e=>e.amount);
   assert.equal(counts.reduce((a,c)=>a+c,0),amount);
@@ -287,4 +333,4 @@ for(const limit of [68,70,72]){
   assert.ok(b.units.length<=72);
   if(limit===68)assert.equal(b.units.length,72,'Exactly four free slots allow a full set of entries');
 }
-console.log('PASS: seven class conversions, 14 class evolutions, distinct powers, cover, aura limits and four-door waves across 42 layouts.');
+console.log('PASS: seven class conversions, 42 class-locked upgrades, distinct powers, cover, aura limits and four-door waves across 42 layouts.');

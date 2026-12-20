@@ -124,10 +124,6 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .hordeToggle small{color:var(--lime)}.mercToggle small,#dialog.mercPanel .over{color:var(--amber)}
 .mercToggle{background:#ffad4010}#dialog.mercPanel,.mercToggle{border-color:var(--amber)}
 #instructions.danger{background:#ff7549;color:#121716;font-weight:bold;line-height:17px;padding:0 6px;white-space:nowrap}
-.rankKey{display:grid;grid-template-columns:1fr 1.15fr;gap:6px 8px;padding:11px;background:#ffad4010;border-left:3px solid var(--amber)}
-.rankKey div,.rankKey b{display:flex;align-items:center;gap:6px}
-.rankKey div{font:17px Bar,sans-serif;letter-spacing:.2px;text-transform:uppercase}
-.rankKey b{color:var(--amber);gap:2px;font:14px DM,monospace}
 .mercPanel .unitRow[open]{border-color:var(--amber)}
 .mercPanel .unitRow canvas{background:#211b16;border-color:#574b3c}
 .mercPanel .unitRow .record{color:var(--muted);padding-top:7px}
@@ -148,7 +144,7 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .unitName span{font:15px DM,monospace;gap:4px;color:var(--amber)}
 .traitList{gap:2px 9px;flex-wrap:wrap;padding:4px 0;font:13px/1.2 DM,monospace}
 .unitRow small{font-size:10px}
-@media(max-width:360px){.hordeToggle,.mercToggle{padding-left:1px;padding-right:1px}.unitRow canvas{width:42px;height:42px}.unitRow{padding:8px}.unitRow summary{gap:6px}.rankKey{padding:9px 6px;gap:5px}.rankKey div{font-size:15px;gap:4px}.rankKey b{font-size:12px}}
+@media(max-width:360px){.hordeToggle,.mercToggle{padding-left:1px;padding-right:1px}.unitRow canvas{width:42px;height:42px}.unitRow{padding:8px}.unitRow summary{gap:6px}}
 @media(min-aspect-ratio:13/10){.hordeToggle,.mercToggle{padding-left:0;padding-right:0}}
 /* Interactive field guide and unit dossiers. */
 .tabs{display:grid;grid-template-columns:1fr 1.17fr 1fr 1fr 1.22fr;gap:3px;position:sticky;top:0;z-index:1;background:#101d1f;box-shadow:0 3px 0 #101d1f;margin-bottom:4px}
@@ -168,9 +164,8 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .healthTrack>span{height:100%;background:var(--lime);display:block}
 .mercPanel .healthTrack>span{background:var(--amber)}
 .traitList{gap:4px 9px;padding:5px 0 6px}
-.tag,.more{display:inline-flex;align-items:center;gap:4px;font:13px/1.3 DM,monospace}
+.tag{display:inline-flex;align-items:center;gap:4px;font:13px/1.3 DM,monospace}
 .tag>i{font-size:13px}
-.more{color:var(--muted)}
 .perk{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3px 8px;padding:6px 0}
 .perk+.perk{border-top:1px solid #2c4143}
 .perk>b{font:18px Bar,sans-serif;letter-spacing:.3px;text-transform:uppercase}
@@ -183,7 +178,7 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .boosted{border-top:2px solid var(--bonus)}
 .move .boostIcon{position:absolute;right:3px;top:3px}
 .move .boostIcon i{font-size:11px;color:var(--bonus);opacity:1}
-@media(max-width:360px){.tabs button{font-size:14px}.tag,.more,.traitList{font-size:12px}.perk>b{font-size:16px}.intel{gap:8px}.intel>i{width:32px;height:32px;font-size:17px}}
+@media(max-width:360px){.tabs button{font-size:14px}.tag,.traitList{font-size:12px}.perk>b{font-size:16px}.intel{gap:8px}.intel>i{width:32px;height:32px;font-size:17px}}
 
 /* The field guide pairs every defender with its infected form. */
 .classCard{background:#0e1b1e;border:1px solid #36494c}
@@ -199,8 +194,15 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .pair p,.genes p{font:13px/1.35 Arial,sans-serif;padding:0}
 .pair p{margin-top:5px}
 .genes{display:grid;gap:7px;padding:10px;border-top:1px solid var(--edge);background:#16272a}
-.genes p{display:flex;gap:7px;align-items:start}
-.genes i,.genes b{color:var(--gene)}
+.genes p{display:grid;grid-template-columns:76px 1fr;gap:6px}
+.genes b{color:var(--gene)}
+.classGuide{border-left:3px solid var(--ink)}
+.classGuide summary strong{font-size:21px;color:var(--ink)}
+.classGuide small{letter-spacing:.4px;margin-top:3px}
+.classGuide .catalogTitle{padding:11px 0 4px;color:var(--muted);font-size:11px}
+.classGuide .intel{padding:7px 0}
+.classGuide .intel strong{font-size:18px;margin:0}
+.classGuide .intel:last-child{border:0}
 .unitRow .rolePower{padding:6px 8px;border-left:2px solid var(--ink);background:#0b181a;margin:5px 0}
 .rolePower b{color:var(--ink)}
 .unitRow .classPower{padding:8px;background:#0b181a;border-left:2px solid var(--ink)}

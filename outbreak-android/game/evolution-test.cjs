@@ -1,7 +1,6 @@
 // Run with node game/evolution-test.cjs. These checks exercise the game model directly.
 const assert = require('node:assert/strict');
-const {Battle, STEP} = require('./sim.js');
-const keys = ['shell','swift','reach','siphon','regen','rupture','arc','spring','cinder','scrap','howl','frost'];
+const {Battle, STEP, roles, traits} = require('./sim.js');
 const bonuses = ['mist','leech','rush','overcharge','rescue','winter'];
 
 function checkZombie(u) {
@@ -9,8 +8,8 @@ function checkZombie(u) {
   assert.ok(Number.isSafeInteger(u.star) && u.star >= 0);
   const entries = Object.entries(u.traits);
   for (const [name,level] of entries) {
-    assert.ok(keys.includes(name));
-    assert.ok(Number.isSafeInteger(level) && level >= 0);
+    assert.ok(roles[u.kind].mutations.includes(name),u.kind+' cannot roll '+name+' unless in its own pool');
+    assert.ok(Number.isSafeInteger(level) && level > 0);
   }
   assert.equal(entries.reduce((s,[,level]) => s+level,0),u.star+1,'One innate trait plus one per star');
   assert.ok(u.traits[u.lastTrait] > 0,'Latest trait should be active');
@@ -41,25 +40,28 @@ function roster(seed) {
   return {bonus,rolls:b.zeds.map(u => u.lastTrait)};
 }
 
-const seen = new Set(), seenBonus = new Set(), first = new Map();
+const seen = new Set(), seenBonus = new Set(), first = new Set();
 for (let i=0;i<48;i++) {
   const seed = 12345+7963*i;
   const a = roster(seed);
   assert.deepEqual(a,roster(seed),'A recorded seed should reproduce the same rolls');
   a.rolls.forEach(t => seen.add(t));
-  first.set(a.rolls[0],seed);
+  first.add(a.rolls[0]);
   seenBonus.add(a.bonus);
 }
-assert.equal(seen.size,keys.length);
-assert.equal(first.size,keys.length,'First zombie should vary across seeds');
+assert.deepEqual(seen,new Set(Object.keys(traits)));
+assert.deepEqual(first,new Set(roles.rifle.mutations),'The first Walker varies within its own pool');
 assert.equal(seenBonus.size,bonuses.length);
 
-// Exercise the actual combat effect of each innate trait on otherwise identical walkers.
+// Force one mutation while holding the class gene, starting health and opponent fixed.
 function pair(trait,distance) {
-  const b=new Battle(0,false,{},first.get(trait));
+  const b=new Battle(0,false,{},171);
+  const [kind,role]=Object.entries(roles).find(([,role])=>role.mutations.includes(trait));
+  b.evolution=()=>role.mutations.indexOf(trait)===0?0:.99;
+  b.classRoll=()=>0;
   const [z,m]=b.units;
   b.units=[z,m];
-  Object.assign(z,b.f.floor[0],{kind:'rifle'});
+  Object.assign(z,b.f.floor[0],{kind});
   Object.assign(m,{x:z.x+distance,y:z.y,kind:'rifle',star:0,hp:100,max:100});
   convert(b,z);
   assert.equal(z.lastTrait,trait);
@@ -68,20 +70,26 @@ function pair(trait,distance) {
   return {b,z,m,hp:z.hp};
 }
 {
-  const {b,z,hp}=pair('shell',80);
-  b.hit(z,15,null);
-  assert.ok(z.hp<hp && z.hp>hp-15,'Armour should mitigate damage');
+  const shot=trait=>{
+    const {b,z,hp,m}=pair(trait,24);
+    b.hit(z,15,m);
+    return {loss:hp-z.hp,reflected:m.max-m.hp};
+  };
+  const shell=shot('shell'),thorns=shot('thorns');
+  assert.ok(shell.loss>0 && shell.loss<thorns.loss,'Armour should mitigate damage');
+  assert.ok(thorns.reflected>0 && !shell.reflected,'Thorns should hurt the attacker');
   const speed=trait=>{
-    const {b,z}=pair(trait,80);
+    const {b,z}=pair(trait,52);
     const x=z.x;
     b.zombie(z);
     return z.x-x;
   };
-  assert.ok(speed('swift')>speed('shell'),'Adrenaline should improve movement');
+  assert.ok(speed('swift')>speed('spring'),'Adrenaline should improve movement below pounce range');
 }
 {
-  for (const trait of ['reach','shell']) {
-    const {b,z,m}=pair(trait,41);
+  const distance=pair('arc',24).z.biteRange+1;
+  for (const trait of ['reach','arc']) {
+    const {b,z,m}=pair(trait,distance);
     b.zombie(z);
     assert.equal(m.hp<m.max,trait==='reach','Talons should extend a bite');
     assert.ok(m.hp>0 && !m.incubate);
@@ -96,9 +104,22 @@ function pair(trait,distance) {
   assert.ok(z.hp>hp,'Regrowth should heal even without a bite');
 }
 {
+  const burst=trait=>{
+    const {b,z,m}=pair(trait,24);
+    b.hit(z,1e9,null);
+    assert.equal(b.gas.length,1);
+    assert.ok(m.hp>0 && m.hp<m.max);
+    return m.slow;
+  };
+  assert.ok(burst('blast')>burst('scrap'),'Concussion should slow survivors of the bomber explosion');
+}
+{
+  const plain=pair('cinder',24);
+  plain.b.hit(plain.z,1e9,null);
   const {b,z,m}=pair('rupture',24);
   b.hit(z,1e9,null);
-  assert.ok(m.hp===m.max && !m.incubate && b.gas.length===1,'Rupture should create a cloud on death');
+  assert.ok(m.hp===m.max && !m.incubate && b.gas.length===1,'A Carrier creates one cloud on death');
+  assert.ok(b.gas[0].radius>plain.b.gas[0].radius,'Rupture should extend the death cloud');
   b.started=true;
   for(let i=0;i<Math.round(.5/STEP);i++)b.step();
   assert.ok(m.hp>0 && m.hp<m.max && !m.incubate,'Rupture should drain HP over time');
@@ -109,7 +130,7 @@ function pair(trait,distance) {
   const u = b.units[0];
   b.units = [u];
   b.refresh();
-  u.star = 37;
+  b.promote(u,37);
   b.started = true;
   b.hurtMerc(u,u.hp);
   for (let i=0;i<Math.round(5/STEP);i++) b.step();
@@ -124,7 +145,7 @@ function pair(trait,distance) {
   const [m,z,other] = b.units;
   b.units = [m,z,other];
   b.refresh();
-  m.star = 5;
+  b.promote(m,5);
   for (const rank of [1,43,10000]) {
     const prev = m.star;
     const p = {x:m.x,y:m.y,rank,ready:0,life:12};
@@ -159,7 +180,7 @@ function pair(trait,distance) {
 
   const [z,donor]=reinforcements;
   for(const m of [z,donor]){m.protection=0;m.entry=null} // Mature recruits.
-  donor.star=53;
+  b.promote(donor,53-donor.star);
   b.units=[z,donor];
   convert(b,z);
   convert(b,donor);
@@ -184,12 +205,13 @@ function pair(trait,distance) {
     assert.equal(z.star,oldRank+rank,'Essence can only be absorbed once');
   }
   assert.equal(b.absorbed,4);
-  const prey=b.spawn(b.f.floor[1],1);
+  const prey=b.spawn(b.f.floor[1],0);
+  b.promote(prey,z.star-prey.star);
   Object.assign(z,b.f.floor[0],{cd:0});
-  Object.assign(prey,{x:z.x+19,y:z.y,kind:'rifle',star:0,hp:100,max:100});
+  Object.assign(prey,{x:z.x+19,y:z.y});
   b.refresh();
   b.zombie(z);
   assert.ok(prey.hp>0 && prey.hp<prey.max && !prey.incubate && z.cd>0);
   checkZombie(z);
 }
-console.log('PASS: 12 individual traits, six horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');
+console.log('PASS: 14 class mutations, six horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');
