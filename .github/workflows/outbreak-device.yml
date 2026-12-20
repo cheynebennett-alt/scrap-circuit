@@ -39,8 +39,8 @@ jobs:
           set -eu
           trap 'if [ "$?" -ne 0 ]; then timeout 4 adb logcat -d -s AndroidRuntime chromium WebViewFactory | tail -60 || true; fi' EXIT
           # Preserve the dp viewport while using a smaller framebuffer on the software renderer.
-          adb shell wm size 720x1280
-          adb shell wm density 280
+          adb shell wm size 540x960
+          adb shell wm density 210
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 0
           adb shell input keyevent 82
@@ -60,14 +60,14 @@ jobs:
           from io import BytesIO
           
           def adb(*args):
-              return subprocess.check_output(['adb',*args],timeout=15)
+              return subprocess.check_output(['adb',*args],timeout=40)
           def tap(x,y):
-              adb('shell','input','tap',str(round(x*2/3)),str(round(y*2/3)))
+              adb('shell','input','tap',str(round(x/2)),str(round(y/2)))
           def shot(name,delay=.8):
               time.sleep(delay)
               raw=adb('exec-out','screencap')
               w,h,fmt=struct.unpack_from('<III',raw)
-              if (w,h) in [(720,1280),(1080,1920)] and len(raw)-w*h*4 in (12,16):
+              if (w,h) in [(540,960),(720,1280),(1080,1920)] and len(raw)-w*h*4 in (12,16):
                   im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
               else:
                   im=Image.open(BytesIO(adb('exec-out','screencap','-p'))).convert('RGB')
@@ -94,8 +94,6 @@ jobs:
           def enabled(im):
               return lime(im.crop((700,1600,1040,1800)))>15000
           
-          tap(924,502)
-          tap(924,598)
           title=shot('01-title',1)
           if lime(title)<=42000:
               # On overloaded emulators a system-process dialog can cover
@@ -110,6 +108,7 @@ jobs:
               title=shot('01-title-retry',3)
           assert lime(title)>42000,'Title did not render'
           tap(540,1540)
+          time.sleep(10)
           # A cold WebView can keep displaying the title while drawing its first map.
           for _ in range(7):
               base=shot('02-map',1.7)
