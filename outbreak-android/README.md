@@ -5,9 +5,9 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
 | Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug` | 0.96-debug · 96 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.96 · 96 | Signed Google Play candidate |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.96 · 96 | Unsigned unless a private upload key is supplied |
 
-A separate standalone preview, if supplied, uses the .preview suffix. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Build on a development machine
 
@@ -33,7 +33,18 @@ On Windows use `py -3 build.py`. An initial build needs internet access to fetch
 
 For an attached USB debugging device, run `adb install -r app/build/outputs/apk/debug/app-debug.apk`. The equivalent Gradle task is `python3 build.py :app:installDebug`.
 
-The optional manual Actions workflow expects this folder to be the repository root. It builds, checks the debug signature, compares packaged assets to source and retains outputs for seven days. It does not publish to a store or require a release key.
+## Game development
+
+Work in the `game` directory. The simulation is a 30 Hz fixed-step model in `sim.js`. The renderer uses `actors.js`, `terrain.js` and `draw.js`. The touch interface, local progress and Android lifecycle hooks are in `ui.js`. Audio is synthesised by `sound.js`. Fonts and their licence files live under `game/assets`.
+
+```sh
+node game/test.cjs
+python3 game/pack.py
+```
+
+Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
+
+The repository workflow `.github/workflows/outbreak-android.yml` builds only on the isolated preview branch, checks the APK signature, compares both packaged games with the source and retains the build outputs for seven days. It has read-only repository permissions and no upload key. The separate one-off emulator check references a specific workflow artifact. To repeat it after expiry, select a new successful Android build and change the run ID in the device workflow.
 
 ## Sign a release privately
 
