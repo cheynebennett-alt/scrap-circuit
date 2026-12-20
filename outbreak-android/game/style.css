@@ -119,8 +119,18 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 @media(min-aspect-ratio:1/1) and (max-height:600px){.select small{font-size:9px;letter-spacing:.3px}.select{padding:0 9px;gap:6px}.select strong{font-size:18px}#stars{font-size:12px}.foot button{font-size:min(2.25vw,16px);gap:4px}.attack{font-size:min(4vw,24px)}}
 @media(max-height:360px) and (min-aspect-ratio:1/1){.base{gap:8px}.logo{font-size:16vh}.controls{gap:5px}.select{height:48px}.foot button{height:44px}}
 @media(min-aspect-ratio:1/1) and (min-height:601px) and (max-aspect-ratio:13/10){.attack{font-size:3.5vw}.foot button{font-size:1.95vw}}
-.hordeToggle{display:block;background:#c9ff2010;border-bottom:2px solid var(--lime);padding:2px 4px 0}
-.hordeToggle small{color:var(--lime)}
+.hordeToggle,.mercToggle{display:block;background:#c9ff2010;border-bottom:2px solid var(--lime);padding:2px 4px 0}
+.hordeToggle small{color:var(--lime)}.mercToggle small,#dialog.mercPanel .over{color:var(--amber)}
+.mercToggle{background:#ffad4010}#dialog.mercPanel,.mercToggle{border-color:var(--amber)}
+#instructions.danger{background:#ff7549;color:#121716;font-weight:bold;line-height:17px;padding:0 6px;white-space:nowrap}
+.rankKey{display:grid;grid-template-columns:1fr 1.15fr;gap:6px 8px;padding:11px;background:#ffad4010;border-left:3px solid var(--amber)}
+.rankKey div,.rankKey b{display:flex;align-items:center;gap:6px}
+.rankKey div{font:17px Bar,sans-serif;letter-spacing:.2px;text-transform:uppercase}
+.rankKey b{color:var(--amber);gap:2px;font:14px DM,monospace}
+.mercPanel .unitRow[open]{border-color:var(--amber)}
+.mercPanel .unitRow canvas{background:#211b16;border-color:#574b3c}
+.mercPanel .unitRow .record{color:var(--muted);padding-top:7px}
+.mercPanel .traitList{color:#b1c5c3}
 .adapt,.unitRow summary,.unitName,.unitName span,.traitList{display:flex;align-items:center}
 .adapt{gap:13px;background:#d2ff2110;padding:12px;border-left:3px solid var(--lime)}
 .adapt>i{font-size:26px;color:var(--lime)}.adapt strong{font-size:21px}
@@ -137,4 +147,5 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .unitName span{font:15px DM,monospace;gap:4px;color:var(--amber)}
 .traitList{gap:2px 9px;flex-wrap:wrap;padding:4px 0;font:13px/1.2 DM,monospace}
 .unitRow small{font-size:10px}
-@media(max-width:360px){.hordeToggle{padding-left:1px;padding-right:1px}.unitRow canvas{width:42px;height:42px}.unitRow{padding:8px}.unitRow summary{gap:6px}}
+@media(max-width:360px){.hordeToggle,.mercToggle{padding-left:1px;padding-right:1px}.unitRow canvas{width:42px;height:42px}.unitRow{padding:8px}.unitRow summary{gap:6px}.rankKey{padding:9px 6px;gap:5px}.rankKey div{font-size:15px;gap:4px}.rankKey b{font-size:12px}}
+@media(min-aspect-ratio:13/10){.hordeToggle,.mercToggle{padding-left:0;padding-right:0}}

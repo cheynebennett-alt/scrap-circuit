@@ -74,3 +74,4 @@ console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through d
 
 require('./health-test.cjs');
 require('./evolution-test.cjs');
+require('./merc-test.cjs');

@@ -171,6 +171,36 @@ const drawActor = (() => {
     p('M-15 9L-6 -6L8 -15L-1 0ZM-7 15L3 1L16 -9L9 4Z','#ff472b',1.6);
     p('M-12 6L-4 -5L4 -11ZM-4 12L5 2L13 -6Z',bone);
   });
+  // Equipment stays on the merc's back and disappears on conversion.
+  const kit=rank=>paint('kit'+rank,-25,-19,20,38,(c,p,d)=>{
+    p('M-17 -8H-9V9H-17Z','#455764',2);
+    p('M-16 -5H-11V0H-16Z','#68eafb');
+    if(rank>=2){
+      d(-15,6,5,'#ac3723',1.8);d(-16,5,2.4,'#ffb535');
+    }
+    if(rank>=3){
+      p('M-15 -6L-20 -15',null,3.5);
+      d(-20,-15,2.6,'#ffd06a',1.2);
+    }
+    if(rank>=4){
+      p('M-19 -9H-12L-10 -6V9L-13 12H-19L-21 8V-5Z','#e53f23',2);
+      p('M-19 -4H-12V-1H-19ZM-19 5H-12V8H-19Z','#ffd460');
+    }
+  });
+  // A small set of flame frames lets a whole horde burn without generating
+  // gradients or particle systems for every unit on every frame.
+  const embers=frame=>paint('burn'+frame,-25,-32,50,49,(c,p,d)=>{
+    for(const side of [-1,1]){
+      const k=(frame+(side>0?3:0))%8;
+      const tip=[-17,-21,-15,-12,-18,-19,-12,-14][k];
+      c.save();c.scale(side,1);
+      p('M5 10L9 4L8 -5L13 -1L14 '+tip+'L20 -5L19 0L23 -5L21 8L16 13L10 14Z','#ff5220',1.8,'#831e0e');
+      p('M8 10L13 4L15 '+(tip+8)+'L18 5L20 3L17 11L12 13Z','#ffbb24');
+      p('M11 11L15 4L16 10Z','#ffffbb');
+      c.fillStyle='#ffc640';c.fillRect(13+(k%3)*2,tip-7,3,3);
+      c.restore()
+    }
+  });
   // Each mutation is drawn on its own body part. Higher stacks get a second
   // ridge or highlight. Only three art variants are needed per trait.
   const colors={shell:'#63eaff',swift:'#ffe94b',reach:'#ff923f',siphon:'#ff65aa',regen:'#60ffbb',rupture:'#c68cff'};
@@ -241,7 +271,9 @@ const drawActor = (() => {
     g.save();
     g.translate(u.x,u.y);g.scale(size,size);
     g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
-    if(infected||z){
+    if(z&&u.burn>0){
+      unitHalo('burnGlow','#ff4614fa')(g);
+    }else if(infected||z){
       unitHalo('acid','#a2ff00a0')(g,0,3);
     }
     g.beginPath();g.ellipse(0,5,16,12,0,-.55,Math.PI+.55);
@@ -254,6 +286,7 @@ const drawActor = (() => {
     g.save();g.rotate(a+walk*.065);
     if(tr&&tr.swift)trait('swift',tr.swift)(g,u.moving?-Math.abs(walk)*2:0,0);
     layers.torso(g);
+    if(!z&&!infected&&u.star>0)kit(Math.min(u.star,4))(g);
     if(z){
       if(tr&&tr.shell)trait('shell',tr.shell)(g);
       if(tr&&tr.rupture)trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
@@ -284,6 +317,7 @@ const drawActor = (() => {
       if(!z&&!infected)biteMarks()(g);
       g.restore()
     }
+    if(z&&u.burn>0)embers((Math.floor(time*11)+(u.id||0))%8)(g);
     if(infected){
       g.save();g.translate(0,-1);
       g.lineWidth=4.8;g.strokeStyle=ink;g.beginPath();g.arc(0,0,20,0,tau);g.stroke();

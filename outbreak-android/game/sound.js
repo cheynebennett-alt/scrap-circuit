@@ -13,6 +13,7 @@ class SoundTrack {
     this.hidden = () => typeof document !== 'undefined' && document.hidden;
     this.sync = () => this._sync();
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
+      grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
       death:.14, pickup:.11, turn:.19, bite:.12, breach:.2, radio:.8, wave:.8, ready:.6,
       surge:.4, rally:.24, win:1.2, loss:1.2, upgrade:.25 };
   }
@@ -107,14 +108,17 @@ class SoundTrack {
         !Object.prototype.hasOwnProperty.call(this.throttle,name)) return;
     const t = this.ctx.currentTime;
     if (this.last.has(name) && t - this.last.get(name) < this.throttle[name]) return;
-    const combat = ['rifle','heavy','sniper','flame','death','bite','turn','pickup','breach'].includes(name);
+    // Preserve headroom for danger cues even during a crowded firefight.
+    const danger = name === 'grenade' || name === 'blast';
+    const combat = danger || ['rifle','heavy','sniper','flame','ignite','trap','snare','death','bite','turn','pickup','breach'].includes(name);
     if (combat && this.mode === 'pause') return;
     let voices = 0;
     for (const v of this.active) if (!v.music) ++voices;
-    if (voices >= (combat ? 8 : 13)) return;
+    if (voices >= (danger ? 13 : combat ? 8 : 11)) return;
     this.last.set(name,t);
-    const rate = combat ? .93 + Math.random()*.14 : 1;
-    this._voice(name,t,combat ? 1/Math.sqrt(1 + voices*.55) : 1,rate,pan,false);
+    const rate = combat && name !== 'grenade' ? .93 + Math.random()*.14 : 1;
+    const level = danger ? 1/Math.sqrt(1 + voices*.19) : combat ? 1/Math.sqrt(1 + voices*.55) : 1;
+    this._voice(name,t,level,rate,pan,false);
   }
   _voice(name,time,volume,rate,pan,music) {
     const c = this.ctx;
@@ -267,9 +271,41 @@ class SoundTrack {
         } else hiss(.057,.09,.17,2380,1.6);
         break;
       }
+      case 'trap':
+        // Hinged plates unfolding, then a high latch click.
+        hiss(0,.055,.24,3190,1.2); tone(.002,.089,.113,521,243,.001,4,2.43,.9);
+        hiss(.081,.058,.29,2090,.78); tone(.081,.104,.1,794,667,.002,4,2.61,.72);
+        break;
+      case 'snare':
+        hiss(0,.09,.46,3290,.78); tone(0,.195,.205,330,93,.001,3.8,2.57,1.6);
+        for (let i=0;i<3;i++) tone(.024+i*.037,.081,.077,1380-i*212,713-i*112,.001,2.7,1.93,.69);
+        hiss(.042,.28,.18,1880,1.6);
+        break;
+      case 'grenade':
+        // Pin snap and an urgent two-note warning. Only the simulation fires
+        // 'blast' so the fuse follows pause, resume and game speed changes.
+        hiss(0,.067,.38,2900,.96); tone(.001,.066,.112,610,390,.001,4,2.45,1.12);
+        tone(.013,.35,.061,1970,526,.026,2.5);
+        tone(.04,.105,.168,1047,1052,.004,1.65,2,.25);
+        tone(.169,.16,.173,1397,1404,.004,1.74,2,.27);
+        break;
+      case 'blast':
+        hiss(0,.081,.55,2480,.66,.001,4.3);
+        tone(.002,.33,.32,178,45,.003,3.9,1.3,.73);
+        hiss(.009,.54,.75,357,.51,.018,3.25);
+        tone(.046,.48,.15,85,34,.016,3.7);
+        hiss(.13,.56,.27,610,.66,.04,3.4);
+        for (let i=0;i<4;i++) hiss(.094+i*.061,.114,.16-i*.023,3130-i*393,1.45);
+        break;
       case 'flame':
-        hiss(0,.63,.65,420,.54,.032,2.1); hiss(.017,.54,.26,2060,.6,.063,2.2);
-        tone(0,.37,.166,105,41,.014,3,1.5,1.6);
+        hiss(0,.63,.61,420,.54,.032,2.1); hiss(.017,.54,.24,2060,.6,.063,2.2);
+        tone(0,.37,.16,105,41,.014,3,1.5,1.6);
+        hiss(.002,.081,.21,2660,.91);
+        break;
+      case 'ignite':
+        hiss(0,.31,.37,740,.51,.014,2.5);
+        hiss(.02,.32,.21,2440,.89,.018,2.2);
+        for (const t of [.012,.076,.119,.211]) hiss(t,.039,.24,3750-t*5000,1.27,.001,4);
         break;
       case 'death':
         hiss(0,.32,.39,415); tone(.005,.23,.21,153,38,.004,3.5,1.3,.66);
