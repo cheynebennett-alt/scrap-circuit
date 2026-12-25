@@ -31,6 +31,7 @@ const stats = {
 const SHAMBLE_RATIO=.75, RUNNER_SPEED=96;
 const isRunner=u=>u.kind==='scout';
 const RETREAT_CYCLE=2.5;
+const TURNING_CLEARANCE=CELL+34; // Leave one tile beyond an ordinary bite.
 const retreatDuration={heavy:.66,scout:.18,flame:.34};
 const zombieSpeed=kind=>kind==='scout'?RUNNER_SPEED:stats[kind][3]*SHAMBLE_RATIO;
 // Each star adds 10% of the base, regardless of how it was earned.
@@ -375,6 +376,7 @@ class Battle {
     // Keep weapon variance independent from class rolls, map layout and radio calls.
     this.combatRoll=rng(seed^0x3d293c7a);this.combatRoll();
     this.gearRoll=rng(seed^0xd8344b71);this.gearRoll();this.gearRoll();
+    this.ammoRoll=rng(seed^0x17b4e291);this.ammoRoll();
     this.evolution=rng(seed^0x72a3fd11);
     this.classRoll=rng(seed^0x7ac62435);this.classRoll();
     this.hordeRoll=rng(seed^0x5ed12481);
@@ -388,7 +390,7 @@ class Battle {
     this.uid=0;this.units=[];this.gas=[];this.packs=[];this.pools=[];this.traps=[];this.events=[];
     this.grenades=[];this.stats={mercSignatures:0,zombieSignatures:0,eliteSignatures:0,plagues:0,smashes:0,sprints:0,rends:0,weakShots:0,grenades:0,traps:0,spreads:0,ignited:0,backup:0,
       arcs:0,pounces:0,cinders:0,hacks:0,howls:0,frosts:0,shatters:0,steam:0,heals:0,blocks:0,ricochets:0,dashes:0,
-      packShots:0,packCasts:0,masteries:0,mechs:0,mechsDestroyed:0,packsConsumed:0};
+      packShots:0,packCasts:0,penetrations:0,masteries:0,mechs:0,mechsDestroyed:0,packsConsumed:0};
     this.converted=0;this.bitten=0;this.recovered=0;this.absorbed=0;this.dead=0;this.breaches=0;
     this.mutation=null;this.jams=0;this.surge=0;this.mark=null;this.stance='hunt';this.cool={rally:0,surge:0,bloom:12};this.startRadius=109+this.tier.cloud*8;
     const group=this.f.floor.filter(p=>p.x>110&&p.y>110&&p.x<this.f.W-110&&p.y<this.f.H-110);
@@ -511,6 +513,8 @@ class Battle {
       this.event('wreck',u,{rank:u.star,n:drops.length});return;
     }
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
+    // A bite or hazard can land after refresh(), before the next merc moves.
+    this.turning.push(u);
     const drop={...pos(u),ready:this.time+SALVAGE_DELAY,life:44};
     if(u.mechGear){
       // Recover the carrier's current rank once, even after several shares,
@@ -959,17 +963,59 @@ class Battle {
     this.stats.grenades++;this.event('grenade',p,{r:24,color:'#ff6542'});
     return true;
   }
+  // Incubating mercs are hazards, never targets. Ordinary nearest() deliberately
+  // excludes them, so check their visibility separately, including for loot.
+  turningNear(p,radius=TURNING_CLEARANCE){
+    let nearest=null,best=radius*radius;
+    for(const v of this.turning){
+      if(!v.incubate||v.dead)continue;
+      const d=(p.x-v.x)**2+(p.y-v.y)**2;
+      if(d<best&&this.f.visible(p,v)){nearest=v;best=d}
+    }
+    return nearest;
+  }
+  avoidTurning(u,body,speed){
+    u.order='retreat';u.escape=null;u.loot=null;
+    // Short, unobstructed probes let a survivor escape diagonally or along
+    // a wall. Maximise separation from the entire cluster, not just one body.
+    const a=Math.atan2(u.y-body.y,u.x-body.x),gap=dist(u,body);
+    const reach=18,limit=TURNING_CLEARANCE+reach,step=speed*STEP;
+    let best=-Infinity,target=null;
+    for(const turn of [0,1,-1,2,-2,3,-3,4]){
+      const angle=a+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle);
+      if(u.avoidAngle!=null&&Math.cos(angle-u.avoidAngle)<-.5)continue;
+      const p={x:u.x+reach*dx,y:u.y+reach*dy};
+      if(!this.f.visible(u,p,10))continue;
+      const other=this.turningNear(p,limit);
+      const distance=other?dist(p,other):limit;
+      if(distance<=gap)continue;
+      // A probe can look safe beyond the centre of a ring of bodies.
+      // Hold there rather than oscillating between equally unsafe steps.
+      if(this.turning.length>1&&this.turningNear({x:u.x+step*dx,y:u.y+step*dy},gap))continue;
+      const danger=this.nearest(p,this.zeds,(z,d)=>d<limit&&this.f.visible(p,z));
+      let score=distance+Math.min(limit,danger.d)*.85;
+      if(this.gas.some(g=>dist(p,g)<g.radius&&this.f.visible(p,g))){
+        if(!this.gas.some(g=>dist(u,g)<g.radius&&this.f.visible(u,g)))continue;
+        score-=200;
+      }
+      if(score>best){best=score;target=p}
+    }
+    if(target){
+      u.avoidAngle=Math.atan2(target.y-u.y,target.x-u.x);
+      this.walk(u,target,speed);
+    }
+  }
   // Reserve each safe drop for one reachable survivor. Reassess ownership as danger moves.
   assign(){
     for(let m of this.mercs)m.loot=null;
     const f=this.f;
     const threatened=(point,r)=>this.nearest(point,this.zeds,(z,d)=>d<r&&f.visible(point,z)).hit;
     for(let p of this.packs){
-      if(p.used||p.life<=0)continue;
+      if(p.used||p.life<=0||this.turningNear(p))continue;
       const unsafe=threatened(p,76)||this.gas.some(g=>dist(p,g)<g.radius&&f.visible(g,p));
       let costs=f.field(f.cell(p)),best=null,score=Infinity;
       for(let m of this.mercs){
-        if(m.boss||m.entry||m.loot||m.incubate)continue;
+        if(m.boss||m.entry||m.loot||m.incubate||this.turningNear(m))continue;
         if(!shielded(m)&&(unsafe||threatened(m,75)))continue;
         let v=costs[f.cell(m)]*48+dist(p,m)*.2-(p.collector===m.id?96:0);
         if(v<score){best=m;score=v}
@@ -995,9 +1041,15 @@ class Battle {
     }
     let angle=Math.atan2(p.y-u.y,p.x-u.x),s=Math.min(speed*STEP,dist(p,u));
     let dx=Math.cos(angle)*s,dy=Math.sin(angle)*s;
+    const x=f.clear(u.x+dx,u.y)?u.x+dx:u.x;
+    const y=f.clear(x,u.y+dy)?u.y+dy:u.y;
+    // A safe goal can still have a hazardous route. Wait at the perimeter
+    // instead of following the next waypoint through an imminent conversion.
+    if(u.team==='merc'&&!u.boss&&this.turning.length&&this.turningNear({x,y})&&!this.turningNear(u)){
+      u.order='guard';u.loot=null;return;
+    }
     if(!u.firing)u.angle=angle;
-    if(f.clear(u.x+dx,u.y))u.x+=dx;
-    if(f.clear(u.x,u.y+dy))u.y+=dy;
+    u.x=x;u.y=y;
     u.moving=true;
   }
   retreat(u,z,speed){
@@ -1021,6 +1073,12 @@ class Battle {
     for(const len of [ranked(m,39,49),ranked(m,26,34),14])for(const turn of [0,.65,-.65,1.14,-1.14]){
       const p={x:m.x+Math.cos(a+turn)*len,y:m.y+Math.sin(a+turn)*len};
       if(!this.f.visible(m,p,10)||this.gas.some(g=>dist(g,p)<g.radius&&this.f.visible(g,p)))continue;
+      if(this.turning.some(v=>{
+        if(!v.incubate||v.dead)return false;
+        const dx=p.x-m.x,dy=p.y-m.y,k=clamp(((v.x-m.x)*dx+(v.y-m.y)*dy)/(len*len),0,1);
+        const q={x:m.x+k*dx,y:m.y+k*dy};
+        return dist(q,v)<TURNING_CLEARANCE&&this.f.visible(q,v);
+      }))continue;
       this.event('dash',m,{tx:p.x,ty:p.y});
       this.stats.dashes++;m.dashCD=interval(m,recharge(6,m.skills.dash||1));m.x=p.x;m.y=p.y;m.escape=null;m.moving=true;
       return true;
@@ -1037,12 +1095,16 @@ class Battle {
     if(u.chill>0)sp*=.55;
     if(u.slow>0)sp*=.42;
     const salvageSpeed=sp*(1.25+ranked(u,genePower(skill.command,.5),.85));
+    const turning=this.turningNear(u);
+    if(!turning)u.avoidAngle=null;
+    if(u.loot&&this.turningNear(u.loot))u.loot=null;
     if(u.kind==='flame')range+=ranked(u,genePower(skill.bellows,15),26);
     if(shielded(u)){
       // The entry animation uses a reserved tile. It already counts toward
       // these three seconds, and a pack on the tile is immediately usable.
       if(!u.entry){
-        if(u.loot&&!u.loot.used){
+        if(turning)this.avoidTurning(u,turning,sp);
+        else if(u.loot&&!u.loot.used){
           u.order='salvage';this.walk(u,u.loot,salvageSpeed);
         }else if(z&&near.d<94&&this.f.visible(u,z)){
           u.order='retreat';this.retreat(u,z,sp);
@@ -1062,7 +1124,9 @@ class Battle {
     }
     let target=this.nearest(u,this.zeds,(v,d)=>d<range&&this.f.visible(u,v)).hit;
     const danger=!target&&this.gas.find(g=>g.residue&&dist(u,g)<=g.radius&&this.f.visible(u,g));
-    if(danger){
+    if(turning){
+      this.avoidTurning(u,turning,sp);
+    }else if(danger){
       u.order='retreat';this.retreat(u,danger,sp);
     }else if(z&&near.d<94&&this.f.visible(u,z)){
       u.order='retreat';
@@ -1131,6 +1195,7 @@ class Battle {
               this.hit(next,power*.55,u);
             }
           }
+          if(u.gear)ammoHits(this,u,target,power);
         }
         this.signature(u,target);
       }
@@ -1140,11 +1205,12 @@ class Battle {
   rollPack(p){
     p.weapon??=weaponKeys[Math.floor(this.gearRoll()*weaponKeys.length)];
     p.ability??=abilityKeys[Math.floor(this.gearRoll()*abilityKeys.length)];
+    p.ammo??=this.ammoRoll()<.5?'penetration':'ricochet';
     return p;
   }
   collectPack(u){
-    if(u.team!=='merc'||u.boss||u.dead||u.incubate)return;
-    for(let p of this.packs)if(!p.used&&p.life>0&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)){
+    if(u.team!=='merc'||u.boss||u.dead||u.incubate||this.turningNear(u))return;
+    for(let p of this.packs)if(!p.used&&p.life>0&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)&&!this.turningNear(p)){
       p.used=true;this.promote(u,p.rank);this.recovered++;addItem(u,this.rollPack(p));
       const w=packWeapons[p.weapon],a=packAbilities[p.ability];
       this.event('pickup',u,{color:p.mechPack?GOLD:w.color,r:15,mechPack:!!p.mechPack,rank:p.rank,
@@ -1269,15 +1335,16 @@ class Battle {
     const drops=sites.map((p,i)=>this.rollPack({
       ...pos(p),mechPack:true,rank:base+Number(i<extra),life:44,ready:this.time+SALVAGE_DELAY,
       launch:n>1?{...pos(u),time:this.time,duration:.85+i*.08}:null,
-      inherited:{gear:0,weapons:{},abilities:{}}
+      inherited:{gear:0,weapons:{},abilities:{},ammo:{}}
     }));
     // Keep each original pair together, including duplicate stacks. Award
     // stars just once via the split above, never via the original pack.
-    u.cargo.forEach(({weapon,ability},i)=>{
+    u.cargo.forEach(({weapon,ability,ammo},i)=>{
       const kit=drops[i%n].inherited;
       kit.gear++;
       kit.weapons[weapon]=(kit.weapons[weapon]||0)+1;
       kit.abilities[ability]=(kit.abilities[ability]||0)+1;
+      kit.ammo[ammo]=(kit.ammo[ammo]||0)+1;
     });
     return drops;
   }
@@ -1290,7 +1357,7 @@ class Battle {
     this.packs=this.packs.filter(p=>{
       if(p.used||p.life<=0)return false;
       if(p.mechPack)return true;
-      p.used=true;packs.push(this.rollPack({...pos(p),rank:p.rank,weapon:p.weapon,ability:p.ability}));
+      p.used=true;packs.push(this.rollPack({...pos(p),rank:p.rank,weapon:p.weapon,ability:p.ability,ammo:p.ammo}));
       return false;
     });
     const rank=packs.reduce((sum,p)=>sum+p.rank,0);
@@ -1299,7 +1366,7 @@ class Battle {
     const star=this.wave+rank,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
-    u.cargo=packs.map(({weapon,ability})=>({weapon,ability}));
+    u.cargo=packs.map(({weapon,ability,ammo})=>({weapon,ability,ammo}));
     for(const p of packs)addItem(u,p);
     this.stats.mechs++;this.stats.packsConsumed+=packs.length;
     this.event('mech',u,{n:packs.length,packs,rank});
@@ -1324,7 +1391,9 @@ class Battle {
       for(const barrel of [-1,1]){
         u.angle=Math.atan2(z.y-u.y,z.x-u.x);u.barrel=barrel;
         this.event('heavy',u,{tx:z.x,ty:z.y,boss:true,scale:u.scale,barrel,angle:u.angle});
-        this.hit(z,12*u.scale*(1-u.weak),u);
+        const damage=12*u.scale*(1-u.weak);
+        this.hit(z,damage,u);
+        if(u.gear)ammoHits(this,u,z,damage);
         if(u.dead)return;
         if(z.dead){z=target();if(!z)return}
       }
@@ -1540,18 +1609,56 @@ const packAbilities={
 };
 const weaponKeys=Object.keys(packWeapons),abilityKeys=Object.keys(packAbilities);
 const itemPower=copies=>1+.25*(copies-1);
+const ammoTypes={
+  penetration:{name:'Penetration',icon:'pierce',color:'#6fe4ff',factor:.5,range:110},
+  ricochet:{name:'Ricochet',icon:'ricochet',color:'#ffbf48',factor:.4,range:90}
+};
+const ammoPower=(type,copies)=>Math.min(1,ammoTypes[type].factor*itemPower(copies));
+// One pass-through and one bounce at most. Use the original shot's power
+// for both, even when a kill awards stars or the first impact is lethal.
+function ammoHits(b,u,first,damage){
+  if(!canAct(u)||u.team!=='merc'||b.zeds.length<2)return;
+  const {penetration,ricochet}=u.ammo;
+  let origin=first;
+  if(penetration){
+    const dx=first.x-u.x,dy=first.y-u.y,len=Math.hypot(dx,dy);
+    // A narrow corridor along the shot stops distant sideways hits.
+    const hit=len>0&&b.nearest(first,b.zeds,(v,d)=>{
+      if(d>area(u,ammoTypes.penetration.range))return false;
+      const x=v.x-first.x,y=v.y-first.y;
+      return dx*x+dy*y>0&&Math.abs(dx*y-dy*x)<=14*len&&
+        b.f.visible(first,v)&&b.f.visible(u,v);
+    }).hit;
+    if(hit){
+      b.stats.penetrations++;
+      b.event('penetration',first,{tx:hit.x,ty:hit.y});
+      b.hit(hit,damage*ammoPower('penetration',penetration),u);
+      origin=hit;
+    }
+  }
+  if(ricochet&&canAct(u)){
+    const next=b.nearest(origin,b.zeds,(v,d)=>v!==first&&d<=area(u,ammoTypes.ricochet.range)&&b.f.visible(origin,v)).hit;
+    if(next){
+      b.stats.ricochets++;
+      b.event('ricochet',origin,{tx:next.x,ty:next.y,ammo:true});
+      b.hit(next,damage*ammoPower('ricochet',ricochet),u);
+    }
+  }
+}
 function clearKit(u){
   u.weapons={};u.abilities={};u.gearCD={};u.masteryCD=[0,0];
+  u.ammo={};u.lastAmmo=null;
   u.gear=0;u.lastWeapon=u.lastAbility=null;u.mechGear=false;
 }
 // The normal pack format awards its displayed pair plus the inherited
 // stacks. Use one existing pair for the icon and copy only the remainder.
 function carriedGear(u){
   const weapon=u.lastWeapon,ability=u.lastAbility;
-  const weapons={...u.weapons},abilities={...u.abilities};
+  const weapons={...u.weapons},abilities={...u.abilities},ammo={...u.ammo};
   if(--weapons[weapon]===0)delete weapons[weapon];
   if(--abilities[ability]===0)delete abilities[ability];
-  return {weapon,ability,inherited:{gear:u.gear-1,weapons,abilities}};
+  if(--ammo[u.lastAmmo]===0)delete ammo[u.lastAmmo];
+  return {weapon,ability,ammo:u.lastAmmo,inherited:{gear:u.gear-1,weapons,abilities,ammo}};
 }
 function addCopies(u,map,id,copies){
   map[id]=(map[id]||0)+copies;
@@ -1560,6 +1667,7 @@ function addCopies(u,map,id,copies){
 }
 function addItem(u,p){
   u.gear++;u.lastWeapon=p.weapon;u.lastAbility=p.ability;
+  u.lastAmmo=p.ammo;u.ammo[p.ammo]=(u.ammo[p.ammo]||0)+1;
   addCopies(u,u.weapons,p.weapon,1);
   addCopies(u,u.abilities,p.ability,1);
   if(p.mechPack)u.mechGear=true;
@@ -1568,6 +1676,7 @@ function addItem(u,p){
     u.gear+=p.inherited.gear;
     for(const id in p.inherited.weapons)addCopies(u,u.weapons,id,p.inherited.weapons[id]);
     for(const id in p.inherited.abilities)addCopies(u,u.abilities,id,p.inherited.abilities[id]);
+    for(const id in p.inherited.ammo)u.ammo[id]=(u.ammo[id]||0)+p.inherited.ammo[id];
   }
 }
 function canAct(u){
@@ -1587,8 +1696,10 @@ function useGear(b,u){
     if(!z)continue;
     if(id==='laser')for(const v of b.zeds)if(v.hp>z.hp&&sight(u,v,w.range))z=v;
     const power=strength(u.star)*itemPower(u.weapons[id])*(1-u.weak);
+    let impact=0;
     const fire=(v,value,from=u)=>{
       if(!canAct(u)||!canAct(v))return;
+      if(v===z)impact=value*power;
       effect('packShot',id,w,v,from);b.hit(v,value*power,u);
     };
     u.gearCD[id]=interval(u,w.seconds);b.stats.packShots++;
@@ -1606,6 +1717,8 @@ function useGear(b,u){
     }else if(id==='mortar'){
       for(const v of b.zeds)if(sight(z,v,50))fire(v,9);
     }else fire(z,14);
+    // One upgrade chain per weapon discharge, not per pellet or splash hit.
+    if(impact)ammoHits(b,u,z,impact);
     if(!canAct(u))return;
   }
   for(const id in u.abilities){
@@ -1842,4 +1955,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

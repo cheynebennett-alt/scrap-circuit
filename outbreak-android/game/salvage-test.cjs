@@ -63,7 +63,7 @@ function wreck(roll){
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
   const drops=checkScatter(b,boss),p=drops.find(p=>p.inherited.gear);
-  assert.deepEqual(p.inherited,{gear:1,weapons:{[original.weapon]:1},abilities:{[original.ability]:1}});
+  assert.deepEqual(p.inherited,{gear:1,weapons:{[original.weapon]:1},abilities:{[original.ability]:1},ammo:{[original.ammo]:1}});
   b.units=[];b.refresh();b.events=[];
   return {b,p,drops,at};
 }

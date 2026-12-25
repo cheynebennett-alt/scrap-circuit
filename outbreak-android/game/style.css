@@ -332,6 +332,11 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .packPanel>p{padding:2px 0 10px}
 .gearList,.masteryPanel{margin:8px 0}
 .gearList{border-color:#685431}
+.ammoList{display:grid;gap:4px;margin:3px 0 8px}
+.ammoMod{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;padding:5px 8px;color:var(--ink);background:#071113;border-left:2px solid currentColor}
+.ammoMod i{flex:none;font-size:16px}
+.ammoMod b{font:17px/1.15 Bar,sans-serif;letter-spacing:.2px}
+.ammoMod small{margin-left:auto;font:11px/1.25 DM,monospace;color:#e4efee}
 .kitTitle,.upgradeInfo{display:flex;gap:3px 8px;align-items:center;flex-wrap:wrap}
 .kitTitle{padding:8px 0;font:17px Bar,sans-serif;text-transform:uppercase;color:#ffbf60;letter-spacing:.35px}
 .kitTitle small,.upgradeInfo small{margin-left:auto}

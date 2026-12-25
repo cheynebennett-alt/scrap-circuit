@@ -40,6 +40,8 @@ for(const star of [0,200]){
   assert.equal(m.star,1);assert.equal(m.gear,1);
   const p=defeat(b,m),next=b.spawn(p,2);
   b.time=p.ready;b.collectPack(next);
+  assert.ok(!p.used&&m.incubate>0);
+  b.turn(m);b.refresh();b.collectPack(next);
   assert.ok(p.mechPack);assert.equal(next.star,1);assert.equal(next.gear,1);
   assert.deepEqual(next.weapons,{[share.weapon]:1});
   assert.deepEqual(next.abilities,{[share.ability]:1});

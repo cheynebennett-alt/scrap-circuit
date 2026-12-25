@@ -152,7 +152,8 @@ function intel(k,name,color,desc){
 }
 const portraitCanvas='<canvas width="156" height="156" aria-hidden="true"></canvas>';
 const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs ordinary gear packs on landing and equips their weapons and abilities alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. When it falls, five gold packs scatter across the map. They split the final stars and all absorbed gear. Each also contains a new weapon and ability. Only mercs can collect them. Tap Mercs to see where they landed.';
-const gearBrief='Fresh packs roll a weapon and an ability. Each item recharges separately. Duplicates add 25% of base power. A merc carrying mech gear drops their full star level and all collected gear in one merc-only pack when defeated. The next merc keeps their own class and adds the recovered stars and gear.';
+const gearBrief='Fresh packs roll a weapon, an ability and one ammo upgrade. Weapons and abilities recharge separately. Duplicates add 25% of base power. A fallen mech gear carrier leaves their full star level, equipment and ammo upgrades in one merc-only pack.';
+const ammoBrief='Each fresh pack adds one of two equally likely upgrades. Penetration hits a zombie behind the target for 50% damage. Ricochet bounces to a nearby zombie for 40%. With both, the shot can pierce and then bounce. Duplicates raise each extra hit up to 100% of shot damage. Upgrades apply to gunfire, pack weapons and mech cannons.';
 const masteryBrief='At 3★ and 7★ each class unlocks a new mastery. Both can fire alongside its signature. Masteries trigger automatically with an enemy in sight and an ally or second enemy nearby.';
 const mechGuide=()=>'<article class="mechGuide">'+portraitCanvas+'<small>Lockdown · Boss</small><strong>Siege Mech</strong><p>'+mechBrief+'</p></article>';
 const classOrder=['heavy','scout','grenadier','medic','rifle','sniper','flame'];
@@ -187,6 +188,8 @@ function guide(part='basics'){
     ['Deploy the cloud','Aim for as many green rings as possible. Every 0.2s for four seconds, the opening cloud takes 100% of each exposed merc’s maximum HP, regardless of stars or armour. Walls, closed doors and spawn shields block it.'],
     ['Wear them down','Gas and bites drain HP. Mercs keep fighting until their HP runs out. At zero they drop gear and start turning. Five seconds later they join your horde. Turn every merc to win.'],
     ['Gold packs',gearBrief],
+    ['Ammo upgrades',ammoBrief],
+    ['Turning teammates','Mercs back away from visible teammates during the five-second turn. They avoid nearby loot until the danger passes and keep firing at active zombies.'],
     ['Scout the gear','Look for a weapon symbol above a coloured ability strip. A small case beside a fighter’s stars means it has extra gear. Tap Mercs to inspect unclaimed packs and armed fighters.'],
     ['Class masteries',masteryBrief],
     ['Combat stars','Each star adds 10% of base damage, attack rate, class power and size. Health grows with damage and attack rate together. Each class gains a different amount. A 100★ Rifleman has 12,100 HP.'],
@@ -234,7 +237,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v115','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v116','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -249,7 +252,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v115','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v116','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -413,12 +416,20 @@ function gearItem(id,u){
   const time=u?secondsLeft(interval(u,entry.seconds)):secondsLeft(entry.seconds)+' base';
   return upgradeCard(itemIcons[id]||'crate',entry,weapon?'Weapon':'Ability',triggerState(u,u?.gearCD?.[id]||0),time,extra);
 }
+function ammoList(counts){
+  if(!counts)return '';
+  const badges=Object.entries(counts).map(([id,n])=>{
+    const a=ammoTypes[id];
+    return '<div class="ammoMod" style="--ink:'+a.color+'">'+icon(a.icon)+'<b>'+stackLabel(a.name,n)+'</b><small>'+showPercent(ammoPower(id,n))+' hit</small></div>';
+  }).join('');
+  return badges?'<div class="ammoList">'+badges+'</div>':'';
+}
 function equippedGear(u){
   if(!u.gear||u.team!=='merc')return '';
   const items=Object.keys({...u.weapons,...u.abilities});
   if(!items.length)return '';
   return '<div class="gearList"><div class="kitTitle">'+icon('crate')+'Equipped gear<small>'+packLabel(u.gear)+'</small></div>'+
-    '<p class="baseNote">Base effects shown. Cooldowns include star bonuses.</p>'+
+    ammoList(u.ammo)+'<p class="baseNote">Base effects shown. Cooldowns include star bonuses.</p>'+
     items.map(id=>gearItem(id,u)).join('')+'</div>';
 }
 function gearPanel(title,subheading,content){
@@ -427,18 +438,18 @@ function gearPanel(title,subheading,content){
 }
 function packCatalogue(){
   const ids=Object.keys({...packWeapons,...packAbilities});
-  return gearPanel('Gold pack guide',Object.keys(packWeapons).length+' weapons · '+Object.keys(packAbilities).length+' abilities',
-    '<p>'+gearBrief+'</p>'+ids.map(id=>gearItem(id)).join(''));
+  return gearPanel('Gold pack guide',Object.keys(packWeapons).length+' weapons · '+Object.keys(packAbilities).length+' abilities · 2 ammo upgrades',
+    '<p>'+gearBrief+'</p>'+ammoList({penetration:1,ricochet:1})+'<p>'+ammoBrief+'</p>'+ids.map(id=>gearItem(id)).join(''));
 }
 function inheritedItems(kit,recovered=false){
   if(!kit?.gear)return '';
   const list=(items,table)=>Object.entries(items).map(([id,n])=>tag(itemIcons[id],stackLabel(table[id].name,n),table[id].color)).join('');
   return '<div class="salvageKit"><div class="kitTitle">'+(recovered?'Recovered':'Inherited')+' gear<small>'+packLabel(kit.gear)+'</small></div>'+
-    '<div class="traitList">'+list(kit.weapons,packWeapons)+'</div><div class="traitList">'+list(kit.abilities,packAbilities)+'</div></div>'+
-    (recovered?'':'<div class="kitTitle">New random pair</div>');
+    '<div class="traitList">'+list(kit.weapons,packWeapons)+'</div><div class="traitList">'+list(kit.abilities,packAbilities)+'</div>'+ammoList(kit.ammo)+'</div>'+
+    (recovered?'':'<div class="kitTitle">New gear</div>');
 }
 function packContents(p){
-  if(!p.carrierId)return inheritedItems(p.inherited)+gearItem(p.weapon)+gearItem(p.ability);
+  if(!p.carrierId)return inheritedItems(p.inherited)+ammoList(p.ammo?{[p.ammo]:1}:null)+gearItem(p.weapon)+gearItem(p.ability);
   // Show all stacks together, including the icon pair, using pickup rules.
   const kit={};clearKit(kit);addItem(kit,p);
   return inheritedItems(kit,true);
@@ -449,7 +460,7 @@ function unclaimedPacks(){
   const drops=packs.map(p=>{
     const x=clamp(Math.floor(p.x*3/b.f.W),0,2),y=clamp(Math.floor(p.y*3/b.f.H),0,2);
     const zone=['Top left','Top','Top right','Left','Centre','Right','Bottom left','Bottom','Bottom right'][y*3+x];
-    const state=p.ready>b.time?'Opens in '+secondsLeft(p.ready-b.time):'Expires in '+secondsLeft(p.life);
+    const state=b.turningNear(p)?'Unsafe · turning nearby':p.ready>b.time?'Opens in '+secondsLeft(p.ready-b.time):'Expires in '+secondsLeft(p.life);
     const badge=p.mechPack?'<div class="mechLoot">'+icon('mech')+(p.carrierId?'Mech gear':'Mech pack')+' · Mercs only</div>':'';
     return '<div class="floorPack">'+badge+'<div class="kitTitle"><span class="packLocation" aria-hidden="true" style="--x:'+x+';--y:'+y+'"></span>'+
       zone+' · +'+p.rank+'★<small>'+state+'</small></div>'+packContents(p)+'</div>';
@@ -487,7 +498,7 @@ function inspectMercs(focusBoss=false){
   if(b.pendingWave?.remaining)html+='<p class="orange">Wave '+b.wave+' · '+b.pendingWave.remaining+' reinforcements waiting for space.</p>';
   html+=unclaimedPacks();
   if(!units[0]?.boss)html+=targets.size?'<p><b>'+targets.size+' in the cloud</b> · Targets appear first. Tap a merc to see its zombie power.</p>':
-    '<p>Tap a merc to inspect equipment, class skills and zombie form. Each pack adds a weapon and an ability until the merc turns.</p>';
+    '<p>Tap a merc to inspect weapons, ammo upgrades, class skills and zombie form. Mercs wait for nearby teammates to finish turning before collecting gear.</p>';
   if(!units.length)html+='<div class="row"><strong>No active mercs</strong></div>';
   for(const u of units){
     if(u.boss){html+=mechRow(u,focusBoss&&u===units[0]);continue}
@@ -609,7 +620,7 @@ function summary(){
     ['curse','weakShots','Weak shots','medic'],['reach','rends','Rends','sniper'],
     ['arc','arcs','Volt strikes'],['shatter','shatters','Shatters'],['frost','frosts','Frost bites'],['steam','steam','Steam bursts'],
     ['spring','pounces','Pounces'],['howl','howls','Howls'],['cinder','cinders','Cinder bursts'],['scrap','hacks','Sabotages'],
-    ['medic','heals','Medic heals'],['shield','blocks','Blocks'],['ricochet','ricochets','Ricochets'],['dash','dashes','Dashes']
+    ['medic','heals','Medic heals'],['shield','blocks','Blocks'],['pierce','penetrations','Penetrations'],['ricochet','ricochets','Ricochets'],['dash','dashes','Dashes']
   ].filter(([,key])=>s[key]);
   if(highlights.length||s.traps+s.grenades+s.ignited+s.backup){
     const counts=highlights.map(([k,key,label,kind])=>'<div style="--ink:'+(roles[kind]?.color||(traits[k]||specialties[k]||['',ICE])[1])+'">'+icon(k)+'<span>'+label+'</span><b>'+s[key]+'</b></div>').join('');
@@ -629,7 +640,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V115';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V116';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');

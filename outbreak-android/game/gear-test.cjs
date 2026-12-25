@@ -39,7 +39,9 @@ function give(b,u,weapon,ability,rank=1){
   b.hurtMerc(u,200);const p=b.packs[0];
   assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
   b.collectPack(m);assert.equal(m.gear,0);
-  b.time=p.ready;b.collectPack(m);assert.equal(m.gear,1);
+  b.time=p.ready;b.collectPack(m);assert.equal(m.gear,0);
+  assert.ok(!p.used && u.incubate>0,'Wait while the pack is beside a turning merc');
+  b.turn(u);b.refresh();b.collectPack(m);assert.equal(m.gear,1);
   assert.equal(m.weapons[p.weapon],1);assert.equal(m.abilities[p.ability],1);
 }
 for(const weapon of weapons)for(const ability of powers){

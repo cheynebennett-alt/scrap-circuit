@@ -91,5 +91,8 @@ require('./gear-test.cjs');
 require('./mastery-test.cjs');
 require('./salvage-test.cjs');
 require('./relay-test.cjs');
+require('./ammo-test.cjs');
+require('./ballistics-test.cjs');
+require('./avoidance-test.cjs');
 
 require('./incendiary-test.cjs');

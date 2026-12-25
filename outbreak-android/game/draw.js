@@ -1,7 +1,7 @@
 const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
-  arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,dash:.5,frost:.34,
+  arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
   signature:.62,chain:.98,mech:1.18,wreck:.85,claw:.23,
@@ -499,6 +499,14 @@ class View{
           stroke(e.bolt,'#529cff',7-a*3);
           stroke(e.bolt,'#dffbff',2.8);
           disk(end,6,'#efffff','#77aeff',3);break;
+        case 'penetration':{
+          const tip=Math.min(l,9+l*a*1.5);
+          line(-5,0,l,0,'#149ac178',9);
+          line(-5,0,l,0,'#6fe4ff',3);
+          line(Math.max(-5,tip-25),0,tip,0,'#efffff',3.5);
+          for(const d of [-1,1])line(tip-7,5*d,tip,0,'#affaff',2);
+          break;
+        }
         case 'ricochet':
           line(0,0,l,0,'#ff9b2969',9);
           line(0,0,l,0,'#ffbe40',3.8);
