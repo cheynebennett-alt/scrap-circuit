@@ -20,8 +20,8 @@ const drawActor = (() => {
   const guns={rifle:25,heavy:26,sniper:33,flame:24,scout:19,grenadier:26,medic:21};
   const giantDensity=6, giantSide=128*giantDensity;
   let giantCtx;
-  function paint(key, x,y,w,h, fn){
-    let a=art.get(key);
+  function paint(key, x,y,w,h, fn,cache=art){
+    let a=cache.get(key);
     if(a) return a;
     function raster(density){
       const sheet=document.createElement('canvas');
@@ -45,16 +45,126 @@ const drawActor = (() => {
       if(ctx===giantCtx&&!enlarged)enlarged=raster(giantDensity);
       ctx.drawImage(ctx===giantCtx?enlarged:normal,x+ox,y+oy,w,h);
     };
-    art.set(key,a);return a
+    cache.set(key,a);return a
   }
-  function make(kind,z){
-    const key=(z?'z':'m')+kind;
+  // A shared path has only a handful of distinct appearances. Paint each
+  // once. A weak reference per fighter avoids rescanning its DNA every frame.
+  // Keep these combinations separate from the permanent class sprite atlas.
+  const looks=new WeakMap(), variants=new Map();
+  const grafts=new Map(), dye={blood:'#ff5f73',unholy:'#a2ff37',frost:'#70d7ff'};
+  function graft(u){
+    const genes=u.evolutions,bonus=u.hordeBonus;
+    if(!genes&&!bonus)return null;
+    const cached=looks.get(u);
+    if(cached&&cached.genes===genes&&cached.through===u.evolvedThrough&&cached.bonus===bonus)return cached.look;
+    const n=schoolLedger(u);
+    const key=[n.blood,n.unholy,n.frost,bonus,...Object.keys(genes||{}).sort()].join('/');
+    let look=variants.get(key);
+    if(look===undefined){
+      if(variants.size>=40){variants.clear();grafts.clear()}
+      look=null;
+      if(n.blood+n.unholy+n.frost){
+        const main=n.blood>=n.unholy&&n.blood>=n.frost?'blood':n.unholy>=n.frost?'unholy':'frost';
+        const layer=(id,x,y,w,h,fn)=>paint('graft'+id+key,x,y,w,h,fn,grafts);
+        const e=genes||{};
+        // Swollen spore chimneys along the spine. A new mutation can
+        // sprout a vent, an acid sac, a rattle or a hooked feeler.
+        const spine=n.unholy&&layer('spore',-34,-23,32,46,(c,p,d)=>{
+          const power=Math.min(5,n.unholy);
+          c.translate(-.85*(power-1),0);
+          if(e.magnet)p('M-14 2Q-31 6 -25 16L-23 10L-20 16L-17 11L-20 8L-13 6','#caff36',1.5);
+          if(e.molt)p('M-8 5L-18 14L-25 11L-19 17L-13 16L-7 12Z','#61bf18',1.6);
+          if(e.dread)p('M-13 -1L-26 -6L-29 1L-26 7L-20 1L-23 -2L-12 6Z','#76c02a',1.5);
+          for(const s of [-1,1]){
+            c.save();c.scale(1,s);
+            p('M-6 4Q-10 19 -19 14L-15 7L-18 1L-10 -3Z','#296a24',1.7);
+            if(e.cloud||power>=2){
+              p('M-11 8L-20 19L-25 14L-16 3Z','#66bf27',1.6);
+              d(-22,16,3.9,'#b9ff27',1.4);d(-22,16,2.1,'#234e24');
+            }
+            d(-15,10,5,'#7cd11e',1.5);d(-14,9,2.6,'#d8ff3e');d(-14,8,1,'#ffffdf');
+            if(e.venom)p('M-14 9Q-20 15 -17 19Q-14 22 -13 18L-11 13Z','#deff3b',1.2);
+            if(e.specialist)d(-22,9,2.8,'#f1ff75',1.3);
+            c.restore();
+          }
+          if(e.burst)p('M-17 -6L-27 -10L-24 -4L-28 -2L-22 5L-24 9L-13 5Z','#e4ff3a',1.5);
+          d(-16,0,8,'#37892c',2);d(-17,-1,6,'#aeff27');d(-17,-2,3.8,'#edff73');
+          d(-19,-4,1.8,'#fffce6');
+          if(e.dread){d(-17,-1,3.3,ink);d(-18,-2,1.3,'#adff34')}
+          if(power>=3){d(-25,5,2.8,'#acff34',1.4);d(-26,-8,2,'#eeff67',1)}
+        });
+        // Veined crimson antlers and enamel ornaments hug the skull.
+        const crown=n.blood&&layer('blood',-24,-26,46,47,(c,p,d)=>{
+          const power=Math.min(5,n.blood);
+          c.save();c.translate(0,-.9*(power-1));
+          if(e.gift)p('M-7 -7L-16 -14L-17 -8L-12 -7L-17 -4L-8 -2Z','#f04769',1.5);
+          if(e.link)p('M-9 -9Q-19 -10 -21 -2Q-15 -7 -12 -4L-6 -7Z','#ff496a',1.3);
+          if(e.hide||power>=2)p('M-9 -3L-13 -8L-9 -14L-4 -11L2 -13L8 -11L11 -6L7 -3L3 -7L-1 -3Z','#a71947',1.6);
+          if(e.bone||power>=3)p('M-6 -6L-10 -17L-3 -13L1 -21L4 -12L10 -17L8 -7Z','#ffe0b7',1.4);
+          for(const s of [-1,1]){
+            c.save();c.scale(s,1);
+            p('M1 -7Q9 -9 11 -17Q14 -7 7 -4L3 -3Z','#ad193b',1.8);
+            p('M3 -7Q9 -8 11 -15Q11 -7 6 -6L4 -4Z','#ff6175');
+            p('M7 -9L11 -15L9 -10Z','#fff4cf');c.restore();
+          }
+          p('M-4 -8L0 -14L4 -8L1 -4L-2 -5Z','#f92450',1.4);
+          p('M-3 -8L0 -12L-1 -8L2 -8L0 -6Z','#ffc2ad');
+          if(e.vitality)p('M-5 -13Q-8 -20 0 -16Q7 -20 5 -13L0 -9Z','#ff305e',1.5);
+          if(e.mend)p('M-2 -16H1V-13H4V-10H1V-7H-2V-10H-5V-13H-2Z',bone,1.3);
+          c.restore();
+          if(e.hunger)p('M-4 4L0 9L5 11L11 8L8 13L2 14L-4 10Z','#eb2349',1.6);
+          if(e.leeching||power>=2){
+            p('M-3 4L1 5L1 11ZM6 5L10 4L8 12Z',bone,1.3);
+            d(8,13,1.9,'#ff2449',1);
+          }
+        });
+        // Blue crystal blades move with each arm, even during a bite.
+        const claw=n.frost&&layer('frost',-11,-12,44,27,(c,p,d)=>{
+          const power=Math.min(5,n.frost);
+          if(e.speed||power>=2)p('M8 1L-9 7L-3 8L-6 11L8 8L12 4Z','#3792ed',1.7);
+          if(e.echo)p('M4 9L-6 13L8 11L15 6Z','#afffff',1.2);
+          if(e.spines||power>=3)p('M2 2L2 11L7 7L12 13L13 5L19 9L18 2Z','#6eeeff',1.6);
+          p('M2 -4L11 -6L16 -3L14 5L8 8L2 5L0 0Z','#1742a1',1.8);
+          p('M2 -3L10 -5L13 -3L8 2L10 6L3 4Z','#349be8');
+          p('M2 -3L10 -5L4 -2L3 1Z','#dbfaff');
+          if(e.pack)p('M4 -2L10 -4L8 1L12 1L7 5L4 3L6 0Z','#b6faff',1);
+          if(e.fury)p('M2 -4L4 4M6 -5L8 3M10 -5L12 2',null,1.3,'#c9ffff');
+          c.translate(.7*(power-1),0);
+          p('M9 -3L16 -6L23 -4L18 -2L22 3L15 2L13 5Z','#2773d2',1.7);
+          p('M10 -3L16 -5L22 -4L15 -3L19 1L13 0L13 3Z','#8dfaff');
+          if(e.talons||power>=2)p('M14 -4L22 -8L29 -6L21 -4L16 -1L28 5L20 5L13 1Z','#aef8ff',1.5);
+          if(e.frostbite)d(17,0,3.2,'#dbffff',1.3);
+        });
+        const eyes=layer('eyes',-8,-6,25,23,(c,p,d)=>{
+          p('M-4 -2L3 0L2 3L-2 2ZM7 0L10 -2L10 1L7 3Z',dye[main],1.2);
+          d(0,.5,.85,bone);d(8.5,.4,.7,bone);
+          if(e.fangs)p('M0 5L4 5L2 13ZM8 5L11 5L10 12Z','#8cf7ff',1.2);
+          if(bonus){
+            const tint=dye[schoolOf(bonus)];
+            if(bonus==='rescue')p('M-6 0H-4V2H-2V4H-4V6H-6V4H-8V2H-6Z',tint,1);
+            else if(bonus==='overcharge')p('M-6 -1L-2 1L-5 3L-2 4L-7 8L-5 5L-8 3Z',tint,1);
+            else if(bonus==='winter')p('M-5 -1L-2 3L-5 8L-8 3Z',tint,1);
+            else if(bonus==='rush')p('M-8 0L-2 3L-8 6L-5 3Z',tint,1);
+            else if(bonus==='mist'){d(-5,1,2,tint,1);d(-3,4,2,tint,1);d(-6,6,1.6,tint,1)}
+            else p('M-5 -1Q1 7 -5 7Q-11 7 -5 -1Z',tint,1);
+            d(-5,2,.85,bone);
+          }
+        });
+        look={main,spine,crown,claw,eyes};
+      }
+      variants.set(key,look);
+    }
+    looks.set(u,{genes,bonus,through:u.evolvedThrough,look});
+    return look;
+  }
+  function make(kind,z,school){
+    const key=(z?'z':'m')+kind+(school||'');
     if(art.has(key))return art.get(key);
     const brute=kind==='heavy', sniper=kind==='sniper', fire=kind==='flame';
     const scout=kind==='scout', medic=kind==='medic', bomber=kind==='grenadier';
     const steel=fire?'#ff692d':sniper?'#77b4bf':brute?'#899eaf':medic?'#ddfff6':bomber?'#ffc02c':scout?'#46dafa':'#c1d2ce';
     const rim=fire?'#ffd483':sniper||scout?'#d4fbff':'#fff9df';
-    const skin=scout?'#edff34':fire?'#81fe66':brute?'#98da3e':sniper?'#83ffe5':medic?'#c5a2fb':bomber?'#e1e849':'#bded5c';
+    const skin=dye[school]||(scout?'#edff34':fire?'#81fe66':brute?'#98da3e':sniper?'#83ffe5':medic?'#c5a2fb':bomber?'#e1e849':'#bded5c');
     const boot=paint('boot'+z,-8,-5,16,10,(_,p)=>{
       p('M-6 -3L3 -3L6 -1V2L3 3H-6Z',z?'#477044':'#53626a',2.2);
       p('M1 -2H4L5 0H1Z',z?'#b4e568':'#bbc8bf')
@@ -619,7 +729,7 @@ const drawActor = (() => {
     const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=fieldBodyScale(u,trueSize);
-    const layers=u.boss?null:make(kind,z),tr=z&&u.traits;
+    const look=z&&graft(u), layers=u.boss?null:make(kind,z,look?.main),tr=z&&u.traits;
     const role=typeof roles==='undefined'?null:roles[kind], mutations=role?.mutations;
     // Composite oversized actors once at a fixed resolution. Opacity can
     // then be applied to the whole body without making its layers show
@@ -680,6 +790,7 @@ const drawActor = (() => {
       if(visibleTrait(tr,mutations,'thorns'))trait('thorns',tr.thorns)(g,-3*(u.flash||0),0);
       if(visibleTrait(tr,mutations,'cinder'))trait('cinder',tr.cinder)(g);
       if(visibleTrait(tr,mutations,'rupture'))trait('rupture',tr.rupture)(g,-Math.abs(walk),0);
+      if(look?.spine)look.spine(g);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
         g.rotate((witch?.48+.15*Math.sin(phase*.24+s):.22+walk*s*.4)-.58*fire);
@@ -687,6 +798,7 @@ const drawActor = (() => {
         layers.arm(g,swing,0);
         if(visibleTrait(tr,mutations,'reach'))trait('reach',tr.reach)(g,swing,0);
         if(visibleTrait(tr,mutations,'scrap'))trait('scrap',tr.scrap)(g,swing,0);
+        if(look?.claw)look.claw(g,swing,0);
         g.restore()
       }
     }
@@ -702,6 +814,7 @@ const drawActor = (() => {
       if(visibleTrait(tr,mutations,'regen'))trait('regen',tr.regen)(g);
       if(visibleTrait(tr,mutations,'arc'))trait('arc',tr.arc)(g);
     }
+    if(look){if(look.crown)look.crown(g);look.eyes(g)}
     g.restore();
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     if(!z&&!infected&&u.specs?.length){
@@ -752,7 +865,7 @@ const drawActor = (() => {
     g.strokeStyle=z?lime:amber;g.lineWidth=2;g.stroke();
     if(Math.cos(u.angle||0)<0)g.scale(-1,1);
     if(u.boss)mechArt().hull(g);
-    else{g.scale(1.28,1.28);make(u.kind,z).face(g)}
+    else{const look=z&&graft(u);g.scale(1.28,1.28);make(u.kind,z,look?.main).face(g);if(look)look.eyes(g)}
     g.restore();
   };
   // Anchor timers and indicators near the unit centre even in true size.

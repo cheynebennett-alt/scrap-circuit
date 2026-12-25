@@ -30,7 +30,7 @@ function duel(a,c,star,i,rewards=true,shared=false){
  assert.equal(m.kind,classes[a]);assert.equal(z.kind,classes[c]);
  assert.ok(!m.star&&!z.star,'Choose test stage 0-3, all fighters must start at 0');
  b.units=[m,z];b.promote(m,star);b.promote(z,star);b.hurtMerc(z,101*z.hp);b.turn(z);
- if(shared){clearOffers();assert.equal(b.evolutionPath.length,star)}
+ if(shared){clearOffers();assert.equal(b.evolutionPath.length,star?1+Math.floor(Math.log2(star)):0)}
  assert.equal(z.star,m.star);assert.equal(z.star,star);
  b.events=[];b.packs=[];b.refresh();b.started=true;z.protection=0;
  const k=i%4,D=i%5,flip=(i+Math.floor(i/20))%2===0?1:-1;
@@ -138,7 +138,7 @@ if(process.argv.includes('--veterans')){
 // deterministic stream. Keep all class traits and post-kill effects.
 const late=process.argv.includes('--shared-veterans')?[188,200]:[];
 const sharedScores=[];
-for(const rank of [...stars,50,100,...late]){
+for(const rank of [0,1,2,4,8,16,20,32,50,64,100,128,...late]){
   const tally={M:0,Z:0,D:0};
   classes.forEach((merc,a)=>classes.forEach((form,c)=>{
     for(let i=0;i<rounds;i++){

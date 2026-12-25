@@ -1,6 +1,6 @@
 // Exercise the shared evolutions through legal card offers and normal combat.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,mitigation,strength}=require('./sim.js');
+const {Battle,Field,STEP,mitigation,strength,evolutionStar,schoolOf}=require('./sim.js');
 const powers=['venom','bone','magnet','dread','gift','link','pack','molt','echo'];
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,actual+' should be '+expected);
 
@@ -35,6 +35,39 @@ function offer(id){
   }
   assert.fail('Never offered '+id);
 }
+// Drive the normal offer generator through each possible random bin.
+// No cards are injected. Only an actual offer can be accepted, ensuring
+// fourth ranks and repeated powers remain reachable with the new pacing.
+function samples(b){
+  const draw=b.pickRoll,options=[];
+  for(let i=0;i<32;i++){
+    b.pickRoll=()=>(i+.5)/32;
+    b.offer=null;b.prepareChoice();
+    assert.deepEqual(b.offer.ids.map(id=>schoolOf(id)),['blood','unholy','frost']);
+    options.push(b.offer);
+  }
+  b.pickRoll=draw;
+  return options;
+}
+function advance(b,z,id){
+  const threshold=evolutionStar(b.evolutionPath.length);
+  b.promoteZombie(z,threshold-z.star);
+  assert.equal(b.offer.star,threshold);
+  b.offer=samples(b).find(deal=>deal.ids.includes(id));
+  assert.ok(b.offer,'Missing '+id+' at '+threshold+'★');
+  assert.ok(b.chooseEvolution(id));
+  assert.equal(b.offer,null);
+}
+function stack(b,z,id,check=()=>{}){
+  // Same-school powers skip the next deal. Choose a filler at 4/16/64★
+  // and take ranks two, three and four at 8/32/128★.
+  for(let rank=2;rank<=4;rank++){
+    advance(b,z,id==='bone'?'vitality':'speed');
+    check();
+    advance(b,z,id);check();
+    assert.equal(z.evolutions[id],rank);
+  }
+}
 function bite(b,z,m){
   const before=m.hp;
   z.cd=0;b.zombie(z);z.cd=99;
@@ -55,20 +88,23 @@ const second=Math.round(1/STEP);
   }
 }
 {
-  // Each new ability stops appearing at four ranks. Continue drafting after
-  // the last capped card so a cap checked one draw too late is visible.
-  const b=arena(123),z=turn(b,216,240);
-  while(b.offer){
-    const ids=b.offer.ids;
-    assert.equal(new Set(ids).size,3);
-    for(const id of ids)if(powers.includes(id))assert.ok((z.evolutions[id]||0)<4,id+' offered beyond cap');
-    assert.ok(b.chooseEvolution(ids.find(id=>powers.includes(id))||ids[0]));
+  // Check the first eligible deal after a capped card has left the
+  // previous draw. The cap must be respected for every random roll.
+  for(const id of powers){
+    const {b,z}=offer(id);
+    stack(b,z,id);
+    advance(b,z,'leeching');
+    b.promoteZombie(z,256);
+    assert.equal(b.offer.star,512);
+    for(const deal of samples(b))assert.ok(!deal.ids.includes(id),id+' offered beyond rank 4');
+    assert.ok(b.chooseEvolution(b.offer.ids[0]));
+    if(id==='magnet'){
+      // At maximum pull range the essence is close enough but behind a wall.
+      assert.ok(!b.f.visible(z,{x:304,y:120}));
+      b.pools=[{x:304,y:120,ready:0,life:12,rank:1}];b.zombie(z);
+      assert.equal(b.absorbed,0);
+    }
   }
-  for(const id of powers)assert.equal(z.evolutions[id],4,id+' never reached rank 4');
-  // At maximum pull range the essence is close enough but behind a wall.
-  assert.ok(!b.f.visible(z,{x:304,y:120}));
-  b.pools=[{x:304,y:120,ready:0,life:12,rank:1}];b.zombie(z);
-  assert.equal(b.absorbed,0);
 }
 {
   // Repeated bites refresh one poison. The damage is mitigated, ticks at
@@ -88,8 +124,7 @@ const second=Math.round(1/STEP);
   bite(b,z,m);m.hp=1;
   steps(b,second);
   assert.ok(m.incubate>0);assert.equal(z.kills,1);assert.equal(z.star,3);
-  assert.equal(b.offer?.star,3);
-  assert.ok(b.chooseEvolution(b.offer.ids[0]));
+  assert.equal(b.offer,null,'A kill at 3★ must not interrupt combat');
   steps(b,second);assert.equal(z.kills,1);
 }
 {
@@ -109,7 +144,8 @@ const second=Math.round(1/STEP);
   z.protection=1;b.hit(z,500,null);near(z.boneHP,barrier);z.protection=0;
   b.hit(z,barrier/(2*ratio),null);near(z.boneHP,barrier/2);near(z.hp,z.max);
   b.hit(z,(barrier/2+8)/ratio,null);near(z.boneHP,0);near(z.hp,z.max-8);
-  b.promoteZombie(z,1);
+  b.promoteZombie(z,1);assert.equal(b.offer,null);near(z.boneHP,0);
+  b.promoteZombie(z,1);assert.equal(b.offer.star,4);
   assert.ok(b.chooseEvolution(b.offer.ids.find(id=>id!=='bone')));
   near(z.boneHP,0);near(z.max-z.hp,8);
   const later=turn(b,90,2);near(later.boneHP,.06*later.max);
@@ -119,12 +155,7 @@ const second=Math.round(1/STEP);
   // Vitality, preserves this rather than granting free shield refreshes.
   const {b,z}=offer('bone');
   b.hit(z,.03*z.max/(1-mitigation(z)),null);
-  while(z.evolutions.bone<4&&z.star<120){
-    b.promoteZombie(z,1);
-    const ids=b.offer.ids;
-    assert.ok(b.chooseEvolution(['bone','vitality'].find(id=>ids.includes(id))||ids[0]));
-    near(z.boneHP,.06*z.max*(z.evolutions.bone-.5));
-  }
+  stack(b,z,'bone',()=>near(z.boneHP,.06*z.max*(z.evolutions.bone-.5)));
   assert.equal(z.evolutions.bone,4);
   const recruit=turn(b,120,z.star);near(recruit.boneHP,.24*recruit.max);
 }
@@ -145,7 +176,9 @@ const second=Math.round(1/STEP);
   assert.equal(b.absorbed,0);
   b.pools.push(inside);b.zombie(z);
   assert.ok(!outside.used&&!delayed.used&&inside.used);
-  assert.equal(b.absorbed,1);assert.equal(b.offer.star,3);
+  assert.equal(b.absorbed,1);assert.equal(z.star,3);assert.equal(b.offer,null);
+  b.pools=[pool(40)];b.zombie(z);
+  assert.equal(b.absorbed,2);assert.equal(b.offer.star,4);
 }
 {
   const {b,z}=offer('dread'),nearby=merc(b,166),blocked=merc(b,304),far=merc(b,64);
@@ -192,12 +225,7 @@ const second=Math.round(1/STEP);
   steps(b,1);near(z.slow,0);
   // A new rank changes the recharge time without losing progress.
   steps(b,3*second);near(z.moltCD,9);
-  while(z.evolutions.molt<4&&z.star<120){
-    b.promoteZombie(z,1);
-    const ids=b.offer.ids;
-    assert.ok(b.chooseEvolution(ids.includes('molt')?'molt':ids[0]));
-    near(z.moltCD,.75*(15-3*z.evolutions.molt));
-  }
+  stack(b,z,'molt',()=>near(z.moltCD,.75*(15-3*z.evolutions.molt)));
   assert.equal(z.evolutions.molt,4);
 }
 {
@@ -210,8 +238,6 @@ const second=Math.round(1/STEP);
   near(other.max-other.hp,8*strength(z.star)*(1-mitigation(other)));
   for(const u of [far,blocked,immune])near(u.hp,u.max);
 }
-console.log('PASS: Nine shared evolution powers, live bites, armour, sight, timers, later recipients and rank caps.');
-
 // Check every rank through the armour cap and the post-cap growth curve.
 {
   const {trainedHealth,evolvedHealth,veteranFire,roles}=require('./sim.js');
@@ -229,13 +255,17 @@ console.log('PASS: Nine shared evolution powers, live bites, armour, sight, time
 {
   const b=arena(103),m=merc(b,210,8);
   near(b.crossfire(m),0);
-  const ally=merc(b,110); near(b.crossfire(m),0);
-  b.promote(m,1); near(b.crossfire(m),.012);
+  const ally=merc(b,180);near(b.crossfire(m),0);
+  b.promote(m,1);const gain=b.crossfire(m);assert.ok(gain>0);
+  b.promote(m,1);near(b.crossfire(m),gain*2);
   ally.x=320;near(b.crossfire(m),0);
-  ally.x=110;ally.protection=2;near(b.crossfire(m),0);
+  ally.x=180;ally.protection=2;near(b.crossfire(m),0);
   ally.protection=0;ally.incubate=4;near(b.crossfire(m),0);
-  ally.incubate=0;b.promote(m,91);
-  merc(b,64);near(b.crossfire(m),.5);
+  ally.incubate=0;ally.boss=true;near(b.crossfire(m),0);ally.boss=false;
+  b.promote(m,80);const plateau=b.crossfire(m);
+  assert.ok(plateau>gain*2&&plateau<=.5);
+  b.promote(m,10);near(b.crossfire(m),plateau);
+  merc(b,150);near(b.crossfire(m),plateau);
   const extra=b.crossfire(m)*strength(m.star)*m.firePower;
   b.promote(m,100);near(b.crossfire(m)*strength(m.star)*m.firePower,extra);
   const healthy=turn(b,155),weak=turn(b,180),hidden=turn(b,320);
@@ -243,3 +273,4 @@ console.log('PASS: Nine shared evolution powers, live bites, armour, sight, time
   assert.equal(b.focusFire(m,healthy,190),weak);
   weak.protection=2;assert.equal(b.focusFire(m,healthy,190),healthy);
 }
+console.log('PASS: Nine shared powers, live bites, armour, sight, timers, later recipients, rank caps, growth and Crossfire.');

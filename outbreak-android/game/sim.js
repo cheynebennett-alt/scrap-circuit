@@ -111,9 +111,10 @@ const hordeHealth=(kind,star,shell=0)=>scaledHealth(stats[kind][4],zombieGrowth[
 // Merc training is earned by level like shared horde evolution. It never
 // checks an opponent's build. The legacy benchmark mode has no training.
 const trainingTable=[
- [1,1,1],[4,1.05,1.04],[8,1.12,1.09],[20,1.52,1.53],[30,1.68,1.9],[50,2.1,2.9],
- [80,2.74,5],[100,3.08,6.59],[125,3.22,7.15],[145,3.25,6.90],[170,3.33,6.37],
- [188,3.38,6.035],[200,3.42,6.115]
+  // Stars, merc max HP factor, primary weapon factor
+  [1,1,1],[4,1.025,1.02],[8,1.03,1.025],[20,1.08,1.075],
+  [32,1.105,1.1],[64,1.12,1.11],[100,1.13,1.12],[145,1.16,1.155],
+  [188,1.17,1.151],[200,1.175,1.155]
 ];
 function training(star,col){
   if(star<=1)return 1;
@@ -121,8 +122,8 @@ function training(star,col){
     const a=trainingTable[i-1],b=trainingTable[i];
     if(star<=b[0])return a[col]+(b[col]-a[col])*(star-a[0])/(b[0]-a[0]);
   }
-  // Match the slowing growth of repeatable powers beyond 200 stars.
-  return trainingTable.at(-1)[col]*(1+(col===1 ? .15 : .21)*Math.log(star/200));
+  // Follow the widening interval between milestones beyond 200 stars.
+  return trainingTable.at(-1)[col]*(1+(col===1 ? 0.025 : 0.02)*Math.log(star/200));
 }
 const trainedHealth=(kind,star)=>mercHealth(kind,star)*training(star,1);
 const mercBackup=m=>m?.kind==='rifle'&&m.skills.command&&m.star>=3?Math.min(6,m.star-1):0;
@@ -282,7 +283,7 @@ const traits = {
   howl:    ['Howl','#ba92ff','Frees nearby zombies from snares. For 2.25s, Runners move 30% faster and other zombies bite 30% faster.'],
   frost:   ['Frostbite','#81fff7','Chills a merc on contact. Extinguishes nearby zombies in a burst of scalding steam.']
 };
-// The horde picks once per star. Each zombie gains the portion of the path
+// The horde picks once per doubling. Each zombie gains the portion of the path
 // it has earned. Card draws never advance the weapon or wave random streams.
 const evo=(u,key)=>u.evolutions?.[key]||0;
 // Unlimited selections keep adding power, but taper past the fourth rank.
@@ -292,18 +293,21 @@ const stacks=(u,key)=>rankWeight(evo(u,key));
 const boneMax=u=>.06*u.max*evo(u,'bone');
 const moltTime=n=>15-3*n;
 const travelSpeed=u=>zombieSpeed(u.kind)*(1+.12*evo(u,'speed'));
-const mature=star=>Math.max(0,Math.min(1,(star-80)/108));
-const veteranForms={rifle:-.432,heavy:0,scout:.32,grenadier:.405,medic:-.27,sniper:.01,flame:.32};
+const mature=star=>Math.max(0,Math.min(1,(star-80)/(armourCapStar-80)));
+const veteranForms={rifle:.24,heavy:0,scout:.065,grenadier:.105,medic:.174,sniper:.05,flame:.085};
 // The Brute trades innate plate protection for health as armour fills.
 function formHealth(kind,star,shell){
-  if(kind!=='heavy')return hordeHealth(kind,star,shell)*(1+veteranForms[kind]*mature(star));
-  const pivot=112;
+  if(kind!=='heavy'){
+    const gap=kind==='scout' ? .067*Math.min(star/4,1)*Math.max(0,1-star/90) : 0;
+    return hordeHealth(kind,star,shell)*(1+gap+veteranForms[kind]*mature(star));
+  }
+  const pivot=86;
   if(star<=pivot)return hordeHealth(kind,star,shell);
   const start=hordeHealth(kind,pivot)/healthFactor(pivot);
   const ratio=Math.min(1,(star-pivot)/(armourCapStar-pivot));
-  return (start+(48-start)*ratio**1.85)*healthFactor(star)*(1+.13*shell);
+  return (start+(50-start)*ratio**1.45)*healthFactor(star)*(1+.13*shell);
 }
-const veteranGuns={rifle:-.042,heavy:.178,scout:0,grenadier:-.032,medic:-.066,sniper:-.080,flame:.067};
+const veteranGuns={rifle:0,heavy:-.006,scout:0,grenadier:-.005,medic:.005,sniper:-.025,flame:.012};
 const veteranFire=(kind,star)=>training(star,2)*(1+veteranGuns[kind]*mature(star));
 const evolvedHealth=(u,shell=0)=>(u.shared?formHealth:hordeHealth)(u.kind,u.star,shell)*(1+.15*stacks(u,'vitality'));
 const alternate=n=>()=>n++%2;
@@ -332,6 +336,24 @@ const evolutionCards={
   echo:['Grave echo','echo','#d9adff','Every fourth bite hits other nearby mercs.',4],
   frostbite:['Icy grip','frost','#8bfaff','Slow bitten mercs for an extra 0.4 seconds.',4]
 };
+// A path stores only choices, not blank entries for the intervening levels.
+// Multiplication avoids the signed 32-bit limit of bitwise shifts.
+const evolutionStar=index=>2**index;
+const evolutionCount=star=>star<1?0:1+Math.floor(Math.log2(star));
+const evolutionSchools={
+  blood:{name:'Blood',color:'#ff526b',ids:['leeching','hide','mend','hunger','vitality','bone','gift','link'],bonuses:['leech','rescue']},
+  unholy:{name:'Unholy',color:'#9cea4c',ids:['cloud','burst','venom','magnet','dread','specialist','molt'],bonuses:['mist','overcharge']},
+  frost:{name:'Frost',color:'#59c3ff',ids:['speed','fangs','fury','talons','spines','echo','pack','frostbite'],bonuses:['rush','winter']}
+};
+const schoolIndex=Object.fromEntries(Object.entries(evolutionSchools).flatMap(([school,group])=>
+  [...group.ids,...group.bonuses].map(id=>[id,school])));
+const schoolOf=id=>schoolIndex[id];
+function schoolLedger(u){
+  const totals={blood:0,unholy:0,frost:0};
+  for(const key in u.evolutions)if(schoolOf(key))totals[schoolOf(key)]+=u.evolutions[key];
+  if(schoolOf(u.hordeBonus))totals[schoolOf(u.hordeBonus)]++;
+  return totals;
+}
 const bonuses=['mist','leech','rush','overcharge','rescue','winter'];
 // Smaller cooldown reductions on repeated rolls keep high ranks playable.
 const recharge=(seconds,n)=>seconds*(.55+1.35/(n+2));
@@ -581,7 +603,7 @@ class Battle {
     this.event('promote',u,{msg:kill?'KILL +1★':u.star+'★ '+name.toUpperCase(),color});
   }
   applyPath(u){
-    const through=Math.min(u.star,this.evolutionPath.length);
+    const through=Math.min(evolutionCount(u.star),this.evolutionPath.length);
     if(u.evolvedThrough>=through)return;
     // A newly turned veteran may inherit many levels. Compute its modifiers
     // only once, and keep wounds and the fraction of the bite timer left.
@@ -612,33 +634,33 @@ class Battle {
   prepareChoice(){
     // Multiple turns, kills and pickups can land in one tick. Only the
     // highest living level determines how many more decisions are due.
-    const star=this.evolutionPath.length+1;
+    const star=evolutionStar(this.evolutionPath.length);
     let leader=null;
     for(const u of this.units)if(u.team==='zombie'&&!u.dead&&u.hp>0&&u.star>=star&&(!leader||u.star>leader.star))leader=u;
     if(!leader&&!this.bonusSource){this.offer=null;return}
     const type=leader?'evolution':'bonus',unit=leader||this.bonusSource;
-    const end=leader?.star||0,left=(leader?end-star+1:0)+(this.bonusSource?1:0);
+    const end=leader?.star||0,left=(leader?evolutionCount(end)-this.evolutionPath.length:0)+(this.bonusSource?1:0);
     if(this.offer?.type===type){
       // Keep the same cards even if a different zombie now leads.
       Object.assign(this.offer,{unit,end,left});return;
     }
-    let ids;
-    if(leader&&star===1)ids=['leeching','speed','cloud'];
-    else{
-      // A 200-star leader must still offer armour at low stars where
-      // newly converted recruits can use it. Check the actual unlock level.
-      const pool=leader?Object.keys(evolutionCards).filter(id=>
+    // Each school has at least one uncapped upgrade. Roll independently
+    // to avoid rerolls and keep the same left-to-right order every time.
+    const ids=Object.values(evolutionSchools).map(group=>{
+      if(!leader)return group.bonuses[Math.floor(this.pickRoll()*group.bonuses.length)];
+      if(star===1)return group.ids[0];
+      const eligible=group.ids.filter(id=>
         (this.pathRanks[id]||0)<(evolutionCards[id][4]??Infinity)&&
-        (id!=='hide'||rankResistance(star)<MAX_ARMOUR)):bonuses.slice();
-      ids=[];
-      for(let i=0;i<3;i++)ids.push(pool.splice(Math.floor(this.pickRoll()*pool.length),1)[0]);
-      if(leader&&pool.length&&ids.every(id=>this.previousDraw?.includes(id)))ids[2]=pool[0];
-    }
+        (id!=='hide'||rankResistance(star)<MAX_ARMOUR));
+      const fresh=eligible.filter(id=>!this.previousDraw?.includes(id));
+      const pool=fresh.length?fresh:eligible;
+      return pool[Math.floor(this.pickRoll()*pool.length)];
+    });
     this.offer={type,unit,star:leader?star:0,end,left,ids};
   }
   gainEvolutions(u){
     this.applyPath(u);
-    if(u.star>this.evolutionPath.length)this.prepareChoice();
+    if(u.star>=evolutionStar(this.evolutionPath.length))this.prepareChoice();
   }
   chooseEvolution(id){
     const pick=this.offer;
@@ -746,6 +768,7 @@ class Battle {
   mutate(type){
     if(this.mutation||this.converted<7||!bonuses.includes(type))return;
     this.mutation=type;
+    if(this.choicesEnabled)for(const u of this.units)if(u.team==='zombie')u.hordeBonus=type;
     if(type==='mist')this.cool.bloom=0;
     if(type==='rush')this.cool.surge=0;
     if(type==='winter')this.cool.bloom=0;
@@ -902,7 +925,7 @@ class Battle {
     // In interactive play every form starts with its signature trait.
     // Its two innate class genes alternate at each even star.
     u.toxin=null;u.boneHP=u.boneRank=u.moltCD=u.echoCount=u.regenWait=0;u.shrieked=false;
-    u.evolutions={};u.evolvedThrough=0;u.traits={};u.genes={};
+    u.evolutions={};u.evolvedThrough=0;u.hordeBonus=this.choicesEnabled?this.mutation:null;u.traits={};u.genes={};
     evolveUnit(u,this.choicesEnabled?1:1+u.star,this.choicesEnabled?alternate(0):this.evolution);
     evolveClass(u,1+Math.floor(u.star/2),this.choicesEnabled?alternate(0):this.classRoll);
     this.peakRank=Math.max(this.peakRank,u.star);
@@ -1336,20 +1359,20 @@ class Battle {
   }
   crossfire(u){
     if(!this.choicesEnabled||u.star<=8||u.team!=='merc'||u.boss||!canAct(u))return 0;
-    const partner=this.nearest(u,this.mercs,(v,d)=>!v.boss&&d<=220&&this.f.visible(u,v)).hit;
+    const partner=this.nearest(u,this.mercs,(v,d)=>!v.boss&&d<=96&&this.f.visible(u,v)).hit;
     if(!partner)return 0;
     // Cap the added shot damage at the 100-star value. Base firepower
     // continues to climb, so the percentage naturally falls for veterans.
     const rank=Math.min(100,u.star);
-    return Math.min(.5,.012*(rank-8))*strength(rank)*veteranFire(u.kind,rank)/
+    return Math.min(.06,.0015*(rank-8))*strength(rank)*veteranFire(u.kind,rank)/
       (strength(u.star)*u.firePower);
   }
-  // Prioritise wounded or fragile enemies. All nearby squadmates use
+  // Focus on enemies at 40% health or below. All nearby squadmates use
   // the same ranking, but each must have an unobstructed shot.
   focusFire(u,target,range){
     let best=Infinity;
     for(const v of this.zeds){
-      if(!canAct(v)||dist(u,v)>=range)continue;
+      if(!canAct(v)||v.hp>v.max*.40||dist(u,v)>=range)continue;
       const priority=(v.hp+(v.boneHP||0))/Math.sqrt(v.max);
       if(priority<best&&this.f.visible(u,v)){target=v;best=priority}
     }
@@ -1427,7 +1450,7 @@ class Battle {
       target=this.nearest(u,this.zeds,(v,d)=>d<range&&this.f.visible(u,v)).hit;
     }
     const formation=target&&u.cd<=1e-9?this.crossfire(u):0;
-    if(formation&&this.zeds.length>1)target=this.focusFire(u,target,range);
+    if(formation&&this.zeds.length>1&&target.hp>target.max*.4)target=this.focusFire(u,target,range);
     const closeFlame=target&&u.kind==='flame';
     const throwing=!closeFlame&&near.d<=220&&u.cd<=0&&this.throwGrenade(u);
     if(target&&!throwing){
@@ -2301,4 +2324,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={veteranFire,evolvedHealth,trainedHealth,training,rankWeight,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,rankWeight,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

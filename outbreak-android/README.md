@@ -4,32 +4,40 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug123` | 0.123-debug · 123 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.123 · 123 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug124` | 0.124-debug · 124 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.124 · 124 | Unsigned unless a private upload key is supplied |
 
-The v123 preview has its own package and saves so v96 through v122 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v124 preview has its own package and saves so v96 through v123 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Shared zombie upgrades
 
-The first zombie to reach a new star level pauses combat. Choose one of three abilities to lock it in for the entire run. Every living zombie gets that ability once it reaches the matching level, even if it inherits several levels on conversion. A 0★ zombie waits for its first star. If 1★ through 3★ are already locked, a 5★ conversion only asks for 4★ and 5★. The choices survive leader deaths and Lockdown waves. Starting or restarting a run creates a fresh path.
+Combat pauses for the first zombie to reach 1★, 2★, 4★, 8★, 16★, 32★, 64★, 128★ and each doubling thereafter. The choice locks for the whole run. Every other zombie unlocks the same ability when it reaches that milestone. New conversions keep their stars and inherit all eligible choices instantly. For example, a 200★ merc turning after 64★ is locked only prompts for 128★. The next milestone is 256★. Choices persist across deaths and waves and reset on a new run. Ordinary levels still improve stats and every other star still grants a class gene.
 
-The opening choices are Leeching fangs, Run speed and Death cloud. Later offers draw three different cards. A repeated upgrade increases its rank. Class evolution unlocks the second trait of each zombie’s own form. The bonus at seven conversions has its own choice and uses no star.
+Each offer includes one card from each school. Mix schools freely or specialise. Within each school, later draws avoid the last offer when another eligible power exists. The separate team bonus after seven conversions also offers one choice per school.
+
+| School | Opening choice | Other upgrades | Appearance |
+| --- | --- | --- | --- |
+| Blood | Leeching fangs | Iron hide, Rapid healing, Blood feast, Vitality, Bone shield, Last gift, Blood link | Scarlet horns and fangs |
+| Unholy | Death cloud | Death blast, Toxic bite, Essence pull, Dread shriek, Class evolution, Shed skin | Acid sacs and vents |
+| Frost | Run speed | Razor fangs, Feeding frenzy, Long claws, Spiked hide, Grave echo, Pack tactics, Icy grip | Ice claws and crystalline spikes |
+
+The preview shows the next change to the leader’s appearance. Every form keeps its own silhouette. Earlier choices remain visible on mixed builds and lower-level zombies show only the features they have earned.
 
 Every card compares the current and upgraded values for the leading zombie at its actual star level. Other zombies use their own class and stars. Death cloud shows damage per tick, radius and duration. Iron hide shows its bonus and the resulting armour, including the 99% cap. An older, lower-level choice can still help new recruits even if the leader has reached the cap.
 
-The 23 abilities include nine new options. Toxic bite refreshes a three-second poison. Bone shield adds a fresh layer of protection per rank. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. Blood link heals one wounded ally for 18% per rank of the fraction of health lost to a bite, capped at the same percentage of damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
+There are 23 powers across the three schools. Toxic bite refreshes a three-second poison. Bone shield adds a fresh layer of protection per rank. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. Blood link heals one wounded ally for 18% per rank of the fraction of health lost to a bite, capped at the same percentage of damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
 
-Each new ability has four ranks. Unlimited upgrades grant smaller gains after the fourth pick. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
+Most abilities have four ranks. Unlimited upgrades grant smaller gains after the fourth pick. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
 
-Open Horde → Shared upgrades to review each locked level. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
+Open Horde → Shared upgrades to review each locked milestone. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
 
-## Star rewards in v123
+## Star rewards in v124
 
 Mercs, zombies and Siege Mechs earn one star per enemy defeated. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. A living attacker can earn separate stars for multiple kills with one attack. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
 
 All ordinary packs, scattered mech packs, recovered carrier packs and zombie essence puddles grant one star each. Mercs keep the equipment from every pack they collect until conversion. Turning preserves the merc’s entire level, including stars gained through kills and pickups.
 
-## Equipment and class masteries in v123
+## Equipment and class masteries in v124
 
 Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets one star plus the weapon, ability and ammo upgrade. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -45,7 +53,7 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v123
+## Lockdown in v124
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -63,19 +71,21 @@ The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v123
+## Death clouds in v124
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v123
+## Veteran growth in v124
 
-Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, base damage output grows with S². In live games mercs also gain training for their maximum HP and primary weapon. It depends on their own class and stars. A Rifleman starts at 100 HP, reaches 37,268 HP at 100★ and 150,822 HP at 200★. A promotion adds the extra HP immediately and preserves existing wounds.
+Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, base damage output grows with S². In live games mercs also gain training for their maximum HP and primary weapon. It depends on their own class and stars. A Rifleman starts at 100 HP, reaches 13,673 HP at 100★ and about 51,818 HP at 200★. A promotion adds the extra HP immediately and preserves existing wounds.
 
 Each form has its own health curve to account for melee reach, class traits and closing distance. Passive zombie defences taper after 100★ as base armour approaches the 99% cap at 188★. Lab bonuses and Vitality apply to the resulting zombie health. The Siege Mech keeps its separate boss rule.
 
 Bite healing is based on the actual HP removed after armour. Siphon and Leech can each recover at most 10% of that loss, subject to their individual limits. Blocked damage and overkill cannot fuel extra healing.
 
-Crossfire activates from 9★ with a second active merc in sight within 220 units. It favours wounded and fragile targets. Primary fire gains 1.2% per star above 8, to a maximum of 50%. The extra damage stops growing at its 100★ value. Multiple teammates do not stack this bonus. Losing sight of the last ally removes it immediately. Mechs and protected reinforcements do not count.
+Crossfire activates from 9★ with a second active merc in sight within 96 units. Mercs focus on targets at 40% HP or less. Primary fire gains 0.15% per star above 8, to a maximum of 6%. The extra damage stops growing at its 100★ value. Multiple teammates do not stack this bonus. Mechs and protected reinforcements do not count.
+
+The smaller bonuses to merc health, primary fire and Crossfire reflect the reduced number of zombie upgrades. Combat stats depend on the fighter’s class and level. The game does not inspect the opposing player’s choices to tune damage.
 
 Equal-level duels can still go either way based on class, equipment, cover and range. Combat takes much longer once both fighters have 99% armour. The opening infection cloud retains its guaranteed first pulse.
 
@@ -83,7 +93,7 @@ Rank multiplies ability damage, healing and support effects. Fire retains its or
 
 Tap a fighter in Horde or Mercs to compare size and stats. Map sprites grow to twice their unranked size by default. Settings → Full-size veterans shows uncapped growth with a small marker to locate giants. Both views use the same movement, collision, combat and pathfinding rules.
 
-Run `node game/test.cjs` for the full suite. The shared upgrade tests use 980 duels at each of 0★, 1★, 4★, 8★, 20★, 50★ and 100★. Run `node game/duel-test.cjs --shared-veterans` to add 188★ and 200★. Each level covers 49 class pairings, four maps, five distances, varied attack readiness and random selections from real offers. No extra equipment, Lab upgrades, player commands or outside help. Mutual knockouts give half a point to each side. The original automatic evolution tests remain as a separate control.
+Run `node game/test.cjs` for the full suite. The shared upgrade tests use 980 duels at each of 0★, 1★, 2★, 4★, 8★, 16★, 20★, 32★, 50★, 64★, 100★ and 128★. Run `node game/duel-test.cjs --shared-veterans` to add 188★ and 200★. Each level covers 49 class pairings, four maps, five distances, varied attack readiness and random selections from real offers. No extra equipment, Lab upgrades, player commands or outside help. Mutual knockouts give half a point to each side. The original automatic evolution tests remain as a separate control.
 
 
 ## Class signatures and chains
