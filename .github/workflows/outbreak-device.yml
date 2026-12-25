@@ -1,4 +1,4 @@
-name: Check the v120 APK on Android
+name: Check the v121 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51766718244' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51771612974' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v120 debug build
+      - name: Fetch this branch's v121 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 51766718244
+          run-id: 51771612974
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -51,7 +51,7 @@ jobs:
           sleep 12
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug120/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug121/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           sleep 10
           python3 - <<'PY'
@@ -154,12 +154,21 @@ jobs:
               for _ in range(17):
                   if changed(shot(name,.6),zone):break
               else:raise AssertionError('Missing counter change '+name)
+          # A ranked merc can owe multiple choices before the roster can open.
+          for i in range(12):
+              if not border(shot('05-choice-'+str(i),.65)):break
+              if i==0:
+                  adb('shell','input','keyevent','4')
+                  assert border(shot('05-locked',.65)),'Back skipped the evolution menu'
+              tap(540,1050)
+          else:raise AssertionError('Did not resolve opening choices')
+          print('Resolved',i,'opening evolution choices')
           panel(265,'06-shields')
           back('06-return')
           panel(84,'07-pause')
           print('PASS. Installed offline, opened merc ranks, deployed gas, observed the opening pulse and delayed conversion, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug120
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug121
           CHECK
       - name: Install and play on Android 14
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
