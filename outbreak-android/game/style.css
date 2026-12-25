@@ -326,6 +326,7 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .packPanel .floorPack{background:#101b1b;border:1px solid #514633;padding:0 8px;margin:2px 0 9px}
 .mechLoot{display:flex;align-items:center;gap:7px;background:#3a2b15;color:#ffcd70;font:17px/1.2 Bar,sans-serif;letter-spacing:.4px;text-transform:uppercase;margin:0 -8px;padding:7px 8px;overflow-wrap:anywhere}
 .mechLoot i{flex:none}
+@media(max-width:355px){.mechLoot{font-size:15px;letter-spacing:.1px}}
 .salvageKit{border-block:1px solid #524734;padding-bottom:8px}
 .salvageKit .traitList{margin-top:0;gap:6px 12px}
 .salvageKit .traitList+.traitList{margin-top:7px}

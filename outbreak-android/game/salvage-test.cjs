@@ -10,7 +10,7 @@ function checkScatter(b,boss){
   assert.equal(drops.length,count);
   assert.deepEqual(drops.map(p=>p.rank),Array.from({length:count},(_,i)=>base+Number(i<boss.star%count)));
   assert.equal(drops.reduce((sum,p)=>sum+p.rank,0),boss.star);
-  assert.equal(drops.reduce((sum,p)=>sum+p.inherited.gear,0),boss.gear);
+  close(drops.reduce((sum,p)=>sum+p.inherited.gear,0),boss.gear);
   const costs=b.f.field(b.f.cell(boss));
   const cells=new Set();
   for(const p of drops){
@@ -22,10 +22,13 @@ function checkScatter(b,boss){
     assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
     assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
     const kit=p.inherited;
-    assert.ok(Math.abs(kit.gear-boss.gear/count)<1);
-    for(const key of ['weapons','abilities']){
+    close(kit.gear,boss.gear/count);
+    assert.equal(p.shareCount,count);assert.equal(p.shareIndex,drops.indexOf(p)+1);
+    assert.equal(p.sourceRank,boss.star);assert.equal(p.sourceId,boss.id);
+    for(const key of ['weapons','abilities','ammo']){
       assert.notEqual(kit[key],boss[key]);
-      assert.equal(Object.values(kit[key]).reduce((a,n)=>a+n,0),kit.gear);
+      close(Object.values(kit[key]).reduce((a,n)=>a+n,0),kit.gear);
+      for(const [id,copies] of Object.entries(boss[key]))close(kit[key][id],copies/count);
     }
   }
   return drops;
@@ -63,7 +66,12 @@ function wreck(roll){
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
   const drops=checkScatter(b,boss),p=drops.find(p=>p.inherited.gear);
-  assert.deepEqual(p.inherited,{gear:1,weapons:{[original.weapon]:1},abilities:{[original.ability]:1},ammo:{[original.ammo]:1}});
+  for(const {inherited:kit} of drops){
+    assert.equal(kit.gear,.2);
+    assert.deepEqual(kit.weapons,{[original.weapon]:.2});
+    assert.deepEqual(kit.abilities,{[original.ability]:.2});
+    assert.deepEqual(kit.ammo,{[original.ammo]:.2});
+  }
   b.units=[];b.refresh();b.events=[];
   return {b,p,drops,at};
 }
@@ -162,8 +170,10 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
   b.hurtMerc(boss,boss.max*101);
   const drops=checkScatter(b,boss);
-  const pairs=drops.filter(p=>p.inherited.gear).map(p=>Object.keys(p.inherited.weapons)[0]+'-'+Object.keys(p.inherited.abilities)[0]);
-  assert.deepEqual(pairs.sort(),['cryo-repair','rail-pulse','rail-repair']);
+  for(const {inherited:kit} of drops){
+    assert.deepEqual(kit.weapons,{rail:.4,cryo:.2});
+    assert.deepEqual(kit.abilities,{pulse:.2,repair:.4});
+  }
   for(const p of drops){
     Object.assign(m,pos(p));b.time=p.ready;b.collectPack(m);b.collectPack(m);
     assert.ok(p.used);

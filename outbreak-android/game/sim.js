@@ -1332,21 +1332,12 @@ class Battle {
   mechDrops(u){
     const sites=this.endless?this.salvageSites(u,clamp(u.star,1,MECH_DROPS)):[pos(u)];
     const n=sites.length,base=Math.floor(u.star/n),extra=u.star%n;
-    const drops=sites.map((p,i)=>this.rollPack({
+    return sites.map((p,i)=>this.rollPack({
       ...pos(p),mechPack:true,rank:base+Number(i<extra),life:44,ready:this.time+SALVAGE_DELAY,
       launch:n>1?{...pos(u),time:this.time,duration:.85+i*.08}:null,
-      inherited:{gear:0,weapons:{},abilities:{},ammo:{}}
+      sourceId:u.id,sourceRank:u.star,shareIndex:i+1,shareCount:n,
+      inherited:dividedKit(u,n)
     }));
-    // Keep each original pair together, including duplicate stacks. Award
-    // stars just once via the split above, never via the original pack.
-    u.cargo.forEach(({weapon,ability,ammo},i)=>{
-      const kit=drops[i%n].inherited;
-      kit.gear++;
-      kit.weapons[weapon]=(kit.weapons[weapon]||0)+1;
-      kit.abilities[ability]=(kit.abilities[ability]||0)+1;
-      kit.ammo[ammo]=(kit.ammo[ammo]||0)+1;
-    });
-    return drops;
   }
   spawnMech(){
     const centre=this.mechPoint();
@@ -1366,7 +1357,6 @@ class Battle {
     const star=this.wave+rank,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
-    u.cargo=packs.map(({weapon,ability,ammo})=>({weapon,ability,ammo}));
     for(const p of packs)addItem(u,p);
     this.stats.mechs++;this.stats.packsConsumed+=packs.length;
     this.event('mech',u,{n:packs.length,packs,rank});
@@ -1614,6 +1604,32 @@ const ammoTypes={
   ricochet:{name:'Ricochet',icon:'ricochet',color:'#ffbf48',factor:.4,range:90}
 };
 const ammoPower=(type,copies)=>Math.min(1,ammoTypes[type].factor*itemPower(copies));
+// Split the equipped effect AFTER duplicate bonuses and ammo caps. A fifth
+// of a single weapon must do 20% damage, not the 80% from itemPower(.2).
+// 60 is divisible by every possible share count (1..5). Power also needs
+// eighths and tenths. Keep sums stable through repeat pickups and deaths.
+const packParts=n=>Math.round(n*60)/60;
+const sharePower=n=>Math.round(n*2400)/2400;
+function dividedKit(u,n){
+  const kit={gear:packParts(u.gear/n),weapons:{},abilities:{},ammo:{},shares:{}};
+  for(const key of ['weapons','abilities','ammo']){
+    for(const [id,count] of Object.entries(u[key])){
+      const copies=packParts(count/n);
+      kit[key][id]=copies;
+      kit.shares[id]={copies,power:sharePower(gearPower(u,id)/n)};
+    }
+  }
+  return kit;
+}
+// Fresh equipment stacks normally. Inherited power is already calculated,
+// even if a pack also rolled a fresh item of the same type.
+function gearPower(u,id){
+  const ammo=ammoTypes[id],items=ammo?u.ammo:packWeapons[id]?u.weapons:u.abilities;
+  const share=u.shares?.[id],whole=Math.round((items[id]||0)-(share?.copies||0));
+  const ordinary=whole>0?(ammo?ammoPower(id,whole):itemPower(whole)):0;
+  const power=ordinary+(share?.power||0);
+  return ammo?Math.min(1,power):power;
+}
 // One pass-through and one bounce at most. Use the original shot's power
 // for both, even when a kill awards stars or the first impact is lethal.
 function ammoHits(b,u,first,damage){
@@ -1632,7 +1648,7 @@ function ammoHits(b,u,first,damage){
     if(hit){
       b.stats.penetrations++;
       b.event('penetration',first,{tx:hit.x,ty:hit.y});
-      b.hit(hit,damage*ammoPower('penetration',penetration),u);
+      b.hit(hit,damage*gearPower(u,'penetration'),u);
       origin=hit;
     }
   }
@@ -1641,13 +1657,13 @@ function ammoHits(b,u,first,damage){
     if(next){
       b.stats.ricochets++;
       b.event('ricochet',origin,{tx:next.x,ty:next.y,ammo:true});
-      b.hit(next,damage*ammoPower('ricochet',ricochet),u);
+      b.hit(next,damage*gearPower(u,'ricochet'),u);
     }
   }
 }
 function clearKit(u){
   u.weapons={};u.abilities={};u.gearCD={};u.masteryCD=[0,0];
-  u.ammo={};u.lastAmmo=null;
+  u.ammo={};u.shares={};u.lastAmmo=null;
   u.gear=0;u.lastWeapon=u.lastAbility=null;u.mechGear=false;
 }
 // The normal pack format awards its displayed pair plus the inherited
@@ -1655,28 +1671,37 @@ function clearKit(u){
 function carriedGear(u){
   const weapon=u.lastWeapon,ability=u.lastAbility;
   const weapons={...u.weapons},abilities={...u.abilities},ammo={...u.ammo};
-  if(--weapons[weapon]===0)delete weapons[weapon];
-  if(--abilities[ability]===0)delete abilities[ability];
-  if(--ammo[u.lastAmmo]===0)delete ammo[u.lastAmmo];
-  return {weapon,ability,ammo:u.lastAmmo,inherited:{gear:u.gear-1,weapons,abilities,ammo}};
+  const reserve=(map,id)=>{
+    const left=packParts(map[id]-1);
+    if(left>0)map[id]=left;else delete map[id];
+  };
+  reserve(weapons,weapon);reserve(abilities,ability);reserve(ammo,u.lastAmmo);
+  // Only the last fresh set is reserved. Already-divided effects pass
+  // through intact, including fractions sharing an ID with that set.
+  const shares=Object.fromEntries(Object.entries(u.shares).map(([id,v])=>[id,{...v}]));
+  return {weapon,ability,ammo:u.lastAmmo,inherited:{gear:packParts(u.gear-1),weapons,abilities,ammo,shares}};
 }
 function addCopies(u,map,id,copies){
-  map[id]=(map[id]||0)+copies;
+  map[id]=packParts((map[id]||0)+copies);
   // A duplicate makes the existing item stronger without resetting it.
   if(u.gearCD[id]===undefined)u.gearCD[id]=0;
 }
 function addItem(u,p){
-  u.gear++;u.lastWeapon=p.weapon;u.lastAbility=p.ability;
-  u.lastAmmo=p.ammo;u.ammo[p.ammo]=(u.ammo[p.ammo]||0)+1;
+  u.gear=packParts(u.gear+1);u.lastWeapon=p.weapon;u.lastAbility=p.ability;
+  u.lastAmmo=p.ammo;u.ammo[p.ammo]=packParts((u.ammo[p.ammo]||0)+1);
   addCopies(u,u.weapons,p.weapon,1);
   addCopies(u,u.abilities,p.ability,1);
   if(p.mechPack)u.mechGear=true;
   if(p.mechPack&&p.inherited){
     // All stars have already been awarded through the pack's rank.
-    u.gear+=p.inherited.gear;
+    u.gear=packParts(u.gear+p.inherited.gear);
     for(const id in p.inherited.weapons)addCopies(u,u.weapons,id,p.inherited.weapons[id]);
     for(const id in p.inherited.abilities)addCopies(u,u.abilities,id,p.inherited.abilities[id]);
-    for(const id in p.inherited.ammo)u.ammo[id]=(u.ammo[id]||0)+p.inherited.ammo[id];
+    for(const id in p.inherited.ammo)u.ammo[id]=packParts((u.ammo[id]||0)+p.inherited.ammo[id]);
+    for(const [id,add] of Object.entries(p.inherited.shares||{})){
+      const old=u.shares[id];
+      u.shares[id]={copies:packParts((old?.copies||0)+add.copies),power:sharePower((old?.power||0)+add.power)};
+    }
   }
 }
 function canAct(u){
@@ -1695,7 +1720,7 @@ function useGear(b,u){
     let z=near(u,w.range);
     if(!z)continue;
     if(id==='laser')for(const v of b.zeds)if(v.hp>z.hp&&sight(u,v,w.range))z=v;
-    const power=strength(u.star)*itemPower(u.weapons[id])*(1-u.weak);
+    const power=strength(u.star)*gearPower(u,id)*(1-u.weak);
     let impact=0;
     const fire=(v,value,from=u)=>{
       if(!canAct(u)||!canAct(v))return;
@@ -1723,7 +1748,7 @@ function useGear(b,u){
   }
   for(const id in u.abilities){
     if(u.gearCD[id]>0)continue;
-    const a=packAbilities[id],power=strength(u.star)*itemPower(u.abilities[id]);
+    const a=packAbilities[id],power=strength(u.star)*gearPower(u,id);
     let target=u;
     if(id==='repair'){
       let missing=0;
@@ -1955,4 +1980,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

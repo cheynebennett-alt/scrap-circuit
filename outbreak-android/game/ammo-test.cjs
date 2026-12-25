@@ -64,9 +64,8 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   const shares=live(b);assert.equal(shares.length,5);assert.equal(rolls,5);
   b.ammoRoll=noRoll;b.gearRoll=noRoll;
   let carrier=b.spawn(centre,0);
-  for(const [index,p] of shares.entries()){
-    const contents={};
-    for(let i=index;i<originals.length;i+=shares.length)add(contents,originals[i].ammo);
+  const contents=Object.fromEntries(Object.entries(expected).map(([id,count])=>[id,count/shares.length]));
+  for(const p of shares){
     assert.deepEqual(p.inherited.ammo,contents);
     assert.ok(types.includes(p.ammo));add(expected,p.ammo);
     pickup(b,carrier,p);

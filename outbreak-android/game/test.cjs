@@ -90,6 +90,7 @@ require('./armour-test.cjs');
 require('./gear-test.cjs');
 require('./mastery-test.cjs');
 require('./salvage-test.cjs');
+require('./power-test.cjs');
 require('./relay-test.cjs');
 require('./ammo-test.cjs');
 require('./ballistics-test.cjs');

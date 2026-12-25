@@ -151,8 +151,8 @@ function intel(k,name,color,desc){
   return '<div class="intel" style="--ink:'+color+'">'+icon(k)+'<div><strong>'+name+'</strong><p>'+desc+'</p></div></div>';
 }
 const portraitCanvas='<canvas width="156" height="156" aria-hidden="true"></canvas>';
-const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs ordinary gear packs on landing and equips their weapons and abilities alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. When it falls, five gold packs scatter across the map. They split the final stars and all absorbed gear. Each also contains a new weapon and ability. Only mercs can collect them. Tap Mercs to see where they landed.';
-const gearBrief='Fresh packs roll a weapon, an ability and one ammo upgrade. Weapons and abilities recharge separately. Duplicates add 25% of base power. A fallen mech gear carrier leaves their full star level, equipment and ammo upgrades in one merc-only pack.';
+const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs ordinary gear packs on landing and equips their weapons, abilities and ammo alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. When it falls, five gold packs scatter across the map. They split the final stars as evenly as possible. Each gets 20% of every absorbed weapon, ability and ammo effect, plus a fresh set of gear. Only mercs can collect them. Tap Mercs to see where they landed.';
+const gearBrief='Fresh packs roll a weapon, an ability and one ammo upgrade. Weapons and abilities recharge separately. Fresh duplicates add 25% of base power. Mech shares add their listed power before star bonuses. A fallen mech gear carrier leaves their full star level, equipment and ammo upgrades in one merc-only pack.';
 const ammoBrief='Each fresh pack adds one of two equally likely upgrades. Penetration hits a zombie behind the target for 50% damage. Ricochet bounces to a nearby zombie for 40%. With both, the shot can pierce and then bounce. Duplicates raise each extra hit up to 100% of shot damage. Upgrades apply to gunfire, pack weapons and mech cannons.';
 const masteryBrief='At 3★ and 7★ each class unlocks a new mastery. Both can fire alongside its signature. Masteries trigger automatically with an enemy in sight and an ally or second enemy nearby.';
 const mechGuide=()=>'<article class="mechGuide">'+portraitCanvas+'<small>Lockdown · Boss</small><strong>Siege Mech</strong><p>'+mechBrief+'</p></article>';
@@ -237,7 +237,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v116','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v117','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -252,7 +252,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v116','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v117','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -299,7 +299,8 @@ function signaturePanel(kind,team,u){
     '<strong>'+skill.name+'</strong><p>'+skill.desc+'</p>'+
     '<div class="sigLine sigElite"><b>5★ Elite</b><small class="'+(elite?'earned':'')+'">'+next+'</small></div><p>'+skill.elite+'</p></div>';
 }
-const stackLabel=(name,count)=>name+(count>1?' ×'+count:'');
+const packNumber=n=>String(Math.round(n*100)/100);
+const stackLabel=(name,count)=>name+(count&&count!==1?' ×'+packNumber(count):'');
 function abilityDetail(u,k,entry){
   const [name,color,desc]=entry;
   const gene=u.genes?.[k];
@@ -385,7 +386,7 @@ function openingTargets(){
   return !b.started&&aim&&b.valid(aim)?b.covers(aim,b.startRadius):[];
 }
 const bossInbound=()=>b.endless&&b.call&&(b.wave+1)%5===0;
-const packLabel=n=>n+(n===1?' pack':' packs');
+const packLabel=n=>packNumber(n)+(n===1?' pack':' packs');
 const itemIcons={rail:'rail',scatter:'scatter',tesla:'arc',cryo:'frost',mortar:'fuse',laser:'focus',
   pulse:'blast',repair:'medic',barrier:'shield',haste:'swift',disrupt:'wire',siphon:'siphon'};
 function triggerState(u,remaining){
@@ -412,15 +413,18 @@ function gearItem(id,u){
   const weapon=packWeapons[id],entry=weapon||packAbilities[id];
   if(!entry)return '';
   const copies=u?.[weapon?'weapons':'abilities']?.[id]||1;
-  const extra=copies>1?'<span class="itemExtra">×'+copies+' · +'+showPercent(itemPower(copies)-1)+' power</span>':'';
+  const share=u?.shares?.[id];
+  const extra=share?'<span class="itemExtra">'+showPercent(gearPower(u,id))+' of base'+
+    (copies>share.copies?' · '+showPercent(share.power):'')+' from mechs</span>':
+    copies>1?'<span class="itemExtra">×'+copies+' · +'+showPercent(itemPower(copies)-1)+' power</span>':'';
   const time=u?secondsLeft(interval(u,entry.seconds)):secondsLeft(entry.seconds)+' base';
   return upgradeCard(itemIcons[id]||'crate',entry,weapon?'Weapon':'Ability',triggerState(u,u?.gearCD?.[id]||0),time,extra);
 }
-function ammoList(counts){
+function ammoList(counts,owner){
   if(!counts)return '';
   const badges=Object.entries(counts).map(([id,n])=>{
     const a=ammoTypes[id];
-    return '<div class="ammoMod" style="--ink:'+a.color+'">'+icon(a.icon)+'<b>'+stackLabel(a.name,n)+'</b><small>'+showPercent(ammoPower(id,n))+' hit</small></div>';
+    return '<div class="ammoMod" style="--ink:'+a.color+'">'+icon(a.icon)+'<b>'+stackLabel(a.name,n)+'</b><small>'+showPercent(owner?gearPower(owner,id):ammoPower(id,n))+' hit</small></div>';
   }).join('');
   return badges?'<div class="ammoList">'+badges+'</div>':'';
 }
@@ -429,7 +433,7 @@ function equippedGear(u){
   const items=Object.keys({...u.weapons,...u.abilities});
   if(!items.length)return '';
   return '<div class="gearList"><div class="kitTitle">'+icon('crate')+'Equipped gear<small>'+packLabel(u.gear)+'</small></div>'+
-    ammoList(u.ammo)+'<p class="baseNote">Base effects shown. Cooldowns include star bonuses.</p>'+
+    ammoList(u.ammo,u)+'<p class="baseNote">Base effects shown. Cooldowns include star bonuses.</p>'+
     items.map(id=>gearItem(id,u)).join('')+'</div>';
 }
 function gearPanel(title,subheading,content){
@@ -441,15 +445,19 @@ function packCatalogue(){
   return gearPanel('Gold pack guide',Object.keys(packWeapons).length+' weapons · '+Object.keys(packAbilities).length+' abilities · 2 ammo upgrades',
     '<p>'+gearBrief+'</p>'+ammoList({penetration:1,ricochet:1})+'<p>'+ammoBrief+'</p>'+ids.map(id=>gearItem(id)).join(''));
 }
-function inheritedItems(kit,recovered=false){
+function inheritedItems(kit,recovered=false,shareCount=0){
   if(!kit?.gear)return '';
-  const list=(items,table)=>Object.entries(items).map(([id,n])=>tag(itemIcons[id],stackLabel(table[id].name,n),table[id].color)).join('');
-  return '<div class="salvageKit"><div class="kitTitle">'+(recovered?'Recovered':'Inherited')+' gear<small>'+packLabel(kit.gear)+'</small></div>'+
-    '<div class="traitList">'+list(kit.weapons,packWeapons)+'</div><div class="traitList">'+list(kit.abilities,packAbilities)+'</div>'+ammoList(kit.ammo)+'</div>'+
+  const title=recovered?'Recovered gear':shareCount?showPercent(1/shareCount)+' of mech gear':'Inherited gear';
+  const list=(items,table)=>Object.entries(items).map(([id,n])=>{
+    const name=kit.shares?.[id]?table[id].name+' · '+showPercent(gearPower(kit,id)):stackLabel(table[id].name,n);
+    return tag(itemIcons[id],name,table[id].color);
+  }).join('');
+  return '<div class="salvageKit"><div class="kitTitle">'+title+'<small>'+packLabel(kit.gear)+'</small></div>'+
+    '<div class="traitList">'+list(kit.weapons,packWeapons)+'</div><div class="traitList">'+list(kit.abilities,packAbilities)+'</div>'+ammoList(kit.ammo,kit)+'</div>'+
     (recovered?'':'<div class="kitTitle">New gear</div>');
 }
 function packContents(p){
-  if(!p.carrierId)return inheritedItems(p.inherited)+ammoList(p.ammo?{[p.ammo]:1}:null)+gearItem(p.weapon)+gearItem(p.ability);
+  if(!p.carrierId)return inheritedItems(p.inherited,false,p.shareCount)+ammoList(p.ammo?{[p.ammo]:1}:null)+gearItem(p.weapon)+gearItem(p.ability);
   // Show all stacks together, including the icon pair, using pickup rules.
   const kit={};clearKit(kit);addItem(kit,p);
   return inheritedItems(kit,true);
@@ -461,7 +469,7 @@ function unclaimedPacks(){
     const x=clamp(Math.floor(p.x*3/b.f.W),0,2),y=clamp(Math.floor(p.y*3/b.f.H),0,2);
     const zone=['Top left','Top','Top right','Left','Centre','Right','Bottom left','Bottom','Bottom right'][y*3+x];
     const state=b.turningNear(p)?'Unsafe · turning nearby':p.ready>b.time?'Opens in '+secondsLeft(p.ready-b.time):'Expires in '+secondsLeft(p.life);
-    const badge=p.mechPack?'<div class="mechLoot">'+icon('mech')+(p.carrierId?'Mech gear':'Mech pack')+' · Mercs only</div>':'';
+    const badge=p.mechPack?'<div class="mechLoot">'+icon('mech')+(p.carrierId?'Mech gear':p.shareCount?'Mech '+p.sourceRank+'★ · '+p.shareIndex+'/'+p.shareCount:'Mech pack')+' · Mercs only</div>':'';
     return '<div class="floorPack">'+badge+'<div class="kitTitle"><span class="packLocation" aria-hidden="true" style="--x:'+x+';--y:'+y+'"></span>'+
       zone+' · +'+p.rank+'★<small>'+state+'</small></div>'+packContents(p)+'</div>';
   }).join('');
@@ -483,9 +491,9 @@ function mechRow(u,open){
       'Shield down. Attack from cover, then guard the scattered packs.')+'</p>'+
     '<p><b>Twin cannons</b> · '+damage+' damage each · '+displayRate(power)+' fire rate · 240 range</p>'+
     armour.details+
-    '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing, gaining their stars, weapons and abilities.':'No ordinary gear packs were available on landing.')+'</p>'+
+    '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing, gaining their stars, weapons, abilities and ammo.':'No ordinary gear packs were available on landing.')+'</p>'+
     equippedGear(u)+
-    '<p><b>Mechanical</b> · Cannot turn. Splits '+u.star+'★ and all absorbed gear across five merc-only packs. Each gets a new weapon and ability too.</p></details>';
+    '<p><b>Mechanical</b> · Cannot turn. Splits '+u.star+'★ across five merc-only packs. Each gets 20% of every absorbed effect and a fresh weapon, ability and ammo upgrade.</p></details>';
 }
 function inspectMercs(focusBoss=false){
   if(!b||b.done)return;
@@ -640,7 +648,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V116';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V117';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
@@ -877,7 +885,11 @@ function run(now){
       if(e.key==='jam')say('Radio silenced · Wave stopped',GREEN,1.9,true);
       if(e.key==='wave'&&e.n>0&&!e.elite)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD,1.9,true);
       if(e.key==='mech')say('Wave '+b.wave+' · Siege Mech '+(b.wave+e.rank)+'★',ICE,1.7,true);
-      if(e.key==='wreck')say(e.rank+'★ split across '+e.n+' mech packs',GOLD,2.2,true);
+      if(e.key==='wreck'){
+        const base=Math.floor(e.rank/e.n),extra=e.rank%e.n;
+        const split=(extra?extra+' × '+(base+1)+'★ + ':'')+(e.n-extra)+' × '+base+'★';
+        say('Mech '+e.rank+'★ → '+split,GOLD,2.6,true);
+      }
       if(e.key==='bite'&&e.mechPack)say('Merc dropped '+e.rank+'★ and all gear',GOLD,2,true);
       if(e.key==='pickup'&&e.mechPack)say('Merc claimed +'+e.rank+'★ mech pack',GOLD,1.9,true);
     }
