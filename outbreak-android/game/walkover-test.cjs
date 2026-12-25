@@ -20,13 +20,13 @@ function corridor(){
 {
   const {b,z,c,pack,step}=corridor();
   const wreck=pack(40,0,{mechPack:true}),relay=pack(40,0,{mechPack:true,carrierId:999});
-  const side=pack(48,24),far=pack(-100),delayed=pack(28,0,{ready:9});
+  const side=pack(48,24,{ready:12}),far=pack(-300),delayed=pack(28,0,{ready:9});
   const first=pack(47),second=pack(47,0,{weapon:'laser',ability:'repair',ammo:'ricochet'});
   const third=pack(91,0,{ready:8});
   const before=structuredClone(b.packs),boss=b.spawnMech();b.refresh();b.assign();
   assert.deepEqual(b.packs,before);assert.equal(boss.loot,null);
   step(149);assert.equal(boss.star,5);assert.equal(boss.x,c.x);assert.equal(boss.gear,0);
-  step(23);assert.equal(boss.protection,0);assert.equal(boss.order,'pursue');
+  step(23);assert.equal(boss.protection,0);assert.equal(boss.order,'salvage');assert.equal(boss.loot,first);
   assert.equal(boss.x,c.x+23);assert.equal(boss.gear,0,'Outside the pickup radius');
   step(1);assert.ok(first.used);assert.ok(!second.used);assert.equal(boss.star,6);
   step(1);assert.ok(second.used);assert.equal(boss.star,7);assert.equal(boss.gear,2);
@@ -51,16 +51,17 @@ function corridor(){
   }
 }
 {
-  // A pack under the landing tile must wait for actual movement.
+  // A ready pack under the landing tile must wait until the mech has
+  // finished booting and has no target in sight, even if a shot is cooling.
   const {b,c,z,pack,step}=corridor();
   const drop=pack(0),boss=b.spawnMech();
   b.refresh();step(149);assert.ok(!drop.used);
   z.x=c.x+170;step(1);
   assert.equal(boss.order,'fire');assert.ok(!drop.used);
+  step(1);assert.equal(boss.order,'fire');assert.ok(!drop.used);
   z.x=c.x+800;
-  const walk=b.walk;b.walk=()=>{};step(1);b.walk=walk;
-  assert.ok(!drop.used,'A blocked move is not a pickup');
   step(1);assert.ok(drop.used);assert.equal(boss.star,6);
+  assert.equal(boss.order,'salvage');assert.equal(boss.x,c.x);
 }
 {
   const {b,c,pack}=corridor(),boss=b.spawnMech();boss.protection=0;b.refresh();
@@ -72,4 +73,94 @@ function corridor(){
   b.turn(turning);b.refresh();b.mechAttack(boss);
   assert.ok(item.used);assert.equal(boss.gear,1);
 }
-console.log('PASS: actual movement, normal pickup range, timers, cover, conversion danger, one pack per step, exclusive wreckage and gear split.');
+{
+  // A pack behind the mech wins over a distant zombie. An enemy entering
+  // cannon range interrupts salvage immediately, even during reload.
+  const {b,c,z,pack,step}=corridor();
+  const far=pack(-190),near=pack(-80),boss=b.spawnMech();
+  boss.protection=0;b.refresh();step(12);
+  assert.equal(boss.order,'salvage');assert.equal(boss.loot,near);
+  assert.equal(boss.x,c.x-12);
+  z.x=boss.x+240;boss.cd=.6;
+  b.mechAttack(boss);assert.equal(boss.order,'fire');assert.equal(boss.loot,null);
+  assert.equal(boss.x,c.x-12);assert.ok(!near.used);
+  const hp=z.hp;boss.cd=0;b.mechAttack(boss);assert.ok(z.hp<hp);
+  z.x=c.x+900;
+  step(45);assert.ok(near.used);assert.equal(boss.gear,1);assert.ok(!far.used);
+  step(1);assert.equal(boss.loot,far);
+  far.life=.001;step(1);
+  assert.equal(boss.loot,null);assert.equal(boss.order,'pursue');assert.ok(!far.used);
+}
+{
+  // No living target is required. Never pursue gas, locked wrecks,
+  // stale or delayed items, existing merc assignments or distant drops.
+  const {b,c,z,pack}=corridor();
+  const boss=b.spawnMech();boss.protection=0;
+  const ally=b.spawn({x:c.x-110,y:c.y},0);
+  b.units=[boss,ally];b.refresh();
+  const claimed=pack(-78);ally.loot=claimed;claimed.collector=ally.id;
+  const delayed=pack(49,0,{ready:8}),outside=pack(241);
+  pack(-25,0,{used:true});pack(-32,0,{life:0});pack(-36,0,{mechPack:true});
+  const gas=pack(-45);b.cloud(gas,12,2);
+  b.mechAttack(boss);
+  assert.equal(boss.order,'guard');assert.equal(boss.x,c.x);assert.equal(boss.loot,null);
+  assert.equal(ally.loot,claimed);assert.equal(boss.gear,0);
+  b.time=8;b.mechAttack(boss);assert.equal(boss.loot,delayed);
+  for(let n=0;n<25;n++)b.mechAttack(boss);
+  assert.ok(delayed.used);assert.equal(boss.gear,1);
+  assert.ok(!gas.used&&!outside.used&&!claimed.used);
+  // A pack guarded by an enemy outside the mech's own firing radius
+  // is unsafe. Resume normal pursuit instead.
+  b.units.push(z);z.x=c.x+295;b.refresh();
+  b.mechAttack(boss);assert.equal(boss.order,'pursue');assert.equal(boss.loot,null);
+}
+{
+  // A regular merc's reservation stops the mech from actively targeting
+  // that pack. It can still pick up the pack if it walks directly over it.
+  const {b,c,pack}=corridor(),p=pack(30),boss=b.spawnMech();boss.protection=0;
+  const m=b.spawn({x:c.x+125,y:c.y},0);b.refresh();b.assign();
+  assert.equal(m.loot,p);
+  b.mechAttack(boss);assert.equal(boss.order,'pursue');assert.equal(boss.loot,null);
+  for(let n=0;n<6;n++)b.mechAttack(boss);
+  assert.ok(p.used);assert.equal(boss.gear,1);
+  b.collectPack(m);assert.equal(m.gear,0);
+}
+{
+  // A distant ally can receive a map-wide reservation in assign().
+  // The nearby mech must still seek the pack and get there first.
+  const {b,c,pack,step}=corridor(),p=pack(-65),boss=b.spawnMech();boss.protection=0;
+  const m=b.spawn({x:c.x+620,y:c.y},0);b.refresh();b.assign();
+  assert.equal(m.loot,p);step(1);
+  assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
+  step(44);assert.ok(p.used);assert.equal(boss.gear,1);assert.equal(m.gear,0);
+}
+for(const route of ['door','short','long','sealed']){
+  const {b,z}=corridor();
+  const rows=Array.from({length:9},(_,i)=>i===0||i===8?'#############':'#...........#');
+  for(let i=1;i<8;i++){
+    if(route==='long'&&i===1||route==='short'&&i!==4)continue;
+    rows[i]=route==='door'&&i===4?'#......D....#':'#......#....#';
+  }
+  b.f=new Field(rows);
+  const c=b.mechPoint(),boss=b.spawnMech();boss.protection=0;
+  const target=b.rollPack({x:c.x+96,y:c.y,life:44,ready:0});
+  b.packs=[target];
+  if(route==='door')Object.assign(z,{x:c.x+200,y:c.y});
+  else b.units=[boss];
+  b.refresh();b.mechAttack(boss);
+  if(route==='long'||route==='sealed'){
+    assert.equal(boss.order,'guard');assert.equal(boss.loot,null);
+    assert.equal(boss.x,c.x);assert.ok(!target.used);
+  }else{
+    assert.equal(boss.order,'salvage');assert.equal(boss.loot,target);
+    for(let n=0;n<240&&!target.used&&boss.order!=='fire';n++)b.mechAttack(boss);
+    if(route==='door'){
+      assert.equal(b.breaches,1);assert.equal(boss.order,'fire');
+      assert.ok(!target.used);assert.ok(z.hp<z.max);
+    }else{
+      assert.ok(target.used);assert.equal(boss.gear,1);
+      assert.ok(b.f.visible(boss,target),'Cannot pick up through a wall');
+    }
+  }
+}
+console.log('PASS: active mech salvage, cannon priority, pursuit, door and wall routes, timers, safety, reservations and one-star gear shares.');

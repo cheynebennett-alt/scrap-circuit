@@ -106,3 +106,5 @@ require('./ballistics-test.cjs');
 require('./avoidance-test.cjs');
 
 require('./incendiary-test.cjs');
+
+require('./choice-test.cjs');

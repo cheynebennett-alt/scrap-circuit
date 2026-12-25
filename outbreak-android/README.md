@@ -4,18 +4,24 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug120` | 0.120-debug · 120 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.120 · 120 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug121` | 0.121-debug · 121 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.121 · 121 | Unsigned unless a private upload key is supplied |
 
-The v120 preview has its own package and saves so v96 through v119 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v121 preview has its own package and saves so v96 through v120 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Star rewards in v120
+## Choose an evolution at every zombie star
+
+Each living zombie gets a separate choice for each star it earns from a kill, an essence puddle or its former merc level. A 0★ conversion gets no prompt. A 3★ conversion gets three choices in sequence, even on the last conversion in a sector. The first set in a battle is Leeching claws, Run speed and Death cloud. Later draws offer three distinct powers from 13 shared upgrades and the form’s optional class trait. Repeated picks add ranks. The seven-conversion team bonus also offers a choice of three.
+
+The menu identifies the zombie, the current star and the remaining number of picks. Back and screen rotation keep the choices open. No time passes, including on spawn shields, while a choice is on screen. The Horde roster shows the selected abilities and ranks.
+
+## Star rewards in v121
 
 Mercs, zombies and Siege Mechs earn one star per enemy defeated. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. A living attacker can earn separate stars for multiple kills with one attack. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
 
 All ordinary packs, scattered mech packs, recovered carrier packs and zombie essence puddles grant one star each. Mercs keep the equipment from every pack they collect until conversion. Turning preserves the merc’s entire level, including stars gained through kills and pickups.
 
-## Equipment and class masteries in v120
+## Equipment and class masteries in v121
 
 Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets one star plus the weapon, ability and ammo upgrade. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -31,7 +37,7 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v120
+## Lockdown in v121
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -39,7 +45,7 @@ Every fifth completed Lockdown call adds a Siege Mech in the centre. Its startin
 
 The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. It gains one star per kill. Destroying it grants 500 points.
 
-While pursuing zombies the mech picks up ordinary packs it walks over. It never targets loot. Standing still, firing, being pushed and opening a door cannot trigger a pickup. The same pickup range, line of sight, timers and turning-merc safety checks apply to mechs and regular mercs. Each pack gives the mech one star plus its weapon, ability and ammo upgrade. Tap the boss meter to inspect its current gear.
+When no zombie is in its clear 240-unit firing range, the mech seeks a safe ordinary pack within the same travel range. Local merc claims take priority. The boss bar shows “Seeking pack”. If a zombie comes into the firing lane, the mech immediately stops scavenging to fight. It can still equip an ordinary pack it walks over while pursuing a distant zombie. The same pickup range, line of sight, timers and turning-merc safety checks apply to mechs and regular mercs. Each pack gives the mech one star plus its weapon, ability and ammo upgrade. Tap the boss meter to inspect its current gear.
 
 The wreck scatters five new gold packs across reachable floor tiles. Each pack grants one star, a random weapon, ability and ammo upgrade plus one fifth of every item effect the mech collected. The share uses the stacked effect after ammo caps, before the recipient’s rank multiplier. A living merc can claim one starting 1.5 seconds after destruction. Unclaimed packs expire after 44 seconds. Zombies and mechs cannot collect them. The mech cannot turn into a zombie.
 
@@ -49,11 +55,11 @@ The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v120
+## Death clouds in v121
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v120
+## Veteran growth in v121
 
 Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, the combined damage output scales with S². A Rifleman starts at 100 HP, reaches 12,100 HP at 100★ and 44,100 HP at 200★. A promotion grants the additional HP immediately.
 
@@ -71,7 +77,7 @@ Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-rec
 
 ## Class signatures and chains
 
-At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Class-exclusive random rolls still happen at every star. A conversion clears the merc ability and its cooldown. The signature cooldown is five seconds divided by the star multiplier, giving 2.5 seconds at 10★ and 1 second at 40★. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
+At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Mercs continue to roll a class upgrade at every star. Zombies receive a choice instead. A conversion clears the merc ability and its cooldown. The signature cooldown is five seconds divided by the star multiplier, giving 2.5 seconds at 10★ and 1 second at 40★. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
 
 | Merc | Signature | Zombie | Signature |
 | --- | --- | --- | --- |
@@ -91,7 +97,7 @@ Pathfinding now distinguishes visible local threats from opponents behind walls.
 
 ## Class evolution and reinforcements
 
-In v120, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+Each non-Runner zombie starts at 75% of the normal speed of its former merc class. Run speed adds 12% of that starting speed per rank, up to four ranks. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. Grenades have a 4.2-second fuse. Rally behind cover or outside the marked radius. The blast ignites survivors. Each star adds 10% of the base blast radius, impact damage, burn damage, burn duration and spread range. The burn deals 3 damage per half second for 3 seconds at base rank.
 
@@ -99,7 +105,7 @@ Newly turned zombies and incoming mercs have three seconds of protection in game
 
 Mercs roll one of two class skills per star. Every kill gives the surviving attacker one star. Every pack and every essence puddle grants one star, regardless of the fallen fighter’s level. Class weapons and abilities remain available alongside equipment. Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
 
-When a merc turns, its level stays the same. Its zombie form starts with full zombie health at that level and new class traits. Merc skills and equipment are cleared. Zombies roll one class mutation on conversion and per star, plus one class gene on conversion and every second star. Repeated rolls stack. Each of the seven classes has two exclusive skills, two mutations and two genes. The separate team bonus at seven conversions applies for the rest of that battle.
+When a merc turns, its level stays the same. Its zombie form starts with full zombie health at that level and new class traits. Merc skills and equipment are cleared. Zombies start with a fixed trait and gene for their class. The two innate genes alternate every second star, in addition to the chosen upgrades. Each of the seven classes has two exclusive skills, two mutations and two genes. The separate team bonus at seven conversions applies for the rest of that battle.
 
 After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
 
@@ -144,7 +150,7 @@ node game/test.cjs
 python3 game/pack.py
 ```
 
-Run `node game/walkover-test.cjs` for mech pursuit and pickup checks. Run `node game/rewards-test.cjs` for star rewards and kill attribution. Run `node game/salvage-test.cjs` for merc-only mech pack checks, `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command runs 4,900 reproducible duels with kill rewards and another 4,900 at fixed rank across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. The Plague Bomber’s death blast can land just after a merc gains HP from the kill. Mercs scored 59.1% against that form with rewards enabled, above the usual 57% limit. The suite checks the 57% limit at fixed rank, reports live deviations for forms with death effects and compares all 4,900 pairs of results. Every decisive duel must keep its winner. Mutual knockouts can turn into zombie wins or merc wins against a death effect. Run just this check with `node game/duel-test.cjs`.
+Run `node game/choice-test.cjs` for interactive evolution checks. The game enables choices before deployment. Non-interactive benchmark simulations retain automatic rolls so earlier balance measurements remain reproducible. Run `node game/walkover-test.cjs` for mech pursuit and pickup checks. Run `node game/rewards-test.cjs` for star rewards and kill attribution. Run `node game/salvage-test.cjs` for merc-only mech pack checks, `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command runs 4,900 reproducible duels with kill rewards and another 4,900 at fixed rank across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. The Plague Bomber’s death blast can land just after a merc gains HP from the kill. Mercs scored 59.1% against that form with rewards enabled, above the usual 57% limit. The suite checks the 57% limit at fixed rank, reports live deviations for forms with death effects and compares all 4,900 pairs of results. Every decisive duel must keep its winner. Mutual knockouts can turn into zombie wins or merc wins against a death effect. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 
