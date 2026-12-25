@@ -17,7 +17,7 @@ The opening choices are Leeching fangs, Run speed and Death cloud. Later offers 
 
 Every card compares the current and upgraded values for the leading zombie at its actual star level. Other zombies use their own class and stars. Death cloud shows damage per tick, radius and duration. Iron hide shows its bonus and the resulting armour, including the 99% cap. An older, lower-level choice can still help new recruits even if the leader has reached the cap.
 
-The 23 abilities include nine new options. Toxic bite refreshes a three-second poison. Bone shield adds a fresh layer of protection per rank. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. Blood link heals a wounded ally with bite damage. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
+The 23 abilities include nine new options. Toxic bite refreshes a three-second poison. Bone shield adds a fresh layer of protection per rank. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. Blood link heals one wounded ally for 18% per rank of the fraction of health lost to a bite, capped at the same percentage of damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
 
 Each new ability has four ranks. Unlimited upgrades grant smaller gains after the fourth pick. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
 
@@ -74,6 +74,8 @@ Each star adds 10% of base damage, attack frequency, class power and size. If S 
 Each form has its own health curve to account for melee reach, class traits and closing distance. Passive zombie defences taper after 100★ as base armour approaches the 99% cap at 188★. Lab bonuses and Vitality apply to the resulting zombie health. The Siege Mech keeps its separate boss rule.
 
 Bite healing is based on the actual HP removed after armour. Siphon and Leech can each recover at most 10% of that loss, subject to their individual limits. Blocked damage and overkill cannot fuel extra healing.
+
+Crossfire activates from 9★ with a second active merc in sight within 220 units. It favours wounded and fragile targets. Primary fire gains 1.2% per star above 8, to a maximum of 50%. The extra damage stops growing at its 100★ value. Multiple teammates do not stack this bonus. Losing sight of the last ally removes it immediately. Mechs and protected reinforcements do not count.
 
 Equal-level duels can still go either way based on class, equipment, cover and range. Combat takes much longer once both fighters have 99% armour. The opening infection cloud retains its guaranteed first pulse.
 

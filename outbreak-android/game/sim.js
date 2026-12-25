@@ -326,7 +326,7 @@ const evolutionCards={
   magnet:['Essence pull','magnet','#b49bff','Collect visible essence from farther away.',4],
   dread:['Dread shriek','dread','#ffa45a','At half HP, delay nearby guns once per life.',4],
   gift:['Last gift','gift','#66f2d5','On death, heal allies within 132 units.',4],
-  link:['Blood link','link','#ff8fae','Share bite damage as healing with a wounded ally.',4],
+  link:['Blood link','link','#ff8fae','Heal an ally from the fraction of HP bitten away.',4],
   pack:['Pack tactics','pack','#ffcf6b','Bite harder near another active zombie.',4],
   molt:['Shed skin','molt','#72e5ca','Purge fire and snares when ready.',4],
   echo:['Grave echo','echo','#d9adff','Every fourth bite hits other nearby mercs.',4],
@@ -1002,7 +1002,10 @@ class Battle {
       for(const a of this.zeds)if(a!==z&&!a.dead&&a.hp>0&&a.hp<a.max&&dist(a,z)<=144&&
         (!ally||a.hp/a.max<ally.hp/ally.max)&&this.f.visible(z,a))ally=a;
       if(ally){
-        ally.hp=Math.min(ally.max,ally.hp+taken*.18*evo(z,'link'));
+        // Share the fraction of the victim's health taken by the bite.
+        // A fragile target cannot yield more than the real damage dealt.
+        const shared=taken*.18*evo(z,'link')*Math.min(1,ally.max/m.max);
+        ally.hp=Math.min(ally.max,ally.hp+shared);
         if(!z.linkUntil||this.tick>=z.linkUntil){
           z.linkUntil=this.tick+6;this.event('medic',z,{tx:ally.x,ty:ally.y});
         }
@@ -1331,6 +1334,27 @@ class Battle {
     }
     return false;
   }
+  crossfire(u){
+    if(!this.choicesEnabled||u.star<=8||u.team!=='merc'||u.boss||!canAct(u))return 0;
+    const partner=this.nearest(u,this.mercs,(v,d)=>!v.boss&&d<=220&&this.f.visible(u,v)).hit;
+    if(!partner)return 0;
+    // Cap the added shot damage at the 100-star value. Base firepower
+    // continues to climb, so the percentage naturally falls for veterans.
+    const rank=Math.min(100,u.star);
+    return Math.min(.5,.012*(rank-8))*strength(rank)*veteranFire(u.kind,rank)/
+      (strength(u.star)*u.firePower);
+  }
+  // Prioritise wounded or fragile enemies. All nearby squadmates use
+  // the same ranking, but each must have an unobstructed shot.
+  focusFire(u,target,range){
+    let best=Infinity;
+    for(const v of this.zeds){
+      if(!canAct(v)||dist(u,v)>=range)continue;
+      const priority=(v.hp+(v.boneHP||0))/Math.sqrt(v.max);
+      if(priority<best&&this.f.visible(u,v)){target=v;best=priority}
+    }
+    return target;
+  }
   merc(u){
     if(u.incubate||u.dead||u.team!=='merc')return;
     if(u.boss)return this.mechAttack(u);
@@ -1402,6 +1426,8 @@ class Battle {
     if(u.moving&&target&&(dist(u,target)>=range||!this.f.visible(u,target))){
       target=this.nearest(u,this.zeds,(v,d)=>d<range&&this.f.visible(u,v)).hit;
     }
+    const formation=target&&u.cd<=1e-9?this.crossfire(u):0;
+    if(formation&&this.zeds.length>1)target=this.focusFire(u,target,range);
     const closeFlame=target&&u.kind==='flame';
     const throwing=!closeFlame&&near.d<=220&&u.cd<=0&&this.throwGrenade(u);
     if(target&&!throwing){
@@ -1411,7 +1437,7 @@ class Battle {
       for(let i=0;i<128&&u.cd<=1e-9&&!u.incubate&&!u.dead&&!target.dead;i++){
         u.cd+=interval(u,rate)*(.90+.2*this.combatRoll())*(u.chill>0?1.24:1);u.firing=1;
         // No hidden multiplier for sector, wave, or number of packs picked up.
-        let power=damage*strength(u.star)*(u.firePower||1)*(.80+.40*this.combatRoll());
+        let power=damage*strength(u.star)*(u.firePower||1)*(1+formation)*(.80+.40*this.combatRoll());
         if(u.kind==='scout'&&target.sprinting>0)power*=1.55;
         if(u.kind==='sniper'&&target.sprinting>0)power*=1.15;
         if(skill.focus&&dist(u,target)>144)power*=1+genePower(skill.focus,.23);

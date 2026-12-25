@@ -1173,7 +1173,7 @@ const evolutionCards={
   magnet:['Essence pull','magnet','#b49bff','Collect visible essence from farther away.',4],
   dread:['Dread shriek','dread','#ffa45a','At half HP, delay nearby guns once per life.',4],
   gift:['Last gift','gift','#66f2d5','On death, heal allies within 132 units.',4],
-  link:['Blood link','link','#ff8fae','Share bite damage as healing with a wounded ally.',4],
+  link:['Blood link','link','#ff8fae','Heal an ally from the fraction of HP bitten away.',4],
   pack:['Pack tactics','pack','#ffcf6b','Bite harder near another active zombie.',4],
   molt:['Shed skin','molt','#72e5ca','Purge fire and snares when ready.',4],
   echo:['Grave echo','echo','#d9adff','Every fourth bite hits other nearby mercs.',4],
@@ -1849,7 +1849,10 @@ class Battle {
       for(const a of this.zeds)if(a!==z&&!a.dead&&a.hp>0&&a.hp<a.max&&dist(a,z)<=144&&
         (!ally||a.hp/a.max<ally.hp/ally.max)&&this.f.visible(z,a))ally=a;
       if(ally){
-        ally.hp=Math.min(ally.max,ally.hp+taken*.18*evo(z,'link'));
+        // Share the fraction of the victim's health taken by the bite.
+        // A fragile target cannot yield more than the real damage dealt.
+        const shared=taken*.18*evo(z,'link')*Math.min(1,ally.max/m.max);
+        ally.hp=Math.min(ally.max,ally.hp+shared);
         if(!z.linkUntil||this.tick>=z.linkUntil){
           z.linkUntil=this.tick+6;this.event('medic',z,{tx:ally.x,ty:ally.y});
         }
@@ -2178,6 +2181,27 @@ class Battle {
     }
     return false;
   }
+  crossfire(u){
+    if(!this.choicesEnabled||u.star<=8||u.team!=='merc'||u.boss||!canAct(u))return 0;
+    const partner=this.nearest(u,this.mercs,(v,d)=>!v.boss&&d<=220&&this.f.visible(u,v)).hit;
+    if(!partner)return 0;
+    // Cap the added shot damage at the 100-star value. Base firepower
+    // continues to climb, so the percentage naturally falls for veterans.
+    const rank=Math.min(100,u.star);
+    return Math.min(.5,.012*(rank-8))*strength(rank)*veteranFire(u.kind,rank)/
+      (strength(u.star)*u.firePower);
+  }
+  // Prioritise wounded or fragile enemies. All nearby squadmates use
+  // the same ranking, but each must have an unobstructed shot.
+  focusFire(u,target,range){
+    let best=Infinity;
+    for(const v of this.zeds){
+      if(!canAct(v)||dist(u,v)>=range)continue;
+      const priority=(v.hp+(v.boneHP||0))/Math.sqrt(v.max);
+      if(priority<best&&this.f.visible(u,v)){target=v;best=priority}
+    }
+    return target;
+  }
   merc(u){
     if(u.incubate||u.dead||u.team!=='merc')return;
     if(u.boss)return this.mechAttack(u);
@@ -2249,6 +2273,8 @@ class Battle {
     if(u.moving&&target&&(dist(u,target)>=range||!this.f.visible(u,target))){
       target=this.nearest(u,this.zeds,(v,d)=>d<range&&this.f.visible(u,v)).hit;
     }
+    const formation=target&&u.cd<=1e-9?this.crossfire(u):0;
+    if(formation&&this.zeds.length>1)target=this.focusFire(u,target,range);
     const closeFlame=target&&u.kind==='flame';
     const throwing=!closeFlame&&near.d<=220&&u.cd<=0&&this.throwGrenade(u);
     if(target&&!throwing){
@@ -2258,7 +2284,7 @@ class Battle {
       for(let i=0;i<128&&u.cd<=1e-9&&!u.incubate&&!u.dead&&!target.dead;i++){
         u.cd+=interval(u,rate)*(.90+.2*this.combatRoll())*(u.chill>0?1.24:1);u.firing=1;
         // No hidden multiplier for sector, wave, or number of packs picked up.
-        let power=damage*strength(u.star)*(u.firePower||1)*(.80+.40*this.combatRoll());
+        let power=damage*strength(u.star)*(u.firePower||1)*(1+formation)*(.80+.40*this.combatRoll());
         if(u.kind==='scout'&&target.sprinting>0)power*=1.55;
         if(u.kind==='sniper'&&target.sprinting>0)power*=1.15;
         if(skill.focus&&dist(u,target)>144)power*=1+genePower(skill.focus,.23);
@@ -6213,6 +6239,7 @@ function guide(part='basics'){
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Upgrade previews','Each choice shows the leading zombie’s current and upgraded stats. Other zombies use their own class and level. Unlimited upgrades give smaller gains after rank four.'],
     ['Veteran armour','After 100★, extra passive zombie defences have less effect as base armour approaches 99%. Shields absorb damage after armour.'],
+    ['Crossfire','From 9★, mercs near a visible teammate focus fire on wounded or fragile zombies. Primary damage gains 1.2% per star above 8, up to 50%. The extra damage stops growing at 100★. Split them up or break their line of sight.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Watch out for mercs carrying extra weapons.'],
     ['Veteran size','Larger zombies can bite farther, up to a limit. They still need a clear path to their target. Open Horde or Mercs and tap a fighter to compare sizes. Map figures stop growing at 2× to keep corridors visible. Full-size veterans in Settings shows their full growth without changing bite reach.'],
     ['Class signatures','At 2★ each class gains a signature ability. It triggers automatically on attack when it has a suitable target. At 5★ it gains an elite effect. A signature’s base cooldown is 5s. At 10★ it takes 2.5s. Tap Mercs or Horde to check cooldowns.'],
@@ -6338,7 +6365,8 @@ function armourReadout(u){
 }
 function rankDetails(u){
   const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
-  const raw=(merc?stats[u.kind][1]*(u.firePower||1):bitePower[u.kind]*(1+.15*stacks(u,'fangs')))*power;
+  const crossfire=merc?b.crossfire(u):0;
+  const raw=(merc?stats[u.kind][1]*(u.firePower||1)*(1+crossfire):bitePower[u.kind]*(1+.15*stacks(u,'fangs')))*power;
   const hit=Math.round(raw*10)/10;
   const baseHP=merc?mercHealth(u.kind,0):hordeHealth(u.kind,0,b.tier.shell);
   const boost=showPercent(u.max/baseHP-1);
@@ -6353,6 +6381,7 @@ function rankDetails(u){
     '<span>'+hit+' '+(merc?'shot':'bite')+' damage</span><span>'+displayRate(power)+' class power</span>'+
     '<span>'+displayRate(power*(1+.12*stacks(u,'fury')))+' '+(merc?'fire':'bite')+' rate</span><span>'+displayRate(power)+' ability recharge</span>'+
     (merc&&u.firePower>1?'<span>Training · +'+showPercent(u.firePower-1)+' firepower</span>':'')+
+    (crossfire?'<span>Crossfire · +'+showPercent(crossfire)+' damage</span>':'')+
     (!merc&&u.boneHP>0?'<span>'+displayHP(u.boneHP)+' shield HP</span>':'')+
     (!merc&&u.biteRange?'<span>'+Math.round(u.biteRange)+' bite reach</span>':'')+
     '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
@@ -6647,7 +6676,7 @@ function upgradeValues(id,u,n){
     case 'magnet':return [pair('Pickup range',k=>30+24*k)];
     case 'dread':return [pair('Shot delay',k=>seconds(.35*k))];
     case 'gift':return [bonus('Ally HP',10)];
-    case 'link':return [bonus('Bite shared',18)];
+    case 'link':return [bonus('HP shared',18)];
     case 'pack':return [bonus('Bite bonus',12)];
     case 'molt':return [pair('Cooldown',k=>k?seconds(moltTime(k)):'Off')];
     case 'echo':return [pair('Area damage',k=>number(power(8*k)))];

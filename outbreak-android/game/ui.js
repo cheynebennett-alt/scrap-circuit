@@ -221,6 +221,7 @@ function guide(part='basics'){
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
     ['Upgrade previews','Each choice shows the leading zombie’s current and upgraded stats. Other zombies use their own class and level. Unlimited upgrades give smaller gains after rank four.'],
     ['Veteran armour','After 100★, extra passive zombie defences have less effect as base armour approaches 99%. Shields absorb damage after armour.'],
+    ['Crossfire','From 9★, mercs near a visible teammate focus fire on wounded or fragile zombies. Primary damage gains 1.2% per star above 8, up to 50%. The extra damage stops growing at 100★. Split them up or break their line of sight.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Watch out for mercs carrying extra weapons.'],
     ['Veteran size','Larger zombies can bite farther, up to a limit. They still need a clear path to their target. Open Horde or Mercs and tap a fighter to compare sizes. Map figures stop growing at 2× to keep corridors visible. Full-size veterans in Settings shows their full growth without changing bite reach.'],
     ['Class signatures','At 2★ each class gains a signature ability. It triggers automatically on attack when it has a suitable target. At 5★ it gains an elite effect. A signature’s base cooldown is 5s. At 10★ it takes 2.5s. Tap Mercs or Horde to check cooldowns.'],
@@ -346,7 +347,8 @@ function armourReadout(u){
 }
 function rankDetails(u){
   const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
-  const raw=(merc?stats[u.kind][1]*(u.firePower||1):bitePower[u.kind]*(1+.15*stacks(u,'fangs')))*power;
+  const crossfire=merc?b.crossfire(u):0;
+  const raw=(merc?stats[u.kind][1]*(u.firePower||1)*(1+crossfire):bitePower[u.kind]*(1+.15*stacks(u,'fangs')))*power;
   const hit=Math.round(raw*10)/10;
   const baseHP=merc?mercHealth(u.kind,0):hordeHealth(u.kind,0,b.tier.shell);
   const boost=showPercent(u.max/baseHP-1);
@@ -361,6 +363,7 @@ function rankDetails(u){
     '<span>'+hit+' '+(merc?'shot':'bite')+' damage</span><span>'+displayRate(power)+' class power</span>'+
     '<span>'+displayRate(power*(1+.12*stacks(u,'fury')))+' '+(merc?'fire':'bite')+' rate</span><span>'+displayRate(power)+' ability recharge</span>'+
     (merc&&u.firePower>1?'<span>Training · +'+showPercent(u.firePower-1)+' firepower</span>':'')+
+    (crossfire?'<span>Crossfire · +'+showPercent(crossfire)+' damage</span>':'')+
     (!merc&&u.boneHP>0?'<span>'+displayHP(u.boneHP)+' shield HP</span>':'')+
     (!merc&&u.biteRange?'<span>'+Math.round(u.biteRange)+' bite reach</span>':'')+
     '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
@@ -655,7 +658,7 @@ function upgradeValues(id,u,n){
     case 'magnet':return [pair('Pickup range',k=>30+24*k)];
     case 'dread':return [pair('Shot delay',k=>seconds(.35*k))];
     case 'gift':return [bonus('Ally HP',10)];
-    case 'link':return [bonus('Bite shared',18)];
+    case 'link':return [bonus('HP shared',18)];
     case 'pack':return [bonus('Bite bonus',12)];
     case 'molt':return [pair('Cooldown',k=>k?seconds(moltTime(k)):'Off')];
     case 'echo':return [pair('Area damage',k=>number(power(8*k)))];

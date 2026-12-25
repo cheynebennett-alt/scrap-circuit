@@ -172,7 +172,7 @@ const second=Math.round(1/STEP);
   ally.hp*=.5;blocked.hp=far.hp=1;z.hp-=8;
   m.ward=1;m.blockFraction=.5;
   const before=ally.hp,loss=bite(b,z,m);
-  near(ally.hp-before,.18*loss);near(z.max-z.hp,8);
+  near(ally.hp-before,.18*loss*Math.min(1,ally.max/m.max));near(z.max-z.hp,8);
   near(blocked.hp,1);near(far.hp,1);
 }
 {
@@ -223,4 +223,23 @@ console.log('PASS: Nine shared evolution powers, live bites, armour, sight, time
       last=now;
     }
   }
+}
+
+// Crossfire needs a teammate with a clear view. Extra allies do not stack.
+{
+  const b=arena(103),m=merc(b,210,8);
+  near(b.crossfire(m),0);
+  const ally=merc(b,110); near(b.crossfire(m),0);
+  b.promote(m,1); near(b.crossfire(m),.012);
+  ally.x=320;near(b.crossfire(m),0);
+  ally.x=110;ally.protection=2;near(b.crossfire(m),0);
+  ally.protection=0;ally.incubate=4;near(b.crossfire(m),0);
+  ally.incubate=0;b.promote(m,91);
+  merc(b,64);near(b.crossfire(m),.5);
+  const extra=b.crossfire(m)*strength(m.star)*m.firePower;
+  b.promote(m,100);near(b.crossfire(m)*strength(m.star)*m.firePower,extra);
+  const healthy=turn(b,155),weak=turn(b,180),hidden=turn(b,320);
+  weak.hp*=.4;hidden.hp=1;
+  assert.equal(b.focusFire(m,healthy,190),weak);
+  weak.protection=2;assert.equal(b.focusFire(m,healthy,190),healthy);
 }
