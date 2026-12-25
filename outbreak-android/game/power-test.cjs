@@ -1,6 +1,7 @@
 // Exercise actual hits and heals. Fractional inventory alone cannot prove
 // that a share deals its fraction of the mech's stacked, capped effects.
 const assert=require('node:assert/strict');
+const {equipFixture}=require('./fixture.cjs');
 const {Battle,Field,strength,useGear}=require('./sim.js');
 const close=(a,b,what)=>assert.ok(Math.abs(a-b)<1e-7,what+': got '+a+', expected '+b);
 const pos=({x,y})=>({x,y});
@@ -21,9 +22,10 @@ function encounter(n,ammo,matching=false){
   }
   const front=target(206,0),second=ammo==='penetration'?target(266,0):target(206,60);
   b.refresh();
-  b.packs=Array.from({length:n},()=>b.rollPack({...centre,rank:1,weapon:'rail',ability:'repair',ammo,ready:0,life:44}));
+  b.packs=[]; // Ignore the two targets' conversion drops.
   const boss=b.spawnMech();b.refresh();
-  assert.equal(boss.star,b.wave+n);
+  assert.equal(boss.star,b.wave);
+  equipFixture(boss,Array.from({length:n},()=>({weapon:'rail',ability:'repair',ammo})));
   const bossRank=n===8?203:200;
   b.promote(boss,bossRank-boss.star);
   assert.equal(boss.star,bossRank);
@@ -139,10 +141,10 @@ for(const ammo of ['penetration','ricochet']){
     const {b,drops,pickup,check}=encounter(1,ammo);
     const m=b.spawn(drops[0],0);
     pickup(m,drops[0]);b.wave=10;
-    b.packs.push(b.rollPack({...b.mechPoint(),rank:195,weapon:'rail',ability:'repair',ammo,ready:0,life:44}));
     const later=b.spawnMech();
-    assert.equal(later.star,11);assert.equal(later.gear,1);
-    b.promote(later,194);assert.equal(later.star,205);
+    assert.equal(later.star,10);assert.equal(later.gear,0);
+    equipFixture(later,[{weapon:'rail',ability:'repair',ammo}]);
+    b.promote(later,195);assert.equal(later.star,205);
     b.gearRoll=()=>.99;b.ammoRoll=()=>ammo==='penetration'?.99:0;
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
@@ -153,4 +155,4 @@ for(const ammo of ['penetration','ricochet']){
     b.promote(m,395);check(m,10,405);
   }
 }
-console.log('PASS: One fifth of rail damage, repair and capped ammo per share. Matching fresh gear, two carrier deaths and merging loot from two bosses verified.');
+console.log('PASS: Synthetic legacy loadouts. One fifth of rail damage, repair and capped ammo per share. Matching fresh gear, two carrier deaths and merging loot from two bosses verified.');

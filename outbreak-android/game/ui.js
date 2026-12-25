@@ -151,9 +151,9 @@ function intel(k,name,color,desc){
   return '<div class="intel" style="--ink:'+color+'">'+icon(k)+'<div><strong>'+name+'</strong><p>'+desc+'</p></div></div>';
 }
 const portraitCanvas='<canvas width="156" height="156" aria-hidden="true"></canvas>';
-const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It absorbs ordinary gear packs on landing and equips their weapons, abilities and ammo alongside its twin cannons. Tap its bar to inspect the haul. Rally behind cover during its five-second shield. When it falls, five gold packs scatter across the map. Each grants 1★ and carries 20% of every absorbed weapon, ability and ammo effect, plus a fresh set of gear. Only mercs can collect them. Tap Mercs to see where they landed.';
-const gearBrief='Fresh packs roll a weapon, an ability and one ammo upgrade. Weapons and abilities recharge separately. Fresh duplicates add 25% of base power. Mech shares add their listed power before star bonuses. A fallen mech gear carrier leaves all their equipment and ammo upgrades in a single 1★ merc-only pack.';
-const ammoBrief='Each fresh pack adds one of two equally likely upgrades. Penetration hits a zombie behind the target for 50% damage. Ricochet bounces to a nearby zombie for 40%. With both, the shot can pierce and then bounce. Duplicates raise each extra hit up to 100% of shot damage. Upgrades apply to gunfire, pack weapons and mech cannons.';
+const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre. It starts at the wave’s level and leaves all packs on the map for mercs. Rally behind cover during its five-second shield. Once the shield drops, it hunts with twin cannons and earns 1★ per kill. When destroyed, it scatters five fresh 1★ gear packs. Only mercs can collect them. Tap Mercs to see where they landed.';
+const gearBrief='Fresh packs roll a weapon, an ability and one ammo upgrade. Weapons and abilities recharge separately. Duplicates add 25% of base power. A fallen mech gear carrier leaves all their equipment and ammo upgrades in a single 1★ merc-only pack.';
+const ammoBrief='Each fresh pack adds one of two equally likely upgrades. Penetration hits a zombie behind the target for 50% damage. Ricochet bounces to a nearby zombie for 40%. With both, the shot can pierce and then bounce. Duplicates raise each extra hit up to 100% of shot damage. Upgrades apply to merc gunfire and pack weapons.';
 const masteryBrief='At 3★ and 7★ each class unlocks a new mastery. Both can fire alongside its signature. Masteries trigger automatically with an enemy in sight and an ally or second enemy nearby.';
 const mechGuide=()=>'<article class="mechGuide">'+portraitCanvas+'<small>Lockdown · Boss</small><strong>Siege Mech</strong><p>'+mechBrief+'</p></article>';
 const classOrder=['heavy','scout','grenadier','medic','rifle','sniper','flame'];
@@ -238,7 +238,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v118','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v119','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -253,7 +253,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v118','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v119','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -486,7 +486,7 @@ function mechRow(u,open){
   const bar='<span class="healthTrack"><span style="width:'+clamp(100*u.hp/u.max,0,100)+'%"></span></span>';
   return '<details class="unitRow mechRow"'+(open?' open':'')+'><summary>'+portraitCanvas+
     '<div class="grow"><div class="unitName"><strong>Siege Mech #'+u.id+'</strong><span>'+icon('star')+u.star+'</span></div>'+
-    '<div class="traitList">'+status+tag('crate',packLabel(u.gear),GOLD)+'</div>'+
+    '<div class="traitList">'+status+tag('mech','Twin cannons',GOLD)+'</div>'+
     '<div class="vitals"><small class="health">'+bar+displayHP(u.hp)+' / '+displayHP(u.max)+' HP</small>'+armour.badge+'</div></div>'+icon('next')+'</summary>'+
     '<p class="rolePower" style="--ink:'+(u.protection>0?ICE:'#ff9369')+'">'+(u.protection>0?
       'Its five-second shield blocks all damage. Rally your horde before the cannons come online.':
@@ -494,9 +494,8 @@ function mechRow(u,open){
     '<p><b>Twin cannons</b> · '+damage+' damage each · '+displayRate(power)+' fire rate · 240 range</p>'+
     armour.details+
     '<p class="record">'+killLabel(u)+' · 1★ per kill</p>'+
-    '<p><b>Pack absorption</b> · '+(u.gear?'Absorbed '+packLabel(u.gear)+' on landing, gaining 1★ per pack plus all weapons, abilities and ammo.':'No ordinary gear packs were available on landing.')+'</p>'+
-    equippedGear(u)+
-    '<p><b>Mechanical</b> · Cannot turn. Drops five merc-only packs. Each grants 1★ and 20% of every absorbed effect and a fresh weapon, ability and ammo upgrade.</p></details>';
+    '<p><b>Landing</b> · Starts at the wave’s level. All packs stay on the ground for mercs.</p>'+
+    '<p><b>Mechanical</b> · Cannot turn. Drops five merc-only packs. Each grants 1★ and a fresh weapon, ability and ammo upgrade.</p></details>';
 }
 function inspectMercs(focusBoss=false){
   if(!b||b.done)return;
@@ -623,7 +622,7 @@ function summary(){
   if(!win&&!b.endless)body+='<p>Aim for more green rings in your opening cloud. Use Bloom to weaken mercs ahead of the horde.</p>';
   if(b.endless)body+='<p>Personal best · Wave '+pad(data.best)+' / '+data.record+' points</p>';
   const s=b.stats;
-  if(s.mechs)body+='<div class="mechResult">'+icon('mech')+'<strong>'+s.mechsDestroyed+' / '+s.mechs+' mechs destroyed</strong><small>'+packLabel(s.packsConsumed)+' absorbed</small></div>';
+  if(s.mechs)body+='<div class="mechResult">'+icon('mech')+'<strong>'+s.mechsDestroyed+' / '+s.mechs+' mechs destroyed</strong><small>500 points each</small></div>';
   const highlights=[
     ['medal','masteries','Mastery uses','medic'],['rail','packShots','Pack shots','heavy'],['arc','packCasts','Pack abilities','scout'],
     ['dna','zombieSignatures','Horde signatures','rifle'],['shield','mercSignatures','Merc signatures','heavy'],['surge','eliteSignatures','Elite uses','medic'],
@@ -651,7 +650,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V118';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V119';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
@@ -681,7 +680,7 @@ function bossHUD(){
   show('bossTitle',inbound?'Mech inbound':'Siege Mech');
   show('bossHP',inbound?'Wave '+(b.wave+1):Math.max(1,Math.ceil(100*boss.hp/boss.max))+'% HP');
   show('bossState',inbound?'Centre · '+secondsLeft(eta):shield?'Shield '+secondsLeft(boss.protection):boss.star+'★ · Exposed');
-  show('bossPacks',inbound?'Takes regular gear':packLabel(boss.gear)+' equipped');
+  show('bossPacks',inbound?'5s shield':'Twin cannons');
   $('bossBar').style.transform='scaleX('+clamp(inbound?eta/3:shield?boss.protection/5:boss.hp/boss.max,0,1)+')';
 }
 // Recompute from the current rosters so the level can fall when a veteran
@@ -887,7 +886,7 @@ function run(now){
       if(e.key==='radio'&&b.call)say(bossInbound()?'Boss wave · Siege Mech inbound':b.call.amount+' inbound · All '+b.f.exits.length+' doors',GOLD,1.8,true);
       if(e.key==='jam')say('Radio silenced · Wave stopped',GREEN,1.9,true);
       if(e.key==='wave'&&e.n>0&&!e.elite)say('Wave '+b.wave+' · '+e.n+' reinforcements',GOLD,1.9,true);
-      if(e.key==='mech')say('Wave '+b.wave+' · Siege Mech '+(b.wave+e.rank)+'★',ICE,1.7,true);
+      if(e.key==='mech')say('Wave '+b.wave+' · Siege Mech '+e.star+'★',ICE,1.7,true);
       if(e.key==='wreck')say('Mech down · '+e.n+' × 1★ packs',GOLD,2.6,true);
       if(e.key==='bite'&&e.mechPack)say('Merc dropped '+e.rank+'★ and all gear',GOLD,2,true);
       if(e.key==='pickup'&&e.mechPack)say('Merc claimed +'+e.rank+'★ mech pack',GOLD,1.9,true);

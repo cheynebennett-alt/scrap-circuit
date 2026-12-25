@@ -81,14 +81,22 @@ for(const gun of Object.keys(packWeapons)){
   assert.ok(m.ricochetCD>0);assert.equal(b.stats.ricochets,2);
   m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,3);
 }
-// The boss equips absorbed ammo, but its five-second shield still prevents fire.
-{
-  const {b,foe}=arena([]);
-  b.wave=5;b.packs=[b.rollPack({...at(140),ammo:'penetration',rank:1,life:44,ready:0})];
-  const boss=b.spawnMech();Object.assign(boss,at(90));
+// Both cannons fire at wave strength. Nearby ammo stays available to a merc.
+for(const ammo of ['penetration','ricochet']){
+  const {b,m,foe}=arena([]);
   const front=foe(200),back=foe(240);
+  const pack=b.rollPack({...at(90),ammo,rank:1,life:44,ready:0});
+  b.wave=5;b.packs=[pack];
+  const boss=b.spawnMech();Object.assign(boss,at(90));
   b.mechAttack(boss);close(lost(front),0);close(lost(back),0);
   boss.protection=0;b.mechAttack(boss);
-  assert.equal(b.stats.penetrations,2);close(lost(back),lost(front)*.5);
+  assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
+  close(lost(front),2*12*1.5*.95);close(lost(back),0);
+  assert.equal(b.stats.penetrations+b.stats.ricochets,0);
+  assert.ok(!pack.used);assert.deepEqual(boss.ammo,{});
+  b.collectPack(m);assert.ok(pack.used);assert.equal(m.ammo[ammo],1);
+  b.merc(m);
+  assert.equal(b.stats.penetrations+b.stats.ricochets,1);
+  assert.ok(lost(back)>0);
 }
 console.log('PASS: penetration, ricochet, combined shots, walls, closed doors, shields, stacks, class perks, all six pack weapons and mech cannons.');

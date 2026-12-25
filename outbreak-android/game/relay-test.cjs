@@ -33,7 +33,7 @@ for(const star of [0,200]){
   assert.ok(!p.mechPack);
   assert.equal(p.weapon,'rail');assert.equal(p.ability,'pulse');
 }
-// Even an empty mech grants one pair per share. Do not mint another pair
+// A mech grants one fresh set per share. Do not mint another pair
 // when that is the only gear on the carrier.
 {
   const b=arena(),boss=b.spawnMech();boss.protection=0;
@@ -55,14 +55,19 @@ for(const shares of [1,5]){
   const b=arena(),c=b.mechPoint();
   let m=b.spawn(c,0);
   grant(b,m,'laser','siphon');
-  b.promote(m,198-shares);
+  b.promote(m,188-shares);
   for(let i=0;i<10;i++)b.packs.push(b.rollPack({
     ...c,rank:1,weapon:i<5?'rail':'cryo',
     ability:i<5?'pulse':'repair',ready:b.time+1,life:44
   }));
+  const ordinary=floor(b);
   const boss=b.spawnMech();
-  assert.equal(boss.gear,10);assert.equal(boss.star,15);boss.protection=0;
-  b.promote(boss,185);
+  assert.equal(boss.gear,0);assert.equal(boss.star,5);boss.protection=0;
+  assert.equal(ordinary.length,10);assert.deepEqual(floor(b),ordinary);
+  b.time=ordinary[0].ready;
+  for(const pack of ordinary){b.collectPack(m);assert.ok(pack.used)}
+  assert.equal(m.gear,11);assert.equal(boss.gear,0);
+  b.promote(boss,195);
   b.gearRoll=()=>0;
   b.hurtMerc(boss,boss.max*101);
   const drops=floor(b);
@@ -75,9 +80,9 @@ for(const shares of [1,5]){
   // Set aside any unrelated shares to isolate the carrier's own drop.
   b.packs=[];
   grant(b,m,'tesla','haste');
-  assert.equal(m.star,200);assert.equal(m.gear,2+3*shares);
-  assert.deepEqual(m.weapons,{laser:1,rail:2*shares,cryo:shares,tesla:1});
-  assert.deepEqual(m.abilities,{siphon:1,pulse:2*shares,repair:shares,haste:1});
+  assert.equal(m.star,200);assert.equal(m.gear,12+shares);
+  assert.deepEqual(m.weapons,{laser:1,rail:5+shares,cryo:5,tesla:1});
+  assert.deepEqual(m.abilities,{siphon:1,pulse:5+shares,repair:5,haste:1});
   b.gearRoll=()=>assert.fail('A recovered loadout must not reroll');
   for(const slot of [2,7,4]){
     if(slot===7)b.promote(m,2); // Later promotions must not increase the pickup reward.

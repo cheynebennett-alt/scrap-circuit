@@ -164,11 +164,6 @@ class View{
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
-      if(e.key==='mech'){
-        // Bound the visual load independently from the number consumed.
-        const packs=(e.packs||[]).filter(p=>!p.mechPack);
-        e.packs=packs.length<=36?packs:Array.from({length:36},(_,i)=>packs[Math.floor(i*packs.length/36)]);
-      }
       e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
       if(e.key==='signature'){
         // Keep big, multi-target casts compact and clip from the impact,
@@ -351,23 +346,12 @@ class View{
           break;
         }
         case 'mech':{
-          // Pack transfer is atomic in the simulation. These are short-lived
-          // copies, so they never show up as targets or move actual pickups.
           const radius=70+72*(1-(1-a)**3);
           disk(cx,radius,'#ff5c1915','#ff7940',4);
           for(let i=0;i<8;i++){
             g.rotate(TAU/8);
             line(radius-14,-9,radius,0,'#ffce74',4);
             line(radius,0,radius-14,9,'#ffce74',4);
-          }
-          for(let i=0;i<e.packs.length;i++){
-            const p=e.packs[i],x=p.x-e.x,y=p.y-e.y;
-            const progress=reduce?.5:clamp((a-.035*(i%6))*1.5,0,1);
-            if(progress>=1)continue;
-            const k=1-progress**2;
-            line(x,y,0,0,'#19110b95',5);line(x,y,0,0,'#ffad46a9',2);
-            line(x*k,y*k,x*Math.max(0,k-.13),y*Math.max(0,k-.13),'#fff7a6',4);
-            if(!reduce)drawActor.pack(g,p,x*k,y*k);
           }
           break;
         }

@@ -1362,26 +1362,13 @@ class Battle {
     }));
   }
   spawnMech(){
-    const centre=this.mechPoint();
-    // Resolve the pickup once, even for equipment that has just dropped and
-    // is still in its pickup delay. Essence belongs to the horde.
-    const packs=[];
-    // A later mech can absorb standard gear, never another mech's stars.
-    this.packs=this.packs.filter(p=>{
-      if(p.used||p.life<=0)return false;
-      if(p.mechPack)return true;
-      p.used=true;packs.push(this.rollPack({...pos(p),weapon:p.weapon,ability:p.ability,ammo:p.ammo}));
-      return false;
-    });
-    const rank=packs.length;
-    for(const m of this.mercs)if(!m.loot?.mechPack||m.loot.used||m.loot.life<=0)m.loot=null;
-    const u=this.spawn(centre,2);
-    const star=this.wave+rank,scale=strength(star);
+    // Landing leaves floor loot, pickup timers and merc targets untouched.
+    const u=this.spawn(this.mechPoint(),2);
+    const star=this.wave,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
-    for(const p of packs)addItem(u,p);
-    this.stats.mechs++;this.stats.packsConsumed+=packs.length;
-    this.event('mech',u,{n:packs.length,packs,rank});
+    this.stats.mechs++;
+    this.event('mech',u,{star,n:0,packs:[],rank:0});
     return u;
   }
   mechAttack(u){
@@ -1601,8 +1588,8 @@ class Battle {
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-// Equipment is rolled on drop. The preview, floor object, collector and
-// mech all see the same pair. Gear rolls never advance the combat RNG.
+// Equipment is rolled on drop. The preview and collector see the
+// same items. Gear rolls never advance the combat RNG.
 const packWeapons={
   rail:{name:'Rail rifle',desc:'A 280-range bolt deals 13 damage and pierces one target behind it for half.',color:'#b4a3ff',seconds:3.8,range:280},
   scatter:{name:'Scattergun',desc:'Hits up to three enemies within 115 range for 8 damage each.',color:'#ffc461',seconds:3,range:115},

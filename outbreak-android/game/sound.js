@@ -146,7 +146,7 @@ class SoundTrack {
     const level = danger ? 1/Math.sqrt(1 + voices*.19) : combat ? 1/Math.sqrt(1 + voices*.55) : 1;
     if (chain) return this._voice(name,t,level,climb,0,false);
     if (name==='packShot'||name==='packCast'||name==='mastery'){
-      // Shared buffers keep memory constant even when a mech collects a
+      // Shared buffers keep memory constant even when a merc collects a
       // full arsenal. One short cue covers a multi-target activation.
       const pitch={rail:.78,scatter:.63,tesla:1.27,cryo:1.57,mortar:.52,laser:1.12,
         pulse:.71,repair:1.18,barrier:.93,haste:1.42,disrupt:.8,siphon:.64};

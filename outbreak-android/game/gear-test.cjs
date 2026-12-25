@@ -89,30 +89,42 @@ for(const weapon of weapons)for(const ability of powers){
   const b=new Battle(6);b.units=[];b.refresh();b.wave=5;
   const centre=b.mechPoint(),z=enemy(b,centre.x+55,centre.y);
   b.packs=weapons.map((weapon,i)=>({...centre,weapon,ability:powers[i],rank:1,life:13,ready:5}));
-  const boss=b.spawnMech();b.refresh();assert.equal(boss.gear,6);assert.equal(boss.star,11);
-  assert.equal(b.packs.length,0);useGear(b,boss);assert.equal(z.hp,z.max);
-  boss.protection=0;boss.hp-=100;b.mechAttack(boss);useGear(b,boss);
-  assert.equal(b.stats.packShots,6);assert.equal(b.stats.packCasts,6);
+  const originals=structuredClone(b.packs);
+  const boss=b.spawnMech();b.refresh();assert.equal(boss.gear,0);assert.equal(boss.star,5);
+  assert.deepEqual(b.packs,originals);useGear(b,boss);assert.equal(z.hp,z.max);
+  b.time=5;boss.protection=0;boss.hp-=100;b.collectPack(boss);b.mechAttack(boss);useGear(b,boss);
+  assert.deepEqual(b.packs,originals);assert.equal(boss.gear,0);
+  assert.equal(b.stats.packShots,0);assert.equal(b.stats.packCasts,0);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
 
-  // Gathering all five drops restores each of the twelve inherited items.
-  // The old mech's spent cooldowns must not carry over.
-  b.hurtMerc(boss,boss.max*101);
+  // A merc can still collect all original weapons and abilities directly.
   const m=b.spawn(centre,0);b.refresh();
-  assert.equal(b.packs.length,5);
-  const expectedWeapons={...boss.weapons},expectedAbilities={...boss.abilities};
-  for(const p of b.packs){
+  for(const p of b.packs){b.collectPack(m);assert.ok(p.used)}
+  assert.equal(m.star,6);assert.equal(m.gear,6);
+  m.hp-=100;useGear(b,m);
+  assert.equal(b.stats.packShots,6);assert.equal(b.stats.packCasts,6);
+  const expectedWeapons={...m.weapons},expectedAbilities={...m.abilities};
+  const clocks={...m.gearCD};
+  b.hurtMerc(boss,boss.max*101);
+  const wreck=b.packs.filter(p=>p.mechPack);
+  assert.equal(wreck.length,5);
+  for(const p of wreck){
+    assert.equal(p.inherited.gear,0);assert.equal(p.rank,1);
     assert.ok(p.mechPack);b.time=p.ready;
     m.x=p.x;m.y=p.y;b.collectPack(m);
     assert.ok(p.used);
     expectedWeapons[p.weapon]++;expectedAbilities[p.ability]++;
   }
-  assert.equal(m.star,5);assert.equal(m.gear,11);
+  assert.equal(m.star,11);assert.equal(m.gear,11);
   assert.deepEqual(m.weapons,expectedWeapons);
   assert.deepEqual(m.abilities,expectedAbilities);
+  for(const id of Object.keys(clocks)){
+    close(m.gearCD[id],clocks[id]*1.6/2.1);m.gearCD[id]=0;
+  }
+  m.ward=0;
   Object.assign(m,centre);
   b.events=[];m.hp-=100;useGear(b,m);
   assert.equal(b.stats.packShots,12);assert.equal(b.stats.packCasts,12);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,0);
 }
-console.log('PASS: all 36 equipment pairs alongside primary fire, signature and two class masteries. Stacks, cover, conversion, mech shields and all 12 inherited items verified.');
+console.log('PASS: all 36 equipment pairs alongside primary fire, signature and two class masteries. Stacks, cover, conversion, mech shield, untouched packs and all 12 merc items verified.');
