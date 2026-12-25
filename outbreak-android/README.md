@@ -4,10 +4,14 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug124` | 0.124-debug · 124 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.124 · 124 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug125` | 0.125-debug · 125 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.125 · 125 | Unsigned unless a private upload key is supplied |
 
-The v124 preview has its own package and saves so v96 through v123 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v125 preview has its own package and saves so v96 through v124 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+
+## Unit collision
+
+Mercs and zombies each occupy a circle of radius 14. Mechs use radius 19. A turning merc still blocks the lane. Both sides can move around a blocked path, and a dash or pounce stops at contact. Oversized character art and equipment can overlap visually. Reinforcements use free positions near their gate, try another gate when crowded, and wait if all four are blocked.
 
 ## Shared zombie upgrades
 
@@ -31,13 +35,17 @@ Most abilities have four ranks. Unlimited upgrades grant smaller gains after the
 
 Open Horde → Shared upgrades to review each locked milestone. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
 
-## Star rewards in v124
+## Star rewards in v125
 
-Mercs, zombies and Siege Mechs earn one star per enemy defeated. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. A living attacker can earn separate stars for multiple kills with one attack. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
+A merc earns the defeated zombie’s current star level, with a minimum of one star for an unranked zombie. For example, a 3★ merc killing a 20★ zombie reaches 23★. There is no extra star on top. Each victim counts as one kill. One grenade can earn multiple rewards. The kill indicator shows the number of stars earned for each victim.
+
+The merc gains one class skill roll per star plus the usual increases in max HP, attack and defence. Existing wounds carry over. If the merc later turns, its zombie form retains the new star level. The reward transfers no equipment, zombie powers or class traits.
+
+Zombies and Siege Mechs still receive one star per kill. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
 
 All ordinary packs, scattered mech packs, recovered carrier packs and zombie essence puddles grant one star each. Mercs keep the equipment from every pack they collect until conversion. Turning preserves the merc’s entire level, including stars gained through kills and pickups.
 
-## Equipment and class masteries in v124
+## Equipment and class masteries in v125
 
 Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets one star plus the weapon, ability and ammo upgrade. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -53,7 +61,7 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v124
+## Lockdown in v125
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -71,11 +79,11 @@ The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v124
+## Death clouds in v125
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v124
+## Veteran growth in v125
 
 Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, base damage output grows with S². In live games mercs also gain training for their maximum HP and primary weapon. It depends on their own class and stars. A Rifleman starts at 100 HP, reaches 13,673 HP at 100★ and about 51,818 HP at 200★. A promotion adds the extra HP immediately and preserves existing wounds.
 
@@ -124,7 +132,7 @@ Mercs fall back in short bursts against slower attackers and keep retreating fro
 
 Newly turned zombies and incoming mercs have three seconds of protection in game time. They can move and collect essence or packs, but cannot attack or take damage. The cyan countdown is visible in battle and in the two rosters. The starting garrison is unprotected.
 
-Mercs roll one of two class skills per star. Every kill gives the surviving attacker one star. Every pack and every essence puddle grants one star, regardless of the fallen fighter’s level. Class weapons and abilities remain available alongside equipment. Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
+Mercs roll one of two class skills per star. Mercs gain the fallen zombie’s star level on a kill, with a minimum of one star. Every pack and every essence puddle grants one star, regardless of the fallen fighter’s level. Class weapons and abilities remain available alongside equipment. Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
 
 When a merc turns, its level stays the same. Its zombie form starts with full zombie health at that level and new class traits. Merc skills and equipment are cleared. Zombies start with a fixed trait and gene for their class. The two innate genes alternate every second star, in addition to the chosen upgrades. Each of the seven classes has two exclusive skills, two mutations and two genes. The separate team bonus at seven conversions applies for the rest of that battle.
 

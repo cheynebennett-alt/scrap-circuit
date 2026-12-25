@@ -142,11 +142,21 @@ class View{
       if(e.n<3)return;
       this.fx=this.fx.filter(old=>old.key!=='chain');
     }
+    // Several kills in one blast share a single, readable star total.
+    if(e.key==='promote'&&e.earned){
+      for(let i=this.fx.length-1;i>=0;i--){
+        const old=this.fx[i];
+        if(old.key!=='promote'||old.unitId!==e.unitId||!old.earned||old.max-old.life>.24)continue;
+        const earned=old.earned+e.earned;
+        e={...e,earned,msg:'KILLS +'+earned+'★'};
+        this.fx.splice(i,1);break;
+      }
+    }
     if(e.key==='pickup'&&e.r===15){
       // The item label and promotion arrive on the same tick. The slot
       // beside the star shows the promotion, so keep the item name here.
       const prior=this.fx[this.fx.length-1];
-      if(prior?.key==='promote'&&prior.x===e.x&&prior.y===e.y)this.fx.pop();
+      if(prior?.key==='promote'&&!prior.earned&&prior.x===e.x&&prior.y===e.y)this.fx.pop();
     }
     if(e.key==='packShot'||e.key==='packCast'||e.key==='mastery'){
       // An overclocked weapon can fire several times in one render frame.
@@ -742,17 +752,15 @@ class View{
       reaction(e,1-e.life/e.max);g.globalAlpha=1;e.life-=dt;
     }
     const wounded=[],visible=[],protectedUnits=[];
-    for(let u of b.units){
-      // Keep combat coordinates untouched during the short entrance animation.
-      if(!reduce&&u.entry&&u.hp===u.max&&b.time<u.entry.at+u.entry.delay+.28){
-        const p=u.entry,k=(b.time-p.at-p.delay)/.28;
-        if(k<0)continue;
-        // Cross the threshold before fanning out, even for side slots.
-        const a=gateFacing(p,f),distance=dist(p,u),travel=k*(32+distance)-32;
-        const approach=Math.min(0,travel),fan=Math.max(0,travel)/Math.max(distance,.01);
-        const x=p.x-approach*Math.sin(a)+(u.x-p.x)*fan;
-        const y=p.y+approach*Math.cos(a)+(u.y-p.y)*fan;
-        u={...u,x,y,moving:true,angle:travel<0?a+TAU/4:Math.atan2(u.y-p.y,u.x-p.x)};
+    for(const u of b.units){
+      // Mark each new arrival at its own contact position. A common
+      // entrance tween made the whole squad look like a single fighter.
+      if(!reduce&&u.entry){
+        const k=(b.time-u.entry.at-u.entry.delay)/.28;
+        if(k>=0&&k<1){
+          g.save();g.globalAlpha=.8*(1-k);
+          disk(u,14+10*k,null,'#90edf5',2);g.restore();
+        }
       }
       visible.push(u);
     }

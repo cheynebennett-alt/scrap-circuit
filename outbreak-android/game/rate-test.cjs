@@ -81,6 +81,7 @@ for(const star of [1,10,200,1000])for(const firing of [true,false]){
   target.hp=1;attacker.cd=STEP/10;
   b.step();
   assert.equal(b.events.filter(e=>e.key===(firing?'rifle':'bite')).length,1,'No repeat attack on dead or turning target');
-  assert.equal(attacker.star,star+1,'A lethal volley gives exactly one star, even at sub-frame rates');
+  assert.equal(attacker.star,star+(firing?star:1),'A lethal volley pays once, even at sub-frame rates');
+  assert.equal(attacker.kills,1);
 }
 console.log('PASS: +10% per star on all shot and bite rates, ability cooldowns, mid-recharge promotions and sub-frame volleys.');

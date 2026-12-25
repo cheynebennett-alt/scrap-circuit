@@ -161,7 +161,7 @@ function pair(trait,distance) {
   convert(b,other);
   const rank = m.star;
   b.hit(other,1e9,m);
-  assert.equal(m.star,rank+1,'Veteran kill promotions continue past five');
+  assert.equal(m.star,rank+Math.max(1,other.star),'Veteran kills pay the full zombie level past five');
   Object.assign(z,b.f.floor[1],{kind:'rifle'});
   convert(b,z);
   b.merc(m);

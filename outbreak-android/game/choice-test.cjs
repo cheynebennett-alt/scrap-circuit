@@ -206,7 +206,7 @@ function frozen(b){
     assert.ok(!b.offer);
     const m=b.spawn({x:300,y:120},0);b.promote(m,5);
     z.protection=0;b.hit(z,200*z.max,m);
-    assert.equal(m.star,6);assert.ok(!b.offer);
+    assert.equal(m.star,20);assert.ok(!b.offer);
     return [m.skills,m.specs,b.r(),b.combatRoll(),b.gearRoll(),b.ammoRoll(),b.specRoll()];
   }
   assert.deepEqual(mercRolls(true),mercRolls(false));

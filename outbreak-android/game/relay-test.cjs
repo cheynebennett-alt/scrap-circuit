@@ -109,6 +109,9 @@ for(const shares of [1,5]){
     later.protection=0;Object.assign(later,spot(p));b.collectPack(later);
     assert.ok(!p.used);assert.equal(floor(b)[0],p);
     const before=b.recovered;
+    // Mech arrival separates the test actors. Restore the intended pickup
+    // location after probing each ineligible carrier.
+    Object.assign(next,spot(p));
     b.collectPack(next);b.collectPack(other);b.collectPack(next);
     assert.ok(p.used);assert.equal(b.recovered,before+1);
     assert.equal(other.star,0);assert.equal(other.gear,0);

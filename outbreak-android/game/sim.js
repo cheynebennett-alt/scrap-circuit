@@ -4,6 +4,11 @@ const SPAWN_PROTECTION=3;
 const MECH_SHIELD=5, MECH_HP=440, LIVE_LIMIT=72;
 const MECH_DROPS=5, SALVAGE_DELAY=1.5;
 const MECH_RANGE=240;
+// Stable footprints keep melee reach and narrow routes usable at any rank.
+// Shields block damage, not contact. Only a dead unit vacates its space.
+const bodyRadius=u=>u.boss?19:14;
+const bodyGap=(u,v)=>bodyRadius(u)+bodyRadius(v);
+const CONTACT_EPS=1e-7;
 // Round only the final headcount. Rounding each previous squad would
 // accumulate error, especially in the first few waves.
 const endlessSquad=wave=>Math.min(Number.MAX_SAFE_INTEGER-6,Math.round(6*1.1**(wave-1)));
@@ -600,7 +605,7 @@ class Battle {
     u.hp=Math.min(next,u.hp+(next-before));u.max=next;
     this.rankSpecialties(u);
     const [name,color]=specialties[u.lastSpec];
-    this.event('promote',u,{msg:kill?'KILL +1★':u.star+'★ '+name.toUpperCase(),color});
+    this.event('promote',u,{unitId:u.id,earned:kill?stars:0,msg:kill?'KILL +'+stars+'★':u.star+'★ '+name.toUpperCase(),color});
   }
   applyPath(u){
     const through=Math.min(evolutionCount(u.star),this.evolutionPath.length);
@@ -700,7 +705,11 @@ class Battle {
       if(evo(by,'hunger'))by.hp=Math.min(by.max,by.hp+.1*by.max*evo(by,'hunger'));
       this.event('promote',by,{msg:'KILL +1★',color:roles[by.kind].color});
     }else{
-      this.promote(by,1,true);
+      // A regular merc earns the fallen zombie's current stars in one
+      // promotion. A recruit with no stars still pays the usual minimum.
+      // Keep the mech's flat reward and the essence drop independent.
+      const stars=by.boss?1:Math.max(1,victim.star);
+      this.promote(by,stars,true);
       if(by.boss)this.event('promote',by,{msg:'KILL +1★',color:GOLD});
     }
   }
@@ -1116,9 +1125,9 @@ class Battle {
   pounce(z,target){
     const d=dist(z,target),n=z.traits.spring;
     if(!isRunner(z)||shielded(z)||shielded(target)||!n||z.springCD>0||z.slow>0||d<68||d>ranked(z,118,127)||!this.f.visible(z,target,10))return false;
-    const k=(d-28)/d;
+    const k=(d-bodyGap(z,target))/d;
     const land={x:z.x+(target.x-z.x)*k,y:z.y+(target.y-z.y)*k};
-    if(!this.f.clear(land.x,land.y))return false;
+    if(!this.f.clear(land.x,land.y)||this.travelFraction(z,land.x-z.x,land.y-z.y)<1)return false;
     z.springCD=interval(z,recharge(4,n));this.stats.pounces++;
     this.event('spring',z,{tx:land.x,ty:land.y});
     z.angle=Math.atan2(target.y-z.y,target.x-z.x);z.moving=true;
@@ -1320,9 +1329,8 @@ class Battle {
     if(u.team==='merc'&&(!u.boss||u.order==='salvage')&&this.turning.length&&this.turningNear({x,y})&&!this.turningNear(u)){
       u.order='guard';u.loot=null;return;
     }
+    this.moveBody(u,x-u.x,y-u.y,t);
     if(!u.firing)u.angle=angle;
-    u.x=x;u.y=y;
-    u.moving=true;
   }
   retreat(u,z,speed){
     const f=this.f,here=f.cell(u),src=f.cell(z);
@@ -1344,7 +1352,7 @@ class Battle {
     const a=Math.atan2(m.y-z.y,m.x-z.x);
     for(const len of [ranked(m,39,49),ranked(m,26,34),14])for(const turn of [0,.65,-.65,1.14,-1.14]){
       const p={x:m.x+Math.cos(a+turn)*len,y:m.y+Math.sin(a+turn)*len};
-      if(!this.f.visible(m,p,10)||this.gas.some(g=>dist(g,p)<g.radius&&this.f.visible(g,p)))continue;
+      if(this.travelFraction(m,p.x-m.x,p.y-m.y)<1||!this.f.visible(m,p,10)||this.gas.some(g=>dist(g,p)<g.radius&&this.f.visible(g,p)))continue;
       if(this.turning.some(v=>{
         if(!v.incubate||v.dead)return false;
         const dx=p.x-m.x,dy=p.y-m.y,k=clamp(((v.x-m.x)*dx+(v.y-m.y)*dy)/(len*len),0,1);
@@ -1511,7 +1519,12 @@ class Battle {
       // Wreckage and recovered carrier gear stay exclusive to regular mercs.
       if(only&&p!==only)continue;
       if(p.used||p.life<=0||this.time<p.ready||(u.boss&&p.mechPack))continue;
-      if(dist(p,u)>=24||!this.f.visible(u,p)||this.turningNear(p))continue;
+      const distance=dist(p,u);
+      // A body can cover a drop. Permit a pickup at physical contact,
+      // without extending pickup range for ordinary unobstructed loot.
+      if(distance>=24&&(distance>38||!this.units.some(v=>v!==u&&!v.dead&&
+        dist(v,p)<bodyRadius(v)&&dist(v,u)<=bodyGap(u,v)+.01)))continue;
+      if(!this.f.visible(u,p)||this.turningNear(p))continue;
       p.used=true;
       this.promote(u,1);
       if(u.boss)this.stats.packsConsumed++;
@@ -1525,7 +1538,6 @@ class Battle {
   }
   zombie(u){
     const x=u.x,y=u.y;
-    u.stepX=x;u.stepY=y;
     const regen=u.healing+.015*u.max*evo(u,'mend');
     if(regen&&!(u.regenWait>0))u.hp=Math.min(u.max,u.hp+regen*STEP);
     if(evo(u,'molt')&&!shielded(u)&&!u.moltCD&&(u.burn>0||u.slow>0)){
@@ -1536,7 +1548,6 @@ class Battle {
     const boost=(1+.06*this.tier.pace)*(this.mutation==='rush'?1.27:1)*
       (this.surge>0?1.6:1)*(u.frenzy>0?1.3:1);
     let speed=travelSpeed(u)*(runner?u.stride*boost:1)*(u.slow>0 ? .32 : 1);
-    u.stepLimit=speed*STEP;
     const enemy=this.threat(u,this.mercs,94),prey=enemy.hit;
     let goal=prey;
     const dodge=this.mark&&this.grenades.some(g=>!g.hacked&&dist(g,u)<g.radius+16&&dist(g,this.mark)>g.radius);
@@ -1654,6 +1665,7 @@ class Battle {
     const star=this.wave,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,loot:null,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
+    this.separate();
     this.stats.mechs++;
     this.event('mech',u,{star,n:0,packs:[],rank:0});
     return u;
@@ -1727,7 +1739,6 @@ class Battle {
     // March out from the actual entrance, even when the horde is camping it.
     // Never project a spawn to the other side of a wall or closed door.
     const f=this.f;
-    let best=pad,room=-1;
     const inward=pad.x===72?0:pad.x===f.W-72?Math.PI:pad.y===72?Math.PI/2:-Math.PI/2;
     for(const radius of [0,32,46,64,79,96,110,124,144]){
       const samples=radius?48:1;
@@ -1735,14 +1746,11 @@ class Battle {
         const a=inward+(j%2?1:-1)*Math.ceil(j/2)*Math.PI/24;
         const p=radius?{x:pad.x+radius*Math.cos(a),y:pad.y+radius*Math.sin(a)}:pad;
         if(radius&&(!f.clear(p.x,p.y,11)||!f.visible(pad,p,11)))continue;
-        let clearance=Infinity;
-        for(const u of this.units)clearance=Math.min(clearance,dist(p,u));
-        if(clearance>=30)return p;
-        if(clearance>room){room=clearance;best=p}
+        if(!this.units.some(v=>!v.dead&&dist(p,v)<Math.max(30,bodyGap(p,v))))return p;
       }
     }
-    // If the entire doorway is surrounded, squeeze through the largest gap.
-    return best;
+    // The wave queue will retry after the doorway clears.
+    return null;
   }
   waveBase(){
     return this.endless?endlessSquad(this.wave+1):Math.min(14,6+2*this.wave);
@@ -1767,17 +1775,27 @@ class Battle {
       q.entries[i].amount--;group[i].amount++;assigned++;
     }
     const middle=this.mechPoint();
-    for(const {pad,amount:n} of group){
-      if(!n)continue;
-      this.event('entry',pad,{n});
-      for(let i=0;i<n;i++){
-        const m=this.spawn(this.entrySlot(pad),q.sent++,this.wave);
-        m.entry={...pos(pad),at:this.time,delay:i*.065};
-        m.cd=0;
-        m.angle=Math.atan2(middle.y-pad.y,middle.x-pad.x);m.order='enter';
+    // Try the assigned gate first. Spill a congested gate's excess into
+    // other open lanes, or leave it queued when every lane is full.
+    const landed=group.map(()=>0),full=new Set();
+    for(let i=0;i<group.length;i++){
+      let left=group[i].amount;
+      for(let offset=0;offset<group.length&&left;offset++){
+        const g=(i+offset)%group.length,pad=group[g].pad;
+        if(full.has(g))continue;
+        while(left){
+          const slot=this.entrySlot(pad);
+          if(!slot){full.add(g);break}
+          const m=this.spawn(slot,q.sent++,this.wave);
+          m.entry={...pos(pad),at:this.time,delay:landed[g]++*.065};
+          m.cd=0;
+          m.angle=Math.atan2(middle.y-pad.y,middle.x-pad.x);m.order='enter';
+          left--;q.remaining--;
+        }
       }
+      q.entries[i].amount+=left;
     }
-    q.remaining-=count;
+    landed.forEach((n,i)=>{if(n)this.event('entry',group[i].pad,{n})});
     this.refresh();
   }
   reinforcements(){
@@ -1825,22 +1843,94 @@ class Battle {
     this.next=this.time+Math.max(10,this.info[5]-3-Math.floor(this.wave/2));
     this.refresh();
   }
+  // Sweep the whole segment, including instant dashes and Runner lunges.
+  // Return the fraction that can be traversed before first body contact.
+  travelFraction(u,dx,dy){
+    const length2=dx*dx+dy*dy;
+    if(length2<1e-14)return 1;
+    const reachX=Math.abs(dx)+38,reachY=Math.abs(dy)+38;
+    let t=1;
+    for(const v of this.units){
+      if(u===v||v.dead)continue;
+      const x=v.x-u.x,y=v.y-u.y;
+      if(Math.abs(x)>reachX||Math.abs(y)>reachY)continue;
+      const toward=x*dx+y*dy;
+      if(toward<=0)continue;
+      const r=bodyGap(u,v),gap=x*x+y*y-r*r;
+      const discriminant=toward*toward-length2*gap;
+      if(discriminant<=CONTACT_EPS*length2)continue;
+      const limit=gap/(toward+Math.sqrt(discriminant));
+      if(limit<=0)return 0;
+      if(limit<t-CONTACT_EPS)t=limit;
+    }
+    return t;
+  }
+  moveBody(u,dx,dy,goal){
+    const length=Math.hypot(dx,dy);
+    if(length<1e-7){u.moving=false;return}
+    const t=this.travelFraction(u,dx,dy);
+    let x=dx*t,y=dy*t;
+    // Slide round blocked paths without pushing the front row or adding
+    // speed. Keep a stable passing side when the approaches are tied.
+    if(t<.85&&(!goal.team||dist(u,goal)>bodyGap(u,goal)+length)){
+      const side=u.passSide||(u.id%2?1:-1);
+      const avoiding=u.team==='merc'&&this.turning.length&&!this.turningNear(u);
+      for(const turn of [1,-1,2,-2,3,-3]){
+        const a=side*turn*Math.PI/6,c=Math.cos(a),s=Math.sin(a);
+        const vx=dx*c-dy*s,vy=dx*s+dy*c;
+        if(!this.f.clear(u.x+vx,u.y+vy)||this.travelFraction(u,vx,vy)<1)continue;
+        if(avoiding&&this.turningNear({x:u.x+vx,y:u.y+vy}))continue;
+        x=vx;y=vy;u.passSide=side*Math.sign(turn);break;
+      }
+    }
+    // At a corner a shortened diagonal can hit a wall even if its
+    // original destination was clear. Slide along the clear axis instead.
+    if(!this.f.clear(u.x+x,u.y+y)){
+      if(this.f.clear(u.x+x,u.y)&&this.travelFraction(u,x,0)===1)y=0;
+      else if(this.f.clear(u.x,u.y+y)&&this.travelFraction(u,0,y)===1)x=0;
+      else x=y=0;
+    }
+    u.x+=x;u.y+=y;u.moving=x*x+y*y>1e-9;
+  }
   separate(){
-    // Weak separation only. Movement toward a waypoint wins over crowd pressure.
-    let a=this.units,f=this.f;
-    for(let i=0;i<a.length;i++)for(let j=0;j<i;j++){
-      let u=a[i],v=a[j];if(u.dead||v.dead||u.team!==v.team)continue;
-      let x=u.x-v.x,y=u.y-v.y;
-      if(Math.abs(x)>31||Math.abs(y)>31)continue;
-      let d=Math.hypot(x,y);if(d>30)continue;
-      if(d<.001){d=1;x=1}
-      let push=Math.min(.74,(30-d)*.18)/d;x*=push;y*=push;
-      if(!u.incubate&&!(u.boss&&shielded(u))&&f.clear(u.x+x,u.y+y)) {u.x+=x;u.y+=y}
-      if(!v.incubate&&!(v.boss&&shielded(v))&&f.clear(v.x-x,v.y-y)) {v.x-=x;v.y-=y}
+    // Resolve exceptional overlaps on placement (especially a mech
+    // landing on a group). Preserve locked bodies and earlier spawns.
+    const a=this.units,f=this.f;
+    let conflict=false;
+    for(let i=1;i<a.length&&!conflict;i++){
+      const u=a[i];if(u.dead)continue;
+      for(let j=0;j<i;j++){
+        const v=a[j],x=u.x-v.x,y=u.y-v.y;
+        if(v.dead||Math.abs(x)>=38||Math.abs(y)>=38)continue;
+        if(x*x+y*y<bodyGap(u,v)**2-CONTACT_EPS){conflict=true;break}
+      }
+    }
+    if(!conflict)return;
+    const priority=u=>u.boss&&shielded(u)?0:u.incubate?1:2;
+    const placed=[];
+    for(const u of a.filter(v=>!v.dead).sort((u,v)=>priority(u)-priority(v))){
+      const blocked=(x,y)=>placed.find(v=>(x-v.x)**2+(y-v.y)**2<bodyGap(u,v)**2-CONTACT_EPS);
+      const v=blocked(u.x,u.y);
+      if(v){
+        const angle=u.x===v.x&&u.y===v.y?u.id*2.39996:Math.atan2(u.y-v.y,u.x-v.x);
+        const start=bodyGap(u,v)-dist(u,v);
+        // Search from the nearest free edge outwards, with no wall jumps.
+        search:for(let r=start;r<=Math.max(f.W,f.H);r+=7){
+          const n=Math.max(16,Math.ceil(r*.55));
+          for(let k=0;k<n;k++){
+            const a=angle+(k%2?-1:1)*Math.ceil(k/2)*2*Math.PI/n;
+            const x=u.x+r*Math.cos(a),y=u.y+r*Math.sin(a);
+            if(!f.clear(x,y)||blocked(x,y)||!f.visible(u,{x,y},10))continue;
+            u.x=x;u.y=y;break search;
+          }
+        }
+      }
+      placed.push(u);
     }
   }
   step(){
     if(this.offer||!this.started||this.done)return;
+    this.separate();
     this.time=(++this.tick)*STEP;
     if(this.tick>this.chainUntil)this.chain=0;
     for(let k in this.cool)this.cool[k]=Math.max(0,this.cool[k]-STEP);
@@ -1897,20 +1987,6 @@ class Battle {
       if(!canAct(m))continue;
       if(!m.boss&&m.star>=3)useMasteries(this,m);
       if(m.gear)useGear(this,m);
-    }
-    this.separate();
-    // Contact in a crowd must not propel a shambler above its walking
-    // speed. Include separation in the step budget and animation velocity.
-    for(const u of this.zeds){
-      if(u.dead||isRunner(u))continue;
-      const dx=u.x-u.stepX,dy=u.y-u.stepY,limit=u.stepLimit;
-      if(dx*dx+dy*dy>limit*limit+1e-8){
-        const fraction=limit/Math.hypot(dx,dy);
-        const x=u.stepX+dx*fraction,y=u.stepY+dy*fraction;
-        if(this.f.clear(x,y)){u.x=x;u.y=y}
-        else{u.x=u.stepX;u.y=u.stepY}
-      }
-      u.vx=(u.x-u.stepX)/STEP;u.vy=(u.y-u.stepY)/STEP;
     }
     this.units=this.units.filter(u=>!u.dead);
     this.refresh();
@@ -2324,4 +2400,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,rankWeight,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={bodyRadius,bodyGap,evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,rankWeight,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

@@ -55,14 +55,23 @@ function best(b,r){
 // Keep the mixed active/passive runs, including Lockdown, then run each
 // campaign stage four more times using Surge and Bloom with no lab buffs.
 for(const active of [false,true]){
- const count=active?24:14;
+ // Include a reproducible no-lab win using the same evolution prompts as play.
+ const count=active?25:14;
  const totals={waves:0,gear:0,pools:0,wins:0,losses:0};
  for(let n=0;n<count;n++){
-  const stage=n%(active?6:7),b=new Battle(stage,n%2,{},1000+n);
-  const p=best(b,b.startRadius);
+  const intake=active&&n===24;
+  const stage=n%(active?6:7),b=intake?new Battle(0,true,{},2129,true):new Battle(stage,n%2,{},1000+n);
+  const p=intake?{x:648,y:408}:best(b,b.startRadius);
   assert.ok(b.deploy(p));
   for(let i=0;i<30*70&&!b.done;i++){
-   if(i%30===0&&(active||n%2)&&b.mercs.length){
+   if(intake){
+     while(b.offer){
+       const id=['cloud','overcharge','pack','vitality'].find(x=>b.offer.ids.includes(x));
+       assert.ok(b.chooseEvolution(id||b.offer.ids[0]));
+     }
+     if(i===40)b.stance='feed';
+     if(i>=300&&i%3===0&&!b.cool.surge)b.ability('surge');
+   }else if(i%30===0&&(active||n%2)&&b.mercs.length){
      if(!b.cool.bloom&&b.mercs.some(m=>!m.protection))b.ability('bloom',best(b,b.bloomRadius));
      b.ability('surge');
    }
@@ -71,15 +80,17 @@ for(const active of [false,true]){
    if(i%20===0)for(let u of b.units)assert.ok(b.f.clear(u.x,u.y,9.99),'Unit inside wall');
   }
   totals.waves+=b.wave;totals.gear+=b.recovered;totals.pools+=b.absorbed;
+  if(intake)assert.equal(b.done,'win','Intake Depot should be winnable with Feed, Surge and shared upgrades');
   if(b.done==='win')totals.wins++;if(b.done==='loss')totals.losses++;
  }
  assert.ok(totals.waves&&totals.gear&&totals.pools);
  if(active)assert.ok(totals.wins,'The unupgraded horde must be able to win with active play');
- console.log('PASS',count,active?'campaign battles using Surge and Bloom':'mixed battles including Lockdown',totals);
+ console.log('PASS',count,active?'campaign battles including a shared evolution run':'mixed battles including Lockdown',totals);
 }
 console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, Rally and Surge.');
 
 require('./rewards-test.cjs');
+require('./collision-test.cjs');
 require('./health-test.cjs');
 require('./evolution-test.cjs');
 require('./merc-test.cjs');
