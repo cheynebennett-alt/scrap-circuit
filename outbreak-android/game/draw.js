@@ -1,6 +1,7 @@
 const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
+  triage:.7,frostTrap:.58,summon:.85,
   evoPulse:.46,arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
@@ -21,8 +22,8 @@ function fieldMask(u,r,f){
   path.closePath();
   return path;
 }
-function witchField(u,b,cache){
-  const last=cache.get(u),r=u.aura;
+function witchField(u,b,cache,r=u.aura){
+  const last=cache.get(u);
   if(last&&last.r===r&&last.breaches===b.breaches&&Math.abs(last.x-u.x)+Math.abs(last.y-u.y)<4)return last;
   const field={x:u.x,y:u.y,path:fieldMask(u,r,b.f),r,breaches:b.breaches};
   cache.set(u,field);return field;
@@ -174,14 +175,14 @@ class View{
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
-      e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature'].includes(e.key);
+      e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature','frostTrap','triage','summon'].includes(e.key);
       if(e.key==='signature'){
         // Keep big, multi-target casts compact and clip from the impact,
         // not the caster. Build one occlusion path for the whole effect.
         e.radius=clamp(e.r||40,31,64);
         e.impact=fieldMask({x:e.tx??e.x,y:e.ty??e.y},e.radius+10,this.b.f);
       }
-      if(e.key==='smash'||e.key==='plague'||e.key==='evoPulse')e.mask=fieldMask(e,e.r+3,this.b.f);
+      if(['smash','plague','evoPulse','frostTrap','triage'].includes(e.key))e.mask=fieldMask(e,e.r+3,this.b.f);
       if(e.key==='arc'||(e.key==='packShot'&&e.id==='tesla'))e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
       e.color=e.hacked?hackPink:e.key==='snare'?ICE:e.key==='blast'?'#ff702f':['death','breach','hit','wave','radio'].includes(e.key)?GOLD:GREEN;
@@ -228,6 +229,40 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'triage':{
+          const d=r*(1-(1-a)**3);
+          disk(cx,r,'#44ffb61c','#70ffce99',1.7);
+          disk(cx,d,null,'#98ffdb',3);
+          for(let i=0;i<6;i++){
+            const x=.72*r*Math.cos(i*TAU/6),y=.72*r*Math.sin(i*TAU/6)+9-20*a;
+            disk({x,y},9,'#0a5045','#44ffb6',1.5);
+            line(x-5,y,x+5,y,'#edffff',3.5);line(x,y-5,x,y+5,'#edffff',3.5);
+          }
+          break;
+        }
+        case 'frostTrap':{
+          const d=r*(reduce?1:Math.min(1,.25+2*a));
+          disk(cx,d,'#3bc9ff44','#98fdff',3);
+          for(let i=0;i<12;i++){
+            g.rotate(TAU/12);
+            const h=d*(i%2?.57:.85);
+            line(h*.26,0,h,0,'#35b7ff',6);
+            line(h*.4,0,h,0,'#eaffff',2.6);
+            for(const s of [-1,1])line(h*.61,0,h*.85,s*h*.23,'#b6ffff',3);
+          }
+          break;
+        }
+        case 'summon':{
+          const d=r*(.68+.32*a);
+          disk(cx,d,'#5725977a','#dfacff',2.5);
+          g.rotate(a*1.5);
+          for(let i=0;i<3;i++){
+            g.rotate(TAU/3);
+            line(0,d,-.866*d,-.5*d,'#cafc6c',2.7);
+            disk({x:0,y:d},3.5,'#feffff','#a83fff',1.5);
+          }
+          break;
+        }
         case 'evoPulse':{
           const radius=r*(reduce?1:.2+.8*Math.sin(a*Math.PI*.5));
           disk(cx,radius,e.color+'18',e.color,2.5);
@@ -635,7 +670,32 @@ class View{
       for(let x=-1;x<=1;x++)line(x*12-3,9,x*12+3,9,x+1<p.hp?'#ff6939':'#293339',3);
       g.restore();
     }
+    for(const p of b.necrotic||[]){
+      if(p.life<=0)continue;
+      const {x,y,path,r}=witchField(p,b,this.auras,p.r),o={x:0,y:0};
+      g.save();g.translate(x,y);
+      g.globalAlpha=Math.min(1,p.life*2);
+      g.fillStyle='#2a0b3db8';g.fill(path);
+      stroke(path,'#c679fa',2.5);g.clip(path);
+      const swirl=reduce?0:t*.65;
+      for(let i=0;i<12;i++){
+        const a=i*2.4+swirl,d=r*(.23+.5*i/12);
+        const mote={x:d*Math.cos(a),y:d*Math.sin(a)};
+        disk(mote,r*.24,'#9b3ec335');
+        disk(mote,2.8+Math.sin(3*a),'#cafa64','#548930',1.1);
+      }
+      g.beginPath();g.arc(0,0,Math.max(1,r-5),-TAU/4,TAU*(p.life/p.max-.25));
+      g.strokeStyle='#bcff68';g.lineWidth=3;g.stroke();
+      disk(o,13,'#270d3d','#d696ff',2);
+      line(-6,0,6,0,GREEN,4);line(0,-6,0,6,GREEN,4);
+      for(const s of [-1,1]){
+        g.save();g.translate(s*r*.55,0);
+        stroke(weakenMark,'#26133d',6);stroke(weakenMark,'#e2a7ff',3);g.restore();
+      }
+      g.restore();
+    }
     for(let p of b.pools){
+      if(p.used)continue;
       glow(p,27,GREEN);
       for(let k=0;k<6;k++){
         const a=k*TAU/6;
@@ -667,7 +727,14 @@ class View{
       const armed=p.arm<=0,edge=p.hacked?hackPink:armed?ICE:'#8c9fa4';
       if(armed)glow(p,26,edge);
       disk(p,13,'#09191e',edge,2.5);
-      for(const d of [-1,1])line(p.x-6,p.y-6*d,p.x+6,p.y+6*d,edge,3.5);
+      if(p.frost){
+        g.save();g.translate(p.x,p.y);
+        for(let i=0;i<6;i++){
+          g.rotate(TAU/6);line(0,0,10,0,edge,2.8);
+          for(const s of [-1,1])line(5,0,8,3*s,armed?'#dcffff':edge,1.7);
+        }
+        g.restore();
+      }else for(const d of [-1,1])line(p.x-6,p.y-6*d,p.x+6,p.y+6*d,edge,3.5);
       if(armed){
         disk(p,2.6,'#efffff');
         g.save();g.setLineDash([5,9]);g.lineDashOffset=-t*11;
@@ -751,8 +818,21 @@ class View{
       g.globalAlpha=Math.min(1,e.life/e.max*1.75);
       reaction(e,1-e.life/e.max);g.globalAlpha=1;e.life-=dt;
     }
-    const wounded=[],visible=[],protectedUnits=[];
+    const wounded=[],visible=[],protectedUnits=[],leapers=[];
     for(const u of b.units){
+      // Combat reserves the destination at takeoff. Project the whole body,
+      // including its health bar, above the floor until the feet touch down.
+      if(u.leap&&!reduce){
+        const q=u.leap,k=clamp(1-q.life/q.duration,0,1);
+        const dx=q.toX-q.fromX,dy=q.toY-q.fromY;
+        const x=q.fromX+dx*k,y=q.fromY+dy*k;
+        const h=4*k*(1-k)*Math.min(56,Math.hypot(dx,dy)*.43,y-23);
+        const s=fieldBodyScale(u);
+        g.beginPath();g.ellipse(x,y+6,15*s,8*s,0,0,TAU);g.fillStyle='#020b10a6';g.fill();
+        disk({x:q.toX,y:q.toY},15,null,'#bdf75d99',2);
+        leapers.push({...u,x,y:y-h,airHeight:h,angle:Math.atan2(dy,dx)});
+        continue;
+      }
       // Mark each new arrival at its own contact position. A common
       // entrance tween made the whole squad look like a single fighter.
       if(!reduce&&u.entry){
@@ -770,6 +850,7 @@ class View{
       visible.sort((a,c)=>c.scale-a.scale);
       for(const u of visible)if(u.scale>2)drawActor(g,u,t,true,true);
     }
+    visible.push(...leapers);
     // A gold rim separates mech loot from ordinary gear. The original
     // weapon glyph and ability stripe still identify the fresh pair.
     for(const p of salvage){
@@ -830,7 +911,8 @@ class View{
         g.save();g.translate(u.x,u.y);g.scale(size,size);
         stroke(guardHex,'#0a274a',5);stroke(guardHex,'#73cfff',2.5);g.restore();
       }
-      if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.leap&&!reduce)drawActor(g,u,t,true,b.trueSize);
+      else if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
       if(u.boneHP>0){
         const r=size*21;
         disk(u,r,null,'#1a3c50',3.5);
@@ -899,7 +981,7 @@ class View{
           g.restore();
         }
       }else if(e.tx!==undefined){
-        const c=e.key==='sniper'?ICE:'#ffce67';
+        const c=e.key==='sniper'||e.key==='scout'?ICE:'#ffce67';
         line(e.x,e.y,e.tx,e.ty,c+'56',7);line(e.x,e.y,e.tx,e.ty,c,2.7);
         disk({x:e.tx,y:e.ty},3+age*6,'#fff5a7');
       }else if(e.msg){

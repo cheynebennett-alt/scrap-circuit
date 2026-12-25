@@ -1,23 +1,22 @@
 // Run with node game/health-test.cjs. All timings use the game's fixed simulation step.
 const assert = require('node:assert/strict');
-const {Battle, STEP} = require('./sim.js');
+const {Battle, STEP, mercHealth, mitigation, playableKinds} = require('./sim.js');
 const ticks = seconds => Math.round(seconds/STEP);
 function advance(b, n) {
   for (let i=0;i<n;i++) b.step();
 }
 function fixture(...kinds) {
-  const b = new Battle(4);
-  const selected = kinds.map(([kind,rank]) => {
-    const m = b.mercs.find(u => u.kind===kind && u.star===rank);
-    assert.ok(m,'Missing '+kind+' rank '+rank);
-    return m;
+  const b = new Battle(0);
+  b.units=[];
+  kinds.forEach(([kind,rank],i) => {
+    const m=b.spawn(b.f.floor[i],1,0,kind);
+    if(rank)b.promote(m,rank);
   });
-  b.units = selected;
-  b.units.forEach((m,i)=>Object.assign(m,b.f.floor[i]));
   b.refresh();
   return b;
 }
-const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
+const basic=['scout',0],ranked=['scout',1],heavy=['heavy',0];
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,'Expected '+b+', got '+a);
 
 {
   const b=fixture(ranked,heavy);
@@ -28,8 +27,8 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
 
 {
   const b=fixture(basic,ranked,heavy),[m,v,h]=b.mercs;
-  assert.equal(m.hp,100);
-  assert.ok(v.hp>100 && h.hp>100);
+  assert.equal(m.hp,mercHealth(m.kind,0));
+  assert.ok(v.hp>m.hp && h.hp>m.hp);
   assert.ok(b.deploy(v));
   assert.ok(!b.deploy(m));
   assert.ok(b.mercs.every(u=>u.hp===u.max));
@@ -68,7 +67,7 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
 {
   // A merc can move out before a pulse. Closed doors block even a lethal dose.
   const b = new Battle();
-  const m = b.mercs.find(u=>u.kind==='rifle' && !u.star);
+  const m = b.mercs.find(u=>u.kind==='scout' && !u.star);
   b.units=[m];
   b.refresh();
   const door=[...b.f.doors.keys()][0];
@@ -94,7 +93,7 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   b.hurtMerc(z,101*z.hp);
   b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
   b.refresh();
-  z.x=m.x+21;
+  z.x=m.x+30;
   const previous=b.packs.length;
   z.cd=0;
   b.zombie(z);
@@ -122,8 +121,8 @@ const basic=['rifle',0], ranked=['rifle',1], heavy=['heavy',0];
   assert.equal(b.packs.length,previous+1,'Drop gear only once');
 }
 
-for(const source of ['bloom','carrier']){
-  const b=fixture(basic,['flame',0]), [m,z]=b.mercs;
+for(const source of ['bloom','brute']){
+  const b=fixture(basic,heavy), [m,z]=b.mercs;
   b.started=true;
   if(source==='bloom'){
     b.cool.bloom=0;
@@ -137,18 +136,20 @@ for(const source of ['bloom','carrier']){
   // Hold position here to measure all pulses. A free merc can escape a death cloud.
   b.retreat=()=>{};
   assert.equal(b.gas.length,1);
-  assert.equal(m.hp,100);
+  assert.equal(m.hp,m.max);
+  const tickDamage=b.gas[0].damage*(1-mitigation(m)),duration=b.gas[0].max;
+  assert.ok(tickDamage>0);
   advance(b,ticks(1));
-  assert.equal(m.hp,100-25*.95);
+  close(m.hp,m.max-5*tickDamage);
   assert.ok(!m.incubate);
-  advance(b,ticks(source==='bloom'?2.2:1.6));
-  assert.equal(m.hp,100-(source==='bloom'?80:65)*.95);
+  advance(b,ticks(duration-1));
+  close(m.hp,m.max-Math.floor((duration+1e-7)/.2)*tickDamage);
   assert.ok(!m.incubate);
 }
 
 {
-  // A survivor leaves the Carrier's cloud once the attacker falls.
-  const b=fixture(basic,['flame',0]), [m,z]=b.mercs;
+  // A survivor leaves the Brute’s cloud once the attacker falls.
+  const b=fixture(basic,heavy), [m,z]=b.mercs;
   b.started=true;
   b.hurtMerc(z,101*z.hp);b.turn(z);z.protection=0;b.refresh();
   b.hit(z,1e6,null);
@@ -157,18 +158,20 @@ for(const source of ['bloom','carrier']){
   assert.equal(m.order,'retreat');
   assert.ok(Math.hypot(m.x-p.x,m.y-p.y)>0);
   advance(b,ticks(2.4));
-  assert.ok(m.hp>35 && m.hp<100);
+  assert.ok(m.hp>0 && m.hp<m.max);
 }
 
 {
   // Combining pre-existing damage with gas should cause one defeat at exactly zero HP.
   const b=fixture(basic), m=b.mercs[0];
   b.started=true;
-  b.hurtMerc(m,81.75/.95);
+
   b.cool.bloom=0;
   assert.ok(b.ability('bloom',m));
+  const factor=1-mitigation(m),pulse=b.gas[0].damage*factor;
+  b.hurtMerc(m,(m.max-4*pulse)/factor);
   advance(b,ticks(.6));
-  assert.equal(m.hp,4);
+  close(m.hp,pulse);
   assert.ok(!m.incubate && !b.packs.length);
   advance(b,ticks(.2));
   assert.equal(m.hp,0);
@@ -177,27 +180,29 @@ for(const source of ['bloom','carrier']){
   assert.ok(Math.abs(m.incubate-2)<1e-6);
   assert.equal(b.packs.length,1);
 }
-console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Bloom, carrier gas, gear drops and five-second conversion.');
+console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Bloom, Brute gas, gear drops and five-second conversion.');
 
-// Hold mutations constant to measure the per-star slopes independently of
-// random rolls. Fallout and Rupture modify the base before rank is applied.
-for(const slot of [7,13])for(const level of [0,1,2,6,7,10,20,200])for(const enhanced of [false,true]){
-  const b=new Battle(0,false,{},500+level),z=b.spawn(b.f.floor[0],slot);
-  b.units=[z];b.promote(z,level);b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;b.refresh();
-  assert.equal(z.star,level);z.genes={};z.traits={};
-  if(enhanced){z.genes.fallout=2;z.traits.rupture=2}
-  b.hit(z,101*z.max,null);
-  assert.equal(b.gas.length,1);
-  const g=b.gas[0],bomber=slot===7,scale=1+level/10;
-  const baseRadius=bomber?(enhanced?114:78):(enhanced?90:66);
-  const baseTime=bomber?(enhanced?2.6:2):2.6;
-  assert.ok(g.residue&&!g.opening);
-  assert.ok(Math.abs(g.radius-baseRadius*scale)<1e-8);
-  assert.ok(Math.abs(g.damage-(bomber?2:5)*scale)<1e-8);
-  assert.ok(Math.abs(g.max-baseTime*scale)<1e-8);
-  const lifetime=Math.ceil(g.max/STEP-1e-7);
-  for(let i=0;i<lifetime-1;i++)b.gasStep();
-  assert.equal(b.gas.length,1);b.gasStep();
-  assert.equal(b.gas.length,0);
+// Brutes always leave a cloud. Other classes need the shared Death cloud
+// upgrade. Measure the slope against a zero-star sample in the same build.
+for(const kind of playableKinds)for(const upgrades of [0,1,2]){
+  let base;
+  for(const level of [0,1,2,6,7,10,20,200]){
+    const b=fixture([kind,level]),z=b.mercs[0];
+    b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;b.refresh();
+    z.evolutions.cloud=upgrades;
+    b.hit(z,101*z.max,null);
+    if(kind!=='heavy'&&!upgrades){assert.equal(b.gas.length,0);continue}
+    assert.equal(b.gas.length,1);
+    const g=b.gas[0],scale=1+level/10;
+    assert.ok(g.residue&&!g.opening&&g.radius>0&&g.damage>0&&g.max>0);
+    if(!level)base=g;
+    close(g.radius,base.radius*scale);
+    close(g.damage,base.damage*scale);
+    close(g.max,base.max*scale);
+    const lifetime=Math.ceil(g.max/STEP-1e-7);
+    for(let i=0;i<lifetime-1;i++)b.gasStep();
+    assert.equal(b.gas.length,1);b.gasStep();
+    assert.equal(b.gas.length,0);
+  }
 }
-console.log('PASS: Carrier and Plague Bomber cloud radius, damage and lifetime through 200 stars with and without upgrades.');
+console.log('PASS: Brute gas and shared Death cloud radius, damage and lifetime through 200 stars on all forms.');

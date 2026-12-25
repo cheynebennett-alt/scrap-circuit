@@ -1,7 +1,7 @@
 // Tactical mode fits a body to two tiles. True size follows the full growth
 // multiplier even when a single sprite would cover the map.
 function fieldBodyScale(u,trueSize=false){
-  const shape=u.boss?1.8:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
+  const shape=u.boss?1.8:u.summoned?.8:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
   const size=u.scale||1;
   return shape*(trueSize?size:Math.min(2,size));
 }
@@ -17,7 +17,7 @@ function mechMuzzle(side,angle,fire){
 // heads, recoil, attack, conversion and rank move independently in world space.
 const drawActor = (() => {
   const art = new Map(), ink='#050f13', bone='#fff4d8', lime='#c1ff24', amber='#ff6727', tau=Math.PI*2;
-  const guns={rifle:25,heavy:26,sniper:33,flame:24,scout:19,grenadier:26,medic:21};
+  const guns={rifle:25,heavy:28,sniper:33,flame:24,scout:34,grenadier:26,medic:21};
   const giantDensity=6, giantSide=128*giantDensity;
   let giantCtx;
   function paint(key, x,y,w,h, fn,cache=art){
@@ -162,7 +162,7 @@ const drawActor = (() => {
     if(art.has(key))return art.get(key);
     const brute=kind==='heavy', sniper=kind==='sniper', fire=kind==='flame';
     const scout=kind==='scout', medic=kind==='medic', bomber=kind==='grenadier';
-    const steel=fire?'#ff692d':sniper?'#77b4bf':brute?'#899eaf':medic?'#ddfff6':bomber?'#ffc02c':scout?'#46dafa':'#c1d2ce';
+    const steel=fire?'#ff692d':sniper?'#77b4bf':brute?'#f89b36':medic?'#ddfff6':bomber?'#ffc02c':scout?'#46dafa':'#c1d2ce';
     const rim=fire?'#ffd483':sniper||scout?'#d4fbff':'#fff9df';
     const skin=dye[school]||(scout?'#edff34':fire?'#81fe66':brute?'#98da3e':sniper?'#83ffe5':medic?'#c5a2fb':bomber?'#e1e849':'#bded5c');
     const boot=paint('boot'+z,-8,-5,16,10,(_,p)=>{
@@ -188,6 +188,9 @@ const drawActor = (() => {
         if(medic&&!z){
           p('M-7 1H-17V8L-14 11H-7Z','#177760',2);
           p('M-13 2H-9V8H-13Z',rim);
+          if(s===-1){
+            p('M-14 10L-19 20',null,2.7);d(-19,20,2.3,'#74ffcd',1);
+          }
         }
         if(bomber&&!z){
           p('M-8 1H-16L-17 5L-14 11H-9Z','#7a471d',2);
@@ -206,7 +209,9 @@ const drawActor = (() => {
         if(z){
           if(brute){
             p('M-6 8L-15 16L-8 15L-7 20L1 15L1 19L7 11Z',skin,2);
-            p('M-9 7L-8 14L-3 16L4 14L7 10L2 6Z','#42793e',1.7)
+            p('M-9 7L-8 14L-3 16L4 14L7 10L2 6Z','#42793e',1.7);
+            d(-14,8,6.6,'#42642d',2);d(-15,8,4.9,lime);d(-17,7,2,bone);
+            d(-19,3,3.5,'#72cc33',1.5);
           }else if(medic){
             p('M-7 4L-17 17L-9 14L-10 19L2 14L6 7Z','#532984',2);
             p('M-14 15L-9 12L-7 14L-1 10L-2 7Z',skin);
@@ -306,6 +311,7 @@ const drawActor = (() => {
           p('M-6 -7L7 -6L12 -4H-2Z',steel);
           p('M-4 3L4 5L9 4L9 8L3 11L-5 7Z','#206079',1.5);
           p('M-3 5L3 8L8 6L4 9Z',steel);
+          d(6,0,4.6,ink);d(6,0,3.4,'#3ccafa');d(5,-1,1.65,'#ebffff');
         }else if(bomber){
           p('M-6 -7L-2 -12L7 -11L12 -5H-6Z','#ffc641',1.4);
           p('M-5 -6L-3 -10L1 -11L-1 -6ZM2 -6L4 -11L7 -10L6 -6Z',ink);
@@ -331,6 +337,9 @@ const drawActor = (() => {
       if(brute){
         p('M10 -6L15 -8L20 -4L21 3L16 7L9 5L7 0Z',skin,2.2);
         p('M13 -7L14 -2M17 -5L18 -1M10 2L16 5',null,1.5)
+      }else if(scout){
+        p('M8 -4L15 -7L25 -4L18 -3Q26 2 25 9L16 3L18 9L10 3Z',skin,2);
+        p('M14 -5L23 -4L17 -3L24 7L15 1L17 7L11 2Z',bone);
       }else if(sniper){
         p('M10 -4Q20 -11 29 -3L18 -4L24 0L29 6L17 2L21 8L11 3Z','#298e98',2);
         p('M12 -4Q19 -9 27 -4L17 -4L26 4L14 0L17 6L11 2Z',skin);
@@ -359,12 +368,19 @@ const drawActor = (() => {
         p('M18 -4H22V3H18ZM24 -3H26V2H24Z',steel);
         d(11,1,6,'#293741',1.8);d(11,1,4.2,steel);d(11,1,2.2,ink);
       }else if(brute){
-        p('M11 -5H25V3H11Z','#607982',1.4);p('M11 -3H25M11 1H25M19 -5V3M23 -5V3',null,1.25);
+        p('M7 -5H22V-3H28V2H22V4H7Z','#607982',1.7);
+        p('M9 -3H22M9 1H22M19 -5V3M25 -4V3',null,1.5);
+        p('M-2 5L9 1H14V7L4 11H-3Z','#29333a',1.6);
+        p('M1 5V8M5 4V7M9 3V6M13 2V5',null,2.3,'#ffb743');
+      }else if(scout){
+        p('M1 -8H6V-7H13V-8H18V-3H1Z','#3c798c',1.5);
+        p('M6 -6H13M18 -7V-4M9 -2H16M18 -2H27',null,1.7,'#abfcff');
+        p('M27 -4H34V2H27ZM20 1L16 8H14L17 1Z',ink);
+        p('M29 -2H33',null,1.7,steel)
       }else{
         p('M'+(n-4)+' -4H'+n+'V2H'+(n-4)+'Z',ink);
         if(sniper){p('M3 -7H14V-3H3Z','#4f6671',1.6);d(14,-5,1.65,'#fc492e')}
         if(medic)p('M3 -4H17V-1H3Z','#6deabf',1);
-        if(scout)p('M9 -4H16L13 1H7Z',steel,1);
       }
     });
     const result={boot,torso,face,arm};
@@ -403,13 +419,19 @@ const drawActor = (() => {
     p('M-15 9L-6 -6L8 -15L-1 0ZM-7 15L3 1L16 -9L9 4Z','#ff472b',1.6);
     p('M-12 6L-4 -5L4 -11ZM-4 12L5 2L13 -6Z',bone);
   });
-  // The Heavy carries a folded snare even before the first promotion.
-  // Tanks, launcher shells and medical gear are built into their own torsos.
-  const snare=()=>paint('snare',-21,-14,14,28,(_,p,d)=>{
-    p('M-16 -11L-10 -8V8L-16 11L-19 7V-7Z','#243b4b',2);
-    p('M-17 -7L-12 -5V-2H-17ZM-17 7L-12 5V2H-17Z','#78dff5');
-    p('M-15 -8V8',null,1.8,ink);
-    d(-14,0,2.6,amber,1);
+  const bandolier=()=>paint('bandolier',-24,-16,18,32,(c,p,d)=>{
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      p('M-17 2V0H-11V8H-18V4','#ffb345',1.7);
+      d(-15,8,6,'#d43421',1.9);
+      p('M-19 6H-11',null,2.1,'#ffe66d');
+      c.restore();
+    }
+  });
+  const sigil=()=>paint('sigil',-13,-13,26,26,(_,p,d)=>{
+    d(0,0,10,'#381453',2);
+    p('M-8 -5L0 -2L8 -5L0 9Z',null,2.3,'#e098ff');
+    d(0,-3,3,lime,1.4);
   });
   // Screen-facing shoulder gear stays legible as the shooter pivots.
   const specialty=k=>paint('spec-'+k,-12,-15,24,30,(c,p,d)=>{
@@ -750,7 +772,9 @@ const drawActor = (() => {
     if(u.boss){
       drawMech(g,u,time);
     }else{
-    g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
+    if(!u.airHeight){
+      g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
+    }
     if(!infected&&u.burn>0){
       unitHalo('burnGlow','#ff4614fa')(g);
     }else if(witch){
@@ -770,7 +794,7 @@ const drawActor = (() => {
     }
     g.translate(dx*thrust,dy*thrust-bob);
     g.save();g.rotate(a+walk*.065);
-    if(z&&scout&&u.moving&&(u.vx||u.vy))slipstream()(g,-3*Math.abs(walk),0);
+    if(z&&scout&&(u.airHeight||u.moving&&(u.vx||u.vy)))slipstream()(g,-3*Math.abs(walk),0);
     if(witch)for(const s of [-1,1]){
       g.save();g.scale(1,s);g.rotate(.19*Math.sin(phase*.36+s));
       tendril()(g);g.restore();
@@ -778,7 +802,7 @@ const drawActor = (() => {
     if(visibleTrait(tr,mutations,'swift'))trait('swift',tr.swift)(g,-3-Math.abs(walk)*2,0);
     if(visibleTrait(tr,mutations,'spring'))trait('spring',tr.spring)(g,3*Math.abs(walk)-fire*3,0);
     layers.torso(g);
-    if(!z&&!infected&&kind==='heavy')snare()(g);
+    if(!z&&!infected&&kind==='heavy')bandolier()(g);
     if(z){
       if(bomber){
         const pulse=1+.08*Math.sin(phase*(u.hp<u.max*.35?1:.47));
@@ -793,7 +817,7 @@ const drawActor = (() => {
       if(look?.spine)look.spine(g);
       for(const s of [-1,1]){
         g.save();g.translate(1,s*10);g.scale(1,s);
-        g.rotate((witch?.48+.15*Math.sin(phase*.24+s):.22+walk*s*.4)-.58*fire);
+        g.rotate((u.airHeight?-.29:witch?.48+.15*Math.sin(phase*.24+s):.22+walk*s*.4)-.58*fire);
         const swing=fire*3+walk*s*2;
         layers.arm(g,swing,0);
         if(visibleTrait(tr,mutations,'reach'))trait('reach',tr.reach)(g,swing,0);
@@ -816,12 +840,15 @@ const drawActor = (() => {
     }
     if(look){if(look.crown)look.crown(g);look.eyes(g)}
     g.restore();
+    if(witch||u.summoned){
+      g.save();g.translate(-14,-12+Math.sin(phase*.2));g.scale(.8,.8);sigil()(g);g.restore();
+    }
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     if(!z&&!infected&&u.specs?.length){
       let slot=0;
       for(const k of role?.specs||u.specs){
         if(!u.specs.includes(k))continue;
-        g.save();g.translate(slot++?side*14:-side*14,3);g.scale(.84,.84);
+        g.save();g.translate(slot===2?0:slot?side*14:-side*14,slot===2?12:3);slot++;g.scale(.73,.73);
         specialty(k)(g);
         const n=u.skills?.[k]||1;
         if(n>1)chevrons(n>3)(g);

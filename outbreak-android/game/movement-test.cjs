@@ -1,8 +1,7 @@
 // Compare displacement during actual simulation steps on an open runway.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,roles}=require('./sim.js');
-const speeds={rifle:42,heavy:35,scout:47,grenadier:40,medic:44,sniper:43,flame:41};
-const slots={rifle:0,heavy:2,scout:1,grenadier:7,medic:4,sniper:10,flame:13};
+const {Battle,Field,STEP,stats,playableKinds}=require('./sim.js');
+const speeds=Object.fromEntries(playableKinds.map(k=>[k,stats[k][3]]));
 const point=x=>({x,y:120});
 const close=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-7,
   label+' expected '+expected+', got '+actual);
@@ -11,12 +10,12 @@ function arena(kind,pace=0,star=0){
   const wall='#'.repeat(40),lane='#'+'.'.repeat(38)+'#';
   b.f=new Field([wall,lane,lane,lane,wall]);
   b.units=[];b.started=true;
-  const z=b.spawn(point(744),slots[kind]),m=b.spawn(point(1704),slots[kind]);
+  const z=b.spawn(point(744),0,0,kind),m=b.spawn(point(1704),0,0,kind);
   assert.equal(m.kind,kind);assert.equal(z.kind,kind);
-  b.evolution=()=>.99; // Pounce, not passive Adrenaline, for the Runner.
+  b.evolution=()=>.99; // Long jump keeps Adrenaline out of the speed measurement.
   b.promote(z,star);
   // Prepare the same zombie rank even at the 99% armour cap.
-  b.hurtMerc(z,101*z.max);b.turn(z);b.refresh();b.packs=[];
+  b.hurtMerc(z,101*z.max);b.turn(z);b.refresh();b.packs=[];b.grenades=[];z.summonCD=99;
   assert.equal(z.team,'zombie');
   assert.equal(z.star,star);
   assert.equal(z.protection,3);
@@ -29,7 +28,8 @@ function travel(b,u){
   return u.x-x;
 }
 
-assert.deepEqual(new Set(Object.keys(speeds)),new Set(Object.keys(roles)));
+assert.deepEqual(playableKinds,['heavy','scout','medic']);
+assert.ok(speeds.scout>speeds.medic&&speeds.medic>speeds.heavy);
 for(const [kind,base] of Object.entries(speeds)){
   const {b,m,z}=arena(kind);
   const speed=kind==='scout'?96:base*.75;
@@ -49,12 +49,12 @@ for(const [kind,base] of Object.entries(speeds)){
   const {b:boosted,z:veteran,m:target}=arena(kind,4,100);
   boosted.converted=7;boosted.mutate('rush');
   assert.ok(boosted.ability('surge'));
-  veteran.frenzy=2.25;
+  veteran.frenzy=2.25;veteran.springCD=99; // Test foot speed separately from airborne travel.
   const protectedSpeed=travel(boosted,veteran);
   veteran.protection=0;
   const activeSpeed=travel(boosted,veteran);
   close(activeSpeed,protectedSpeed,kind+' boosts before and after protection');
-  if(kind==='scout')assert.ok(activeSpeed>speed,'Runner retains speed boosts');
+  if(kind==='scout')assert.ok(activeSpeed>speed,'Leaper retains speed boosts');
   else close(activeSpeed,speed,kind+' with stacked boosts and 100 stars');
 
   // Other forms gain bite rate instead. Keep the same rank and combat roll.
@@ -69,12 +69,12 @@ for(const [kind,base] of Object.entries(speeds)){
   boosted.tier.pace=boosted.surge=veteran.frenzy=0;
   boosted.mutation=null;
   const normal=biteInterval();
-  if(kind==='scout')close(fast,normal,'Runner boost only affects movement');
+  if(kind==='scout')close(fast,normal,'Leaper boost only affects movement');
   else assert.ok(fast<normal,kind+' gains bite rate');
 
   const trapped=arena(kind);
   trapped.z.protection=0;
-  trapped.b.traps.push({...point(trapped.z.x),life:10,rank:1,arm:0,owner:trapped.m});
+  trapped.b.traps.push({...point(trapped.z.x),life:10,rank:1,arm:0,owner:trapped.m,frost:true,r:62,damage:9});
   trapped.b.step();
   assert.ok(trapped.z.slow>0);
   const slowed=travel(trapped.b,trapped.z);
@@ -83,11 +83,11 @@ for(const [kind,base] of Object.entries(speeds)){
 
 // Crowd separation shares the movement budget, even while snared.
 for(const snared of [false,true]){
-  const {b,z}=arena('rifle');
+  const {b,z}=arena('heavy');
   const behind=b.spawn(point(z.x-10),0);
-  b.hurtMerc(behind,1e6);b.turn(behind);b.refresh();b.packs=[];
+  b.hurtMerc(behind,1e6);b.turn(behind);b.refresh();b.packs=[];b.grenades=[];
   if(snared)z.slow=2;
-  const limit=.75*speeds.rifle*STEP*(snared ? .32 : 1);
+  const limit=.75*speeds.heavy*STEP*(snared ? .32 : 1);
   for(let i=0;i<30;i++){
     const {x,y}=z;
     b.step();
@@ -95,16 +95,16 @@ for(const snared of [false,true]){
   }
 }
 
-// Test the Runner's close-range movement separately from its ordinary pace.
+// Test the Leaper's close-range movement separately from its ordinary pace.
 {
   const {b,z,m}=arena('scout');
-  z.protection=0;m.x=z.x+200;m.cd=2;
+  z.protection=0;m.x=z.x+200;m.cd=2;z.springCD=1;
   const start=z.x;
   b.step();
-  assert.ok(z.sprinting>0 && z.x-start>96*STEP,'Runner can sprint');
-  m.x=z.x+100;
+  assert.ok(z.sprinting>0 && z.x-start>96*STEP,'Leaper can sprint');
+  m.x=z.x+100;z.springCD=0;
   const before=z.x;
   b.step();
-  assert.ok(b.stats.pounces===1 && z.x-before>50,'Runner can pounce');
+  assert.ok(b.stats.pounces===1 && z.x-before>50,'Leaper can pounce');
 }
-console.log('PASS: six zombie forms move at 75% of their merc speed. Runner, snares, boosts, protection, feeding and rally verified.');
+console.log('PASS: Brutes and Witches move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and rally verified.');

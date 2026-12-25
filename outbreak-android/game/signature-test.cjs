@@ -1,7 +1,7 @@
 // Run with node game/signature-test.cjs. Exercise real promotions and conversions.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,signatures,signatureCooldown,roles}=require('./sim.js');
-const slots={rifle:0,heavy:2,scout:1,grenadier:7,medic:4,sniper:10,flame:13};
+const slots={heavy:2,scout:1,medic:4};
 const sides=['merc','zombie'];
 const events=(b,key)=>b.events.filter(e=>e.key===key);
 function convert(b,u){
@@ -14,7 +14,7 @@ function group(kind,side,rank){
   b.units=[];b.started=true;
   b.f=new Field(['##########','#........#','#........#','#........#','#........#','##########']);
   b.combatRoll=()=>.5;
-  const spawn=(team,x,y,type='rifle',stars=0)=>{
+  const spawn=(team,x,y,type='scout',stars=0)=>{
     const unit=b.spawn({x,y},slots[type]);
     b.promote(unit,stars);
     if(team==='zombie'){convert(b,unit);unit.protection=0}
@@ -27,7 +27,7 @@ function group(kind,side,rank){
   const enemies=[spawn(other,254,136),spawn(other,251,164),spawn(other,282,145),spawn(other,275,173)];
   for(const a of allies){a.hp=a.max*.5;a.cd=1;a.slow=.7;a.chill=.8}
   // Enough HP to observe statuses even when the test attacker has 200 stars.
-  for(const v of enemies){v.hp=v.max=5000;v.chill=.8;if(other==='zombie')b.ignite(v,u)}
+  for(const v of enemies){v.hp=v.max=5000;v.cd=0;v.chill=.8;if(other==='zombie')b.ignite(v,u)}
   u.classCD=4;u.medicCD=3;u.hp=u.max*.75;
   b.refresh();b.packs=[];b.events=[];
   return {b,u,target,allies,enemies};
@@ -142,37 +142,6 @@ for(const kind of Object.keys(slots))for(const side of sides){
 assert.ok(signatureCooldown(2)>signatureCooldown(100));
 assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
 
-// Combo bonuses should be deliberate. Put the prepared target farthest
-// from the victim so a nearest-only search cannot pass a priority check.
-{
-  const {b,u,target,enemies}=group('flame','zombie',5);
-  const exposed=enemies.at(-1);
-  exposed.exposed=true;
-  b.signature(u,target);
-  const plain=enemies[0];
-  assert.ok(plain.hp<plain.max && exposed.hp<exposed.max);
-  assert.ok(Math.abs(exposed.max-exposed.hp-2*(plain.max-plain.hp))<1e-7);
-}
-{
-  const {b,u,target,enemies}=group('sniper','merc',5);
-  const wounded=enemies.at(-1);
-  wounded.hp=wounded.max*.8;
-  const before=wounded.hp;
-  b.signature(u,target);
-  const plain=enemies[0];
-  assert.ok(plain.hp<plain.max && before-wounded.hp>plain.max-plain.hp);
-}
-{
-  const {b,u,target,enemies}=group('sniper','zombie',5);
-  for(const a of enemies)a.chill=0;
-  const chilled=enemies.at(-1);
-  chilled.chill=1;
-  b.signature(u,target);
-  assert.equal(b.stats.shatters,1);
-  assert.equal(chilled.chill,0);
-  assert.ok(chilled.hp<enemies[0].hp);
-}
-
 // A cover shield softens only the first hit. Merc cooldowns and wards must
 // disappear when a veteran becomes a protected zombie.
 {
@@ -214,4 +183,4 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
   assert.equal(b.bestChain,6);
   assert.equal(b.chainDNA,2);
 }
-console.log('PASS: 14 class signatures, standard and elite tiers, shields, solo duels, cooldowns and conversion chains.');
+console.log('PASS: six class signatures, standard and elite tiers, shields, solo duels, cooldowns and conversion chains.');

@@ -1,6 +1,6 @@
 // Exercise real promotions, conversions, pickups and damage paths.
 const assert=require('node:assert/strict');
-const {Battle,Field,mercHealth,hordeHealth,healthFactor,rankResistance}=require('./sim.js');
+const {Battle,Field,mercHealth,hordeHealth,healthFactor,rankResistance,mitigation,stats,playableKinds}=require('./sim.js');
 const close=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-8,
   label+' expected '+expected+', got '+actual);
 const at=x=>({x,y:120});
@@ -9,11 +9,11 @@ function arena(upgrades={}){
   b.f=new Field(['############','#..........#','#..........#','#..........#','############']);
   b.units=[];b.refresh();b.started=true;
   b.combatRoll=()=>.5;
-  b.evolution=()=>0; // Walkers use Howl, so no life steal skews measurements.
+  b.evolution=()=>0; // Use the first class trait consistently.
   return b;
 }
-function convert(b,star=0,slot=0){
-  const u=b.spawn(at(144),slot);
+function convert(b,star=0,slot=1){
+  const u=b.spawn(at(150),slot);
   b.promote(u,star);
   b.hurtMerc(u,101*u.max);
   b.turn(u);b.refresh();b.packs=[];
@@ -30,10 +30,10 @@ function pickup(b,u,rank){
   assert.ok(item.used);
 }
 
-// Keep the attacking rifle or Walker at zero stars. Compare real shots and
+// Keep the attacking Scout or Leaper at zero stars. Compare real shots and
 // bites with no weapon variance, armour traits, squad effects or lab boosts.
 function damage(star,shot){
-  const b=arena(),m=b.spawn(at(120),0),z=convert(b,shot?star:0);
+  const b=arena(),m=b.spawn(at(120),1),z=convert(b,shot?star:0);
   if(!shot)b.promote(m,star);
   z.protection=0;
   const victim=shot?z:m;
@@ -43,9 +43,10 @@ function damage(star,shot){
 }
 assert.equal(rankResistance(0),.05);
 assert.equal(healthFactor(0),1);
-const shot=21.4,bite=40;
-close(damage(0,true),shot*.95,'Starting rifle damage');
-close(damage(0,false),bite*.95,'Starting Walker damage');
+const shot=stats.scout[1],bite=damage(0,false)/(1-rankResistance(0));
+assert.ok(bite>0);
+close(damage(0,true),shot*.95,'Starting sniper damage');
+
 for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
   const resist=rankResistance(star);
   close(resist,Math.min(.99,.05+.005*star),'Armour at '+star+' stars');
@@ -59,7 +60,7 @@ for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
 // Siphon and Leech each use the HP removed after armour. Multiple bites
 // can land in a single frame, and blocked damage must never be harvested.
 for(const leech of [false,true]){
-  const b=arena(),m=b.spawn(at(120),0),z=convert(b,200);
+  const b=arena(),m=b.spawn(at(120),1),z=convert(b,200);
   b.promote(m,200);z.protection=0;z.cd=0;z.hp-=500;z.lifeSteal=100;
   if(leech)b.mutation='leech';
   const start=z.hp;
@@ -70,7 +71,7 @@ for(const leech of [false,true]){
 // A wounded merc receives the max HP increase straight away, even for a
 // promotion earned by kills rather than gear. No hidden healing of old wounds.
 {
-  const b=arena(),m=b.spawn(at(120),0),base=m.max;
+  const b=arena(),m=b.spawn(at(120),1);
   b.hurtMerc(m,35);
   for(let i=1;i<=2;i++){
     const z=convert(b);z.protection=0;
@@ -79,11 +80,11 @@ for(const leech of [false,true]){
     b.hit(z,1e6,m);
     assert.equal(m.star,i,'No credit for hitting a corpse');
   }
-  close(m.max,base*healthFactor(2),'Health after two kills');
+  close(m.max,mercHealth(m.kind,2),'Health after two kills');
   close(m.hp,m.max-35*.95,'Wound after two kills');
   pickup(b,m,4);
   assert.equal(m.star,3);
-  close(m.max,base*healthFactor(3),'One star from a veteran pack');
+  close(m.max,mercHealth(m.kind,3),'One star from a veteran pack');
   close(m.hp,m.max-35*.95,'Wound after a pack');
   const hp=m.hp;
   b.hit(m,20,null);
@@ -116,7 +117,9 @@ for(const star of [4,187,188,200]){
   const b=arena(),z=convert(b,star,2);
   assert.ok(z.damageFactor>0 && z.damageFactor<1);
   z.protection=0;
-  const damage=30*(1-rankResistance(z.star))*z.damageFactor;
+  const base=mitigation({...z,damageFactor:1});
+  assert.ok(base>=rankResistance(star));
+  const damage=30*(1-base)*z.damageFactor;
   b.hit(z,30,null);
   close(z.max-z.hp,Math.max(.3,damage),'Brute armour');
   assert.ok(b.ability('surge'));
@@ -127,8 +130,8 @@ for(const star of [4,187,188,200]){
 
 // Even a single high-ranked target is valid. Neither a ward nor 99% armour
 // blunts the first 100% pulse. Normal damage still observes both.
-for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
-  const b=arena(),m=b.spawn(at(120),slot);
+for(const kind of playableKinds)for(const stars of [0,5,188,200,10000]){
+  const b=arena(),m=b.spawn(at(120),1,0,kind);
   b.started=false;b.refresh();b.promote(m,stars);
   if(stars===5)b.hurtMerc(m,17);
   m.ward=3;m.blockFraction=.85;
@@ -145,9 +148,9 @@ for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
 
 // Elite garrisons and incoming squads should work without any pickups.
 {
-  const b=new Battle(5),leader=b.units[6],base=arena().spawn(at(120),0).max;
+  const b=new Battle(5),leader=b.units[6];
   assert.equal(leader.star,4);
-  close(leader.hp,base*healthFactor(4),'Elite garrison');
+  close(leader.hp,mercHealth(leader.kind,4),'Elite garrison');
   b.hurtMerc(leader,leader.hp);
   assert.ok(leader.hp>0 && !leader.incubate,'Resistance can avert a lethal hit');
   b.hurtMerc(leader,1e6);
@@ -160,6 +163,6 @@ for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
   for(let i=0;i<89;i++)wave.step();
   assert.equal(m.hp,m.max);
   wave.step();
-  close(m.max-m.hp,5*(1-rankResistance(m.star)),'Gas on protection expiry');
+  close(m.max-m.hp,5*(1-mitigation(m)),'Gas on protection expiry');
 }
 console.log('PASS: rank HP and damage resistance on both teams, conversion, healing, kills, loot and waves through 10,000 stars.');

@@ -33,10 +33,10 @@ function checkScatter(b,boss){
   }
   return drops;
 }
-function walker(b,p,protectedSpawn=false){
-  const z=b.spawn(p,0);
+function guard(b,p,protectedSpawn=false){
+  const z=b.spawn(p,0,0,'medic');
   b.hurtMerc(z,z.max*101);b.turn(z);
-  assert.equal(z.team,'zombie');
+  assert.equal(z.team,'zombie');z.summonCD=z.poolCD=100; // Isolate movement and ordinary essence pickup.
   // Remove ordinary conversion gear, keeping other drops untouched.
   assert.ok(!b.packs.pop().mechPack);
   if(!protectedSpawn)z.protection=0;
@@ -54,7 +54,7 @@ function wreck(roll){
   assert.equal(boss.star,5);assert.equal(boss.gear,0);
   assert.equal(b.packs[0],original);assert.ok(!original.used);
   for(const x of [288,480]){
-    const victim=walker(b,at(x));
+    const victim=guard(b,at(x));
     const before=boss.star;
     b.hit(victim,victim.max*101,boss);
     assert.ok(victim.dead);assert.equal(boss.star,before+1);
@@ -92,7 +92,7 @@ function checkLoadout(u,p){
 }
 for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const {b,p,drops,at}=wreck();
-  const z=walker(b,p,protectedSpawn);b.refresh();
+  const z=guard(b,p,protectedSpawn);b.refresh();
   if(feed)b.stance='feed';
   b.time=p.ready;b.tick=Math.round(b.time/STEP);
   const before=z.star;
@@ -149,8 +149,8 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const {b,p}=wreck();b.packs=[p];
   const direction=p.x<b.f.W/2?1:-1;
   const along=d=>({x:p.x+direction*d,y:p.y});
-  const near=b.spawn(along(140),0),far=b.spawn(along(360),1);
-  const z=walker(b,p);b.refresh();b.assign();
+  const near=b.spawn(along(140),0,0,'medic'),far=b.spawn(along(360),1);
+  const z=guard(b,p);b.refresh();b.assign();
   assert.ok(!near.loot&&!far.loot,'Avoid a guarded wreck');
   Object.assign(z,along(650));
   b.step();
@@ -187,7 +187,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
     assert.ok(p.used);
   }
   assert.equal(b.recovered,6);assert.equal(m.star,8);assert.equal(m.gear,9);
-  assert.equal(m.kind,'rifle');assert.ok(!m.boss);
+  assert.equal(m.kind,'heavy');assert.ok(!m.boss);
   assert.deepEqual(m.weapons,{rail:8,cryo:1});
   assert.deepEqual(m.abilities,{pulse:7,repair:2});
   close(m.gearCD.rail,2*(1.3/1.8));close(m.gearCD.pulse,3*(1.3/1.8));

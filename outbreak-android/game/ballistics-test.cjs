@@ -1,6 +1,6 @@
 // Trace real trigger pulls, including the paths after the first impact.
 const assert=require('node:assert/strict');
-const {Battle,Field,useGear,packWeapons}=require('./sim.js');
+const {Battle,Field,useGear,packWeapons,stats}=require('./sim.js');
 const at=(x,y=168)=>({x,y});
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,'Expected '+b+', got '+a);
 function arena(mods,gun='cryo',seed=71){
@@ -9,14 +9,14 @@ function arena(mods,gun='cryo',seed=71){
   b.units=[];b.started=true;b.next=Infinity;
   b.f=new Field([wall,floor,floor,floor,floor,floor,wall]);
   b.combatRoll=()=>.5;b.specRoll=()=>.99;
-  const m=b.spawn(at(90),0);
+  const m=b.spawn(at(90),0,0,'scout');
   for(const ammo of mods){
     b.packs=[b.rollPack({...at(90),ammo,weapon:gun,ability:'repair',rank:1,ready:0,life:44})];
     b.collectPack(m);
   }
   m.cd=0;m.signatureCD=10;b.packs=[];b.events=[];
   function foe(x,y){
-    const z=b.spawn(at(x,y),0);b.hurtMerc(z,1000);b.turn(z);
+    const z=b.spawn(at(x,y),0,0,'scout');b.hurtMerc(z,1000);b.turn(z);
     z.hp=z.max=50000;z.protection=0;z.traits={};z.genes={};z.cd=100;
     b.packs=[];b.refresh();b.events=[];
     return z;
@@ -30,7 +30,7 @@ const lost=z=>z.max-z.hp;
   const {b,m,foe}=arena(['penetration','ricochet']);
   const front=foe(200),back=foe(282),side=foe(282,230),extra=foe(320,230);
   b.merc(m);
-  const shot=21.4*1.2*.95;
+  const shot=stats.scout[1]*1.2*.95;
   close(lost(front),shot);close(lost(back),shot*.5);
   close(lost(side),shot*.4);close(lost(extra),0);
   assert.equal(b.stats.penetrations,1);assert.equal(b.stats.ricochets,1);
@@ -50,7 +50,7 @@ for(const ammo of ['penetration','ricochet']){
   const {b,m,foe}=arena([ammo]);
   const front=foe(215),side=foe(215,228);front.hp=1;
   b.merc(m);assert.ok(front.dead);
-  close(lost(side),ammo==='ricochet'?21.4*1.1*.4*.95:0);
+  close(lost(side),ammo==='ricochet'?stats.scout[1]*1.1*.4*.95:0);
 }
 for(const tile of ['#','D'])for(const ammo of ['penetration','ricochet']){
   const {b,m,foe}=arena([ammo]);
@@ -75,11 +75,15 @@ for(const gun of Object.keys(packWeapons)){
   assert.equal(b.stats.penetrations,1,gun);assert.equal(b.stats.ricochets,1,gun);
   useGear(b,m);assert.equal(b.stats.packShots,1);
 }
+// Scout's piercing perk and ricochet ammo each resolve exactly once per shot.
 {
   const {b,m,foe}=arena(['ricochet']);
-  m.skills.ricochet=1;foe(200);foe(260);b.merc(m);
-  assert.ok(m.ricochetCD>0);assert.equal(b.stats.ricochets,2);
-  m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,3);
+  b.specRoll=()=>.5;b.promote(m,1);assert.equal(m.skills.pierce,1);
+  const first=foe(200),next=foe(260);b.merc(m);
+  assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*(.55+.4));
+  b.merc(m);assert.equal(b.stats.ricochets,1);
+  m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,2);
+  close(lost(next),lost(first)*(.55+.4));
 }
 // Both cannons fire at wave strength. Nearby ammo stays available to a merc.
 for(const ammo of ['penetration','ricochet']){

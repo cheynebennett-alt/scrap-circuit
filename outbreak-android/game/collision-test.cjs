@@ -94,15 +94,22 @@ function move(b,ticks){
   const m=unit(201.8,133.8);unit(202.25,162.5);
   clear(b);b.walk(m,{x:204.8,y:148.8},42);clear(b);
 }
-// A runner cannot leap across a blocker even with a clear landing point.
-{
-  const {b,unit}=arena(),runner=unit(168,168,true,1),target=unit(280),blocker=unit(212);
-  runner.traits.spring=1;
-  b.pounce(runner,target);clear(b);
-  assert.ok(runner.x<blocker.x,'Pounce crossed a blocking merc');
-  blocker.dead=true;runner.springCD=0;
-  assert.ok(b.pounce(runner,target),'A corpse must not block a legal pounce');
-  clear(b);assert.ok(distance(runner,target)<=34);
+// Leapers may cross a live blocker and an unopened door. The landing
+// reserves floor space. No attacks, loot or second jump while airborne.
+for(const door of [false,true]){
+  const {b,unit}=arena(door),z=unit(225,168,true,1),target=unit(376),blocker=unit(264);
+  assert.ok(!z.traits.spring,'The leap is innate');
+  assert.ok(b.pounce(z,target));clear(b);
+  const dest=position(z),hp=target.hp;
+  assert.ok(dest.x>blocker.x&&z.leap&&distance(target,z)<=34);
+  assert.ok(!b.pounce(z,target));
+  if(door)assert.equal(b.f.doors.size,1);
+  z.cd=0;b.zombie(z);
+  assert.equal(target.hp,hp);
+  for(let n=0;n<16&&z.leap;n++)b.zombie(z);
+  assert.ok(!z.leap&&target.hp<hp);clear(b);
+  z.springCD=0;z.slow=1;Object.assign(z,{x:225,y:168});
+  assert.ok(!b.pounce(z,target));
 }
 // A scout can dash around an ally without crossing its body.
 {

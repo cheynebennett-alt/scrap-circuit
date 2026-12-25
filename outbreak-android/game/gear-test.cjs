@@ -14,8 +14,8 @@ function court(seed=2019){
   return b;
 }
 function enemy(b,x,y=120){
-  const z=b.spawn(at(x,y),0);
-  b.hurtMerc(z,400);b.turn(z);z.protection=0;z.cd=100;z.traits={};z.genes={};
+  const z=b.spawn(at(x,y),0,0,'scout');
+  b.hurtMerc(z,400);b.turn(z);z.protection=0;z.cd=z.springCD=100;z.traits={};z.genes={};
   z.max=z.hp=10000;
   return z;
 }
@@ -52,7 +52,7 @@ for(const weapon of weapons)for(const ability of powers){
   assert.equal(m.star,7);assert.equal(m.gear,1);
   m.hp-=50;m.cd=0;ally.cd=12;ally.signatureCD=11;
   b.events=[];b.step();
-  for(const key of ['rifle','signature','packShot','packCast','mastery'])
+  for(const key of ['heavy','signature','packShot','packCast','mastery'])
     assert.ok(b.events.some(e=>e.key===key),weapon+' + '+ability+' missing '+key);
   assert.equal(b.stats.packShots,1);assert.equal(b.stats.packCasts,1);
   assert.equal(b.stats.masteries,2);assert.ok(m.masteryCD.every(t=>t>0));

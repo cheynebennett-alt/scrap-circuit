@@ -1,4 +1,4 @@
-// Verify actual thrown grenades, including flight, conversion and returns.
+// Verify actual thrown grenades, including flight, conversion and death drops.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,mitigation}=require('./sim.js');
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`Expected ${b}, saw ${a}`);
@@ -7,33 +7,38 @@ function arena(stars,bandolier=false){
   const b=new Battle(0,false,{},91);
   const wall='#'.repeat(54),row='#'+'.'.repeat(52)+'#';
   b.f=new Field([wall,row,row,row,row,row,wall]);b.units=[];b.started=true;
-  b.specRoll=()=>bandolier ? .9 : 0;
-  const m=b.spawn({x:90,y:120},7);
+  b.specRoll=()=>bandolier ? .9 : .5;
+  const m=b.spawn({x:90,y:120},0);
   b.promote(m,stars);
-  function walker(x){
-    const z=b.spawn({x,y:120},0);
+  function leaper(x){
+    const z=b.spawn({x,y:120},1);
     b.hurtMerc(z,z.hp*101);b.turn(z);z.protection=0;
     z.hp=z.max=100000;
     b.refresh();
     return z;
   }
-  const a=walker(240),c=walker(272);
+  const a=leaper(240),c=leaper(272);
   b.events=[];
   assert.ok(b.throwGrenade(m));
   const g=b.grenades[0];
   assert.equal(g.life,4.2);close(g.x,a.x);
-  return {b,m,a,c,g,walker};
+  return {b,m,a,c,g,leaper};
 }
 for(const stars of [0,1,3,6,7,10,50,200])for(const bandolier of [false,true]){
-  const {b,m,a,c,g,walker}=arena(stars,bandolier);
+  const {b,m,a,c,g,leaper}=arena(stars,bandolier);
   const scale=1+stars/10,bonus=stars/(stars+2);
   close(g.radius,(86+(bandolier?20*bonus:0))*scale);
   close(g.damage,(39+(bandolier?0:24*bonus))*scale);
-  const justOutside=walker(g.x+g.radius+.1);
+  const justOutside=leaper(g.x+g.radius+.1);
   c.x=g.x+g.radius-.1;
-  const protectedUnit=walker(287);protectedUnit.protection=2;
+  const protectedUnit=leaper(287);protectedUnit.protection=2;
   // A promotion or conversion in flight must not re-scale any part.
-  b.promote(m,10);b.hurtMerc(m,101*m.max);b.turn(m);b.refresh();
+  b.promote(m,10);b.hurtMerc(m,101*m.max);
+  // The new death grenade resolves separately from the one in flight.
+  const death=b.grenades.find(p=>p.death);
+  assert.ok(death&&death.owner===m&&death.life===1.6);
+  assert.ok(death.radius>g.radius&&death.damage>g.damage);
+  b.grenades=[g];b.turn(m);b.refresh();
   tick(b,125);assert.equal(a.burn,0);close(a.hp,a.max);
   tick(b,1);assert.equal(b.grenades.length,0);
   close(a.max-a.hp,g.damage*(1-mitigation(a)));
@@ -50,39 +55,44 @@ for(const stars of [0,1,3,6,7,10,50,200])for(const bandolier of [false,true]){
 // A rank-10 blast crosses the old cap. Its fire spreads 100 units per
 // hop with the original pulse, dropping to four then two seconds.
 {
-  const {b,g,a,c,walker}=arena(10);
+  const {b,g,a,c,leaper}=arena(10);
   c.x=g.x+170;
-  const near=walker(c.x+99),far=walker(c.x+198),beyond=walker(c.x+297);
+  const near=leaper(c.x+99),far=leaper(c.x+198),beyond=leaper(c.x+297);
   tick(b,126);close(c.burn,6);assert.equal(near.burn,0);
   tick(b,15);close(near.burn,4);close(near.burnDamage,6);assert.equal(far.burn,0);
   tick(b,15);close(far.burn,2);close(far.burnDamage,6);
   tick(b,15);assert.equal(beyond.burn,0);
-  b.ignite(a,{kind:'flame',star:0});close(a.burn,4.5);close(a.burnDamage,6);
+  b.ignite(a,{kind:'heavy',star:0});close(a.burn,4.5);close(a.burnDamage,6);
 }
-// Cinder neutralises fire and solid cover stops both blast and spread.
+// Solid cover stops both blast and spread.
 {
-  const {b,a,c,g,walker}=arena(10);
+  const {b,a,c,g,leaper}=arena(10);
   const wall='#'.repeat(14),row='#'+'.'.repeat(12)+'#';
   b.f=new Field([wall,row,row,'#....#.......#',row,row,wall]);
   Object.assign(g,{x:229,y:161});Object.assign(a,{x:229,y:161});
   Object.assign(c,{x:257,y:133});
-  const ember=walker(185);ember.y=185;ember.traits.cinder=1;
+
   assert.ok(!b.f.visible(g,c));tick(b,141);
-  assert.ok(a.burn>0);assert.equal(ember.burn,0);assert.equal(b.stats.cinders,1);
+  assert.ok(a.burn>0);
   close(c.hp,c.max);assert.equal(c.burn,0);
 }
-// A hacked grenade takes its stealer's multiplier once. The returned
-// payload burns mercs only and doesn't persist into the zombie form.
-{
-  const {b,g,a,m,c}=arena(3);
-  a.traits.scrap=1;a.star=10;
-  g.life-=.7;b.sabotage(a);assert.ok(g.hacked);
-  close(g.radius,2*g.baseRadius);close(g.damage,2*g.baseDamage);
-  a.star=200;
-  tick(b,30);close(m.burn,6);close(m.burnDamage,6);
-  const hp=m.hp;tick(b,15);close(hp-m.hp,6*(1-mitigation(m)));
-  assert.ok(!a.burn&&!c.burn);close(a.hp,a.max);close(c.hp,c.max);
-  b.hurtMerc(m,m.max*101);b.turn(m);b.refresh();m.protection=0;
-  tick(b,30);assert.ok(!m.burn);close(m.hp,m.max);
+// A death grenade uses the defeated gunner's rank, even with an active
+// reload. It fires exactly once at their feet and confers no posthumous XP.
+for(const stars of [0,10,200]){
+  const {b,m,c,a}=arena(stars);
+  c.protection=2;
+  a.x=m.x+30;
+  b.hurtMerc(m,m.max*101);b.hurtMerc(m,m.max*101);
+  assert.equal(m.incubate,5);assert.equal(b.stats.deathGrenades,1);
+  assert.equal(b.grenades.length,2);
+  const g=b.grenades.find(x=>x.death);
+  assert.equal(g.owner,m);assert.equal(g.x,m.x);assert.equal(g.y,m.y);
+  close(g.radius,86*(1+stars/10));close(g.max,1.6);
+  tick(b,47);close(a.hp,a.max);
+  tick(b,1);assert.equal(b.grenades.length,1);assert.ok(!b.grenades[0].death);
+  close(a.max-a.hp,g.damage*(1-.55*30/g.radius)*(1-mitigation(a)));
+  close(a.burn,3*(1+stars/10));close(c.hp,c.max);
+  a.hp=.01;tick(b,15);assert.ok(a.dead);
+  assert.equal(m.star,stars);assert.equal(m.kills,0);
 }
-console.log('PASS: uncapped incendiary blast, ranked burns, spread, shields, Cinder, cover, sabotage and conversion.');
+console.log('PASS: Heavy Gunner throws, death grenades, conversion, ranked fire, spread, shields and cover.');

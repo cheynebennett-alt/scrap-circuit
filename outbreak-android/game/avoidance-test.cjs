@@ -12,7 +12,7 @@ function arena(mid=open,narrow=false){
   return b;
 }
 function fall(b,x){
-  const m=b.spawn(at(x),0);
+  const m=b.spawn(at(x),0,0,'medic');
   b.hurtMerc(m,101*m.max);b.refresh();
   assert.equal(m.incubate,5);
   return m;
@@ -20,7 +20,7 @@ function fall(b,x){
 // No attacking zombie is needed to trigger retreat. An arriving merc waits
 // for its animation, then moves away even under its three-second shield.
 for(const arriving of [false,true]){
-  const b=arena(),m=b.spawn(at(240),0),ally=fall(b,280);
+  const b=arena(),m=b.spawn(at(240),0,0,'medic'),ally=fall(b,280);
   if(arriving){
     m.protection=3;m.entry={...at(240),at:0,delay:0};
     for(let n=0;n<6;n++)b.step();
@@ -34,12 +34,12 @@ for(const arriving of [false,true]){
 // Recover a veteran's equipment after incubation. Even a 200-star carrier
 // leaves only one star for the next survivor.
 {
-  const b=arena(),ally=b.spawn(at(280),0);
+  const b=arena(),ally=b.spawn(at(280),0,0,'medic');
   const share=b.rollPack({...at(280),ready:0,life:44,rank:200,mechPack:true});
   b.packs=[share];b.collectPack(ally);assert.equal(ally.star,1);
   b.promote(ally,199);assert.equal(ally.star,200);
   b.packs=[];
-  const m=b.spawn(at(260),0);b.promote(m,3);
+  const m=b.spawn(at(260),0,0,'medic');b.promote(m,3);
   b.hurtMerc(ally,101*ally.max);b.refresh();
   const p=b.packs[0];assert.ok(p.mechPack&&p.rank===1);
   for(let n=1;n<Math.round(5/STEP);n++){
@@ -62,9 +62,9 @@ for(const arriving of [false,true]){
 // A hacked trap starts incubation after the frame's roster refresh.
 // Other mercs should still react and fire at a live opponent this frame.
 {
-  const b=arena(),m=b.spawn(at(240),0),z=fall(b,400);
+  const b=arena(),m=b.spawn(at(240),0,0,'medic'),z=fall(b,400);
   b.turn(z);z.protection=0;z.cd=10;b.packs=[];
-  const ally=b.spawn(at(280),0);ally.hp=1;
+  const ally=b.spawn(at(280),0,0,'medic');ally.hp=1;
   b.traps=[{...at(280),hacked:true,life:4,arm:0}];m.cd=0;b.refresh();
   b.step();
   assert.equal(ally.incubate,5);assert.ok(distance(m,ally)>40);
@@ -81,7 +81,7 @@ for(const barrier of ['#','D']){
 // Drop a stale reservation immediately, without waiting for the next
 // squad assignment. An unrelated safe pack is still worth pursuing.
 {
-  const b=arena(),m=b.spawn(at(240),0),ally=b.spawn(at(400),1);
+  const b=arena(),m=b.spawn(at(240),0,0,'medic'),ally=b.spawn(at(400),1);
   const near=b.rollPack({...at(350),rank:5,ready:0,life:44});
   b.packs=[near];m.loot=near;
   b.hurtMerc(ally,ally.hp*101);b.merc(m);
@@ -93,7 +93,7 @@ for(const barrier of ['#','D']){
 // Do not cross a turning unit in a single-tile hallway to claim safe loot
 // on its far side, even if a previous assignment still points there.
 {
-  const b=arena(open,true),m=b.spawn(at(158),0),ally=fall(b,300);
+  const b=arena(open,true),m=b.spawn(at(158),0,0,'medic'),ally=fall(b,300);
   const p=b.rollPack({...at(430),rank:3,ready:0,life:44});
   b.packs=[p];m.loot=p;
   for(let i=0;i<140;i++){

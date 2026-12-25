@@ -1,6 +1,6 @@
 // Regression fixtures for movement, line of sight and wave progression.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,campaignGoals}=require('./sim.js');
+const {Battle,Field,STEP,stats,playableKinds,campaignGoals}=require('./sim.js');
 
 function corner(){
   const b=new Battle();
@@ -24,12 +24,12 @@ function convert(b,x,y){
   assert.ok(open.hp<open.max&&hidden.hp===hidden.max);
 }
 {
-  const b=corner(),heavy=b.spawn({x:181.5,y:168},2);
+  const b=corner(),scout=b.spawn({x:181.5,y:168},0,0,'scout');
   const hidden=convert(b,250.5,168),open=convert(b,101,168);
-  assert.ok(!b.f.visible(heavy,hidden)&&b.f.visible(heavy,open));
-  heavy.build=0;b.merc(heavy);
-  assert.equal(heavy.order,'retreat');
-  assert.equal(b.traps.length,1);
+  assert.ok(!b.f.visible(scout,hidden)&&b.f.visible(scout,open));
+  scout.build=0;b.merc(scout);
+  assert.equal(scout.order,'retreat');
+  assert.equal(b.traps.length,1);assert.ok(b.traps[0].frost);
 }
 
 // A wall can make a pack safe. A shot aimed before stepping behind cover
@@ -41,7 +41,7 @@ function convert(b,x,y){
   b.packs=[p];b.assign();assert.equal(m.loot,p);
 }
 {
-  const b=corner(),m=b.spawn({x:165,y:149},0),z=convert(b,300,120);
+  const b=corner(),m=b.spawn({x:165,y:149},0,0,'medic'),z=convert(b,300,120);
   const p={x:160,y:210,ready:0,life:20,rank:1};
   assert.ok(b.f.visible(m,z));
   b.packs=[p];b.assign();m.cd=0;b.merc(m);
@@ -54,7 +54,7 @@ function convert(b,x,y){
   m.slow=1;m.chill=2;m.wither=.08;
   b.assign();b.merc(m);
   assert.equal(m.order,'salvage');
-  assert.ok(Math.abs((m.x-90)/STEP-42*1.25*.55*.42*.92)<1e-7);
+  assert.ok(Math.abs((m.x-90)/STEP-stats[m.kind][3]*1.25*.55*.42*.92)<1e-7);
 }
 
 // Specialist and elite leaders must arrive through real doors under the
@@ -65,6 +65,7 @@ for(const wave of [1,2,5,10,15]){
   const {arrival,amount}=b.call;b.time=arrival;b.reinforcements();
   const squad=b.mercs.filter(m=>!m.boss);
   assert.equal(squad.length,amount);
+  assert.deepEqual(new Set(squad.map(m=>m.kind)),new Set(playableKinds));
   assert.equal(b.mercs.length-squad.length,Number(wave%5===0));
   assert.equal(b.events.filter(e=>e.key==='entry').length,4);
   assert.ok(squad.every(m=>m.protection===3));

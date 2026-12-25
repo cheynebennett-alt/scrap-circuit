@@ -2,7 +2,7 @@
 // that a share deals its fraction of the mech's stacked, capped effects.
 const assert=require('node:assert/strict');
 const {collectForMech}=require('./fixture.cjs');
-const {Battle,Field,strength,useGear}=require('./sim.js');
+const {Battle,Field,strength,useGear,stats}=require('./sim.js');
 const close=(a,b,what)=>assert.ok(Math.abs(a-b)<1e-7,what+': got '+a+', expected '+b);
 const pos=({x,y})=>({x,y});
 const floor=b=>b.packs.filter(p=>!p.used&&p.life>0);
@@ -11,11 +11,11 @@ function encounter(n,ammo,matching=false){
   b.units=[];b.refresh();b.time=10;b.wave=5;
   const wall='#'.repeat(33),row='#'+'.'.repeat(31)+'#';
   b.f=new Field([wall,row,row,row,wall]);
-  b.specRoll=()=>.99; // Riflemen take command, never class ricochet.
+  b.specRoll=()=>.99; // Scouts take Dash, keeping bonus damage and piercing out of these measurements.
   b.combatRoll=()=>.5;
   const centre=b.mechPoint();
   function target(dx,dy){
-    const z=b.spawn({x:centre.x+dx,y:centre.y+dy},0);
+    const z=b.spawn({x:centre.x+dx,y:centre.y+dy},0,0,'scout');
     b.hurtMerc(z,z.max*101);b.turn(z);
     z.hp=z.max=50000;z.traits={};z.genes={};z.damageFactor=1;z.protection=0;
     return z;
@@ -57,7 +57,7 @@ function encounter(n,ammo,matching=false){
     second.protection=0;u.signatureCD=10;u.cd=0;
     const firstHP=front.hp,secondHP=second.hp;
     b.merc(u);
-    const shot=21.4*.95*scale;
+    const shot=stats.scout[1]*.95*scale;
     close(firstHP-front.hp,shot,'primary damage');
     close(secondHP-second.hp,shot*ammoRatio,ammo);
   }
@@ -108,7 +108,7 @@ for(const ammo of ['penetration','ricochet']){
     {
       const {b,drops,pickup,check}=encounter(n,ammo);
       for(const p of drops){
-        const m=b.spawn(p,0);
+        const m=b.spawn(p,0,0,'scout');
         if(p===drops[0]){
           b.collectPack(m);assert.ok(!p.used,'Picked up before landing');
         }
@@ -117,7 +117,7 @@ for(const ammo of ['penetration','ricochet']){
     }
     for(const matching of [false,true]){
       const {b,drops,pickup,check}=encounter(n,ammo,matching);
-      let m=b.spawn(drops[0],0);
+      let m=b.spawn(drops[0],0,0,'scout');
       for(const [i,p] of drops.entries()){
         pickup(m,p);check(m,i+1,i+1);
         if(i!==0&&i!==4)continue;
@@ -125,7 +125,7 @@ for(const ammo of ['penetration','ricochet']){
         b.hurtMerc(m,m.max*101);b.hurtMerc(m,m.max*101);
         const [relay]=floor(b).filter(q=>q.carrierId===m.id);
         assert.ok(relay?.mechPack);assert.equal(relay.rank,1);
-        const next=b.spawn(relay,0);b.time=relay.ready;b.collectPack(next);
+        const next=b.spawn(relay,0,0,'scout');b.time=relay.ready;b.collectPack(next);
         assert.ok(!relay.used,'Picked up through a turning body');
         b.turn(m);b.refresh();assert.equal(m.gear,0);assert.deepEqual(m.shares,{});
         assert.equal(floor(b).length,5-i,'Death or conversion duplicated loot');
@@ -139,7 +139,7 @@ for(const ammo of ['penetration','ricochet']){
   // even though two ordinary copies would have only a 25% bonus.
   {
     const {b,drops,pickup,check}=encounter(1,ammo);
-    const m=b.spawn(drops[0],0);
+    const m=b.spawn(drops[0],0,0,'scout');
     pickup(m,drops[0]);b.wave=10;
     const later=b.spawnMech();
     assert.equal(later.star,10);assert.equal(later.gear,0);

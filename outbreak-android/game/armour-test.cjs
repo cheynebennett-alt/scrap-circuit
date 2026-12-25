@@ -16,7 +16,7 @@ function zombie(b,slot,stars){
   z.protection=0;b.packs=[];b.refresh();return z;
 }
 for(const n of [0,1,10,100,187,188,189,200,10000]){
-  const b=setup(),m=b.spawn({x:220,y:120},0),z=zombie(b,0,n);
+  const b=setup(),m=b.spawn({x:230,y:120},1),z=zombie(b,1,n);
   b.promote(m,n);const reduction=Math.min(.99,.05+.005*n);
   for(const u of [m,z]){
     close(mitigation(u),reduction);
@@ -25,18 +25,24 @@ for(const n of [0,1,10,100,187,188,189,200,10000]){
     close(start-u.hp,50*(1-reduction));
     assert.ok(u.hp<start);
   }
+  const heavy=b.spawn({x:285,y:120},0);
+  b.promote(heavy,n);
+  const expected=Math.min(.99,.14*(1+n/10));
+  close(mitigation(heavy),expected);
+  const hp=heavy.hp;b.hurtMerc(heavy,50);
+  close(hp-heavy.hp,50*(1-expected));
   m.ward=2;m.blockFraction=.99;
   const start=m.hp;b.hurtMerc(m,100,.99);
   close(start-m.hp,1);assert.equal(m.ward,0);
   close(mitigation(m),rankResistance(n));
 }
 {
-  const b=setup(),m=b.spawn({x:224,y:120},2),z=zombie(b,0,0);
+  const b=setup(),m=b.spawn({x:230,y:120},2),z=zombie(b,0,0);
   b.promote(m,10);z.cd=0;
   const before=m.hp;b.zombie(z);
-  close(before-m.hp,.4); // a 40-damage bite against a 99% Bulwark
+  close(before-m.hp,.37); // a 37-damage bite against a 99% Bulwark
   assert.equal(b.stats.blocks,1);
-  z.cd=0;const hp=m.hp;b.zombie(z);close(hp-m.hp,36);
+  z.cd=0;const hp=m.hp;b.zombie(z);close(hp-m.hp,37*(1-.28));
 }
 {
   const b=setup(),z=zombie(b,2,187);

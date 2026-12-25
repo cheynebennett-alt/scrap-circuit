@@ -124,7 +124,7 @@ for(const hazard of ['trap','grenade','returned burn','gas','thorns','cinder','s
     b.ignite(victim,z,0,3,1,true);
     for(let i=0;i<30;i++)b.hazards();
   }else if(hazard==='gas'){
-    b.classStrike(z,victim);
+    b.cloud(z,74,2.6,false,0,4,true,z);
     for(let i=0;i<30;i++)b.gasStep();
   }else if(hazard==='thorns'){
     z.traits={thorns:1};b.hit(z,1,victim);
@@ -148,7 +148,7 @@ for(const hazard of ['trap','grenade','returned burn','gas','thorns','cinder','s
   assert.equal(b.pools[0].rank,1);
 }
 {
-  const {b,merc,zombie}=arena(),z=zombie(140,13),m=merc(170);
+  const {b,merc,zombie}=arena(),z=zombie(140,2),m=merc(170);
   b.refresh();m.hp=1;b.hit(z,1e6,m);
   const rank=z.star;
   for(let i=0;i<78;i++)b.gasStep();

@@ -1,6 +1,6 @@
 // Run with node game/protection-test.cjs. Exercise the fixed-step simulation.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP}=require('./sim.js');
+const {Battle,Field,STEP,mitigation}=require('./sim.js');
 const ticks=(b,n)=>{for(let i=0;i<n;i++)b.step()};
 function arena(){
   const b=new Battle();
@@ -30,7 +30,7 @@ function turn(b,u){
   ticks(b,59);
   assert.ok(witch.protection>0 && witch.protection<=STEP+1e-6);
   assert.ok(!m.weak && m.hp===m.max && witch.hp===witch.max);
-  assert.ok(!b.events.some(e=>['rifle','hit','hex'].includes(e.key)));
+  assert.ok(!b.events.some(e=>['rifle','heavy','sniper','hit','hex'].includes(e.key)));
   Object.assign(witch,at(m.x+20),{y:m.y});
   b.step();
   assert.equal(witch.protection,0);
@@ -58,15 +58,15 @@ function turn(b,u){
   assert.ok(!m.incubate && !target.chill && target.slow<=0);
   b.step();
   assert.ok(arrivals.every(u=>u.protection===0));
-  assert.equal(target.hp,target.max-5*.95,'Only the gas pulse at expiry applies');
+  assert.equal(target.hp,target.max-5*(1-mitigation(target)),'Only the gas pulse at expiry applies');
 }
 
 // A fresh zombie can walk to essence and evolve without becoming a target.
 {
-  const b=arena(),m=b.spawn(at(355),0),z=turn(b,b.spawn(at(100),0));
+  const b=arena(),m=b.spawn(at(355),0),z=turn(b,b.spawn(at(100),4));
   b.stance='feed';b.pools.push({...at(174),life:10,ready:0,rank:2});
   ticks(b,35);
-  assert.equal(b.absorbed,0,'The Walker is still outside pickup range');
+  assert.equal(b.absorbed,0,'The Witch is still outside pickup range');
   ticks(b,10);
   assert.ok(z.x>130 && b.absorbed===1 && z.star===1 && z.protection>0);
   assert.equal(z.hp,z.max);
@@ -75,10 +75,10 @@ function turn(b,u){
   ticks(b,1);
   assert.ok(b.absorbed===2 && z.star===2 && z.protection>0);
   assert.equal(Object.values(z.genes).reduce((a,n)=>a+n,0),2);
-  z.traits={scrap:1,cinder:1};
+
   b.hit(z,1e6,m);b.ignite(z,m);
   b.grenades.push({x:z.x,y:z.y,life:STEP,max:1,radius:86,damage:100,owner:m});
-  b.traps.push({x:z.x,y:z.y,life:10,arm:0,rank:1,owner:m});
+  b.traps.push({x:z.x,y:z.y,life:10,arm:0,rank:1,owner:m,frost:true,r:62,damage:9});
   b.step();
   assert.ok(!z.dead && z.hp===z.max && !z.burn && z.slow<=0);
   assert.ok(!b.stats.cinders && !b.stats.hacks && b.traps[0].life>0);
@@ -89,6 +89,7 @@ function turn(b,u){
   const b=arena(),m=b.spawn(at(100),0),z=turn(b,b.spawn(at(490),0)),ally=turn(b,b.spawn(at(454),0));
   ticks(b,90);assert.equal(z.protection,0);
   Object.assign(z,at(386));Object.assign(ally,at(425));
+  b.grenades=[];m.grenadeCD=100;
   const fresh=turn(b,b.spawn(at(122),4)),r=b.spawn(at(144),0,1);
   b.refresh();b.mutation='overcharge';b.ability('surge');
   assert.ok(!b.stats.arcs && m.hp===m.max);
@@ -98,16 +99,16 @@ function turn(b,u){
   Object.assign(z,at(133),{cd:0});Object.assign(m,at(103));
   b.zombie(z);
   assert.ok(m.hp<m.max && r.hp===r.max,'Biter ignores a nearer protected merc');
-  r.star=4;r.build=r.cd=0;r.kind='heavy';b.merc(r);
+  r.star=4;r.build=r.cd=0;r.kind='scout';b.merc(r);
   assert.ok(!r.firing && !b.stats.traps && !b.stats.ignited);
   b.cool.surge=0;b.ability('surge');
   assert.ok(b.stats.arcs===1 && r.hp===r.max);
   Object.assign(z,at(278));Object.assign(ally,at(310));
-  Object.assign(r,at(130),{kind:'grenadier',cd:0});
+  Object.assign(r,at(130),{kind:'heavy',cd:0});
   b.merc(r);
   assert.ok(!r.firing && !b.grenades.length,'Arrivals cannot throw grenades at a cluster');
-  Object.assign(m,at(108),{kind:'grenadier',cd:0});
+  Object.assign(m,at(108),{kind:'heavy',cd:0,grenadeCD:0});
   b.merc(m);
-  assert.equal(b.grenades.length,1,'An active grenadier can hit the same cluster');
+  assert.equal(b.grenades.length,1,'An active Heavy Gunner can hit the same cluster');
 }
 console.log('PASS: three-second conversion and wave protection, combat resumption, pickups, hazards and mixed targets.');

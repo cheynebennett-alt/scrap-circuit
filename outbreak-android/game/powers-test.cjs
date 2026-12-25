@@ -19,7 +19,7 @@ function merc(b,x,star=0,slot=0,y=120){
   b.refresh();return m;
 }
 function turn(b,x,star=0,slot=1){
-  // A Runner at bite distance has no automatic area damage, healing or slow.
+  // A Leaper at bite distance has no automatic area damage, healing or slow.
   const z=merc(b,x,star,slot);
   b.hurtMerc(z,200*z.max);b.turn(z);b.refresh();b.packs=[];
   z.protection=0;z.cd=z.signatureCD=99;
@@ -209,7 +209,8 @@ const second=Math.round(1/STEP);
   near(blocked.hp,1);near(far.hp,1);
 }
 {
-  const {b,z}=offer('pack'),m=merc(b,195,8),ally=turn(b,304);
+  // A Scout has no Bulwark, so the first and later bites are comparable.
+  const {b,z}=offer('pack'),m=merc(b,188,8,1),ally=turn(b,304);
   const solo=bite(b,z,m); // Close, but separated by a wall.
   ally.x=80;near(bite(b,z,m),solo);
   ally.x=120;near(bite(b,z,m),1.12*solo);
@@ -240,8 +241,8 @@ const second=Math.round(1/STEP);
 }
 // Check every rank through the armour cap and the post-cap growth curve.
 {
-  const {trainedHealth,evolvedHealth,veteranFire,roles}=require('./sim.js');
-  for(const kind of Object.keys(roles)){
+  const {trainedHealth,evolvedHealth,veteranFire,playableKinds}=require('./sim.js');
+  for(const kind of playableKinds){
     let last=[0,0,0];
     for(let star=0;star<=400;star++){
       const now=[trainedHealth(kind,star),evolvedHealth({kind,star,shared:true}),strength(star)*veteranFire(kind,star)];

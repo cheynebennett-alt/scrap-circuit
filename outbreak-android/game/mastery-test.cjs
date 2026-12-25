@@ -1,7 +1,7 @@
 // Isolate each mastery, including its real effects, protection and trigger.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,masteries,useMasteries,roles}=require('./sim.js');
-const slots={rifle:0,heavy:2,scout:1,grenadier:7,medic:4,sniper:10,flame:13};
+const slots={heavy:2,scout:1,medic:4};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' expected '+b);
 const wall='#'.repeat(14),line='#'+'.'.repeat(12)+'#';
 function scene(kind,side,rank){
@@ -72,10 +72,10 @@ for(const kind of Object.keys(roles))for(const side of ['merc','zombie']){
   assert.deepEqual(u.masteryCD,[0,0]);
   assert.equal(b.stats.masteries,0);
 }
-assert.equal(names.size,28);
+assert.equal(names.size,12);
 // Trigger as part of the regular simulation, then add stars mid-recharge.
 for(const side of ['merc','zombie']){
-  const {b,u}=scene('grenadier',side,7);
+  const {b,u}=scene('heavy',side,7);
   // The isolated target fixture uses inflated HP. Remove its artificial
   // wound so a real promotion never carries it into a smaller HP pool.
   u.hp=u.max;
@@ -94,25 +94,6 @@ for(const side of ['merc','zombie']){
   assert.equal(b.stats.masteries,2);
   for(let i=0;i<2;i++)close(u.masteryCD[i],timers[i]*1.7/2-STEP);
 }
-// Casting both in one simulation step must use class synergies, and only
-// real HP loss after the 99% armour cap is eligible for life drain.
-{
-  const {b,u,a,c}=scene('flame','merc',7);
-  a.burn=0;
-  assert.equal(useMasteries(b,u),2);
-  for(const v of [a,c]){
-    assert.ok(v.burn>0);
-    close(v.max-v.hp,19*1.7*.95);
-  }
-}
-{
-  const {b,u,ally,a,c}=scene('rifle','zombie',200);
-  a.star=200;c.protection=1;
-  assert.equal(useMasteries(b,u),1);
-  close(a.max-a.hp,16*21*.01);
-  close(ally.hp-15000,a.max-a.hp);
-  assert.equal(c.hp,c.max);assert.equal(u.masteryCD[1],0);
-}
 // Conversion discards both cooldowns and switches the two unlocked powers.
 {
   const {b,u}=scene('scout','merc',14);
@@ -122,4 +103,4 @@ for(const side of ['merc','zombie']){
   assert.deepEqual(u.masteryCD,[0,0]);
   assert.equal(useMasteries(b,u),0);
 }
-console.log('PASS: 28 group masteries, unlocks, protected targets, cover, independent timers, synergy, armour and conversion.');
+console.log('PASS: 12 group masteries, unlocks, protected targets, cover, independent timers, synergy, armour and conversion.');

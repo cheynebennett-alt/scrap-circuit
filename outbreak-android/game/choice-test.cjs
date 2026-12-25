@@ -1,7 +1,7 @@
 // Interactive evolution is opt-in in the simulation. Use real infection,
 // incubation, kill and puddle paths so missing sources of stars are visible.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,bonuses,roles,strength,mitigation,evolvedHealth,
+const {Battle,Field,STEP,bonuses,roles,playableKinds,strength,mitigation,evolvedHealth,
   evolutionStar,evolutionCount,evolutionSchools,evolutionCards,schoolOf,schoolLedger}=require('./sim.js');
 const opening=['leeching','cloud','speed'];
 const schools=['blood','unholy','frost'];
@@ -30,7 +30,7 @@ function arena(seed=121){
   return b;
 }
 function infect(b,rank=0,x=200,slot=0){
-  const u=b.spawn({x,y:120},slot);
+  const u=typeof slot==='string'?b.spawn({x,y:120},0,0,slot):b.spawn({x,y:120},slot);
   if(rank)b.promote(u,rank);
   b.hurtMerc(u,200*u.max);assert.ok(u.incubate>0);
   return u;
@@ -237,9 +237,9 @@ function frozen(b){
   }
   assert.ok(seen.size>3);assert.ok(!b.offer);
   assert.equal(total(z.evolutions),10);assert.deepEqual(schoolLedger(z),{blood:4,unholy:3,frost:3});
-  const copy=convert(b,600,600,7);
+  const copy=convert(b,600,600,'scout');
   assert.ok(!b.offer);assert.deepEqual(copy.evolutions,z.evolutions);checkPath(b);
-  const lower=convert(b,0,900,10);
+  const lower=convert(b,0,900,'medic');
   for(let n=1;n<=600;n++){
     b.promoteZombie(lower,1);assert.ok(!b.offer);checkPath(b);
   }
@@ -321,7 +321,7 @@ function frozen(b){
   // Compare identical battles while taking different cards. Verify actual
   // bite healing, walking distance and death gas, beyond bookkeeping.
   function effects(id){
-    const b=arena(),z=convert(b,1);
+    const b=arena(),z=convert(b,1,200,'scout');
     pick(b,z,1,id);
     const rng=[b.r(),b.combatRoll(),b.gearRoll(),b.ammoRoll(),b.specRoll()];
     const x=z.x;b.mark={x:720,y:z.y,life:4};b.zombie(z);
@@ -378,12 +378,12 @@ function second(id,slot=0){
   // The same specialist pick unlocks each form's native second trait.
   // Passing the same threshold by inheritance or promotion is equivalent.
   const {b,z}=second('specialist');
-  const runner=convert(b,1,500,1),brute=convert(b,2,700,2);
-  assert.equal(runner.traits.spring,undefined);
-  b.promoteZombie(runner,1);
-  assert.deepEqual(z.traits,{howl:1,siphon:1});
-  assert.deepEqual(runner.traits,{swift:1,spring:1});
-  assert.deepEqual(brute.traits,{shell:1,thorns:1});
+  const leaper=convert(b,1,500,'scout'),witch=convert(b,2,700,'medic');
+  assert.equal(leaper.traits.spring,undefined);
+  b.promoteZombie(leaper,1);
+  assert.deepEqual(z.traits,{shell:1,thorns:1});
+  assert.deepEqual(leaper.traits,{swift:1,spring:1});
+  assert.deepEqual(witch.traits,{frost:1,regen:1});
   assert.ok(!b.offer);checkPath(b);
 }
 {
@@ -404,7 +404,7 @@ function second(id,slot=0){
 }
 {
   function bite(id){
-    const {b,z,prior}=second(id);
+    const {b,z,prior}=second(id,'scout');
     if(id==='fury')near(z.cd,prior.cd/1.12);
     const m=b.spawn({x:218,y:120},0);b.refresh();b.combatRoll=()=>.5;
     z.cd=0;b.zombie(z);
@@ -418,23 +418,28 @@ function second(id,slot=0){
 }
 {
   for(const id of ['burst','spines']){
-    const {b,z}=second(id),m=b.spawn({x:z.x,y:z.y},0);
+    const {b,z}=second(id,'scout'),m=b.spawn({x:z.x+28,y:z.y},1);
     b.refresh();
     if(id==='spines'){
       b.hit(z,5,m,true);assert.equal(m.hp,m.max);
       b.hit(z,5,m);
     }else b.hit(z,200*z.max,null);
-    near(m.max-m.hp,(id==='burst'?16:4)*strength(z.star)*(1-mitigation(m)));
+    const falloff=id==='burst'?1-.5*28/(76*strength(z.star)):1;
+    near(m.max-m.hp,(id==='burst'?16:4)*falloff*strength(z.star)*(1-mitigation(m)));
   }
-  for(const slot of [7,13]){
+  // The Brute starts with a cloud. The same upgrade amplifies all three properties.
+  {
+    const slot='heavy';
     const base=second('talons',slot),boost=second('cloud',slot);
     for(const {b,z} of [base,boost])b.hit(z,z.max*200,null);
     for(const key of ['radius','life','damage'])near(boost.b.gas[0][key],base.b.gas[0][key]*1.2);
   }
 }
 {
-  for(const slot of [0,1,2,4,7,10,13]){
+  assert.deepEqual(playableKinds,['heavy','scout','medic']);
+  for(const slot of playableKinds){
     const fresh=convert(arena(),0,200,slot),role=roles[fresh.kind];
+    assert.equal(fresh.kind,slot);
     const [first,next]=role.mutations,[geneA,geneB]=role.genes;
     assert.deepEqual(fresh.traits,{[first]:1});assert.deepEqual(fresh.genes,{[geneA]:1});
     const {b,z}=second('specialist',slot);
@@ -449,22 +454,40 @@ function second(id,slot=0){
 }
 {
   // Verify the optional trait is used in combat for every class.
-  for(const slot of [0,1,2,4,7,10,13]){
+  for(const slot of playableKinds){
     const id=roles[convert(arena(),0,200,slot).kind].mutations[1];
     const {b,z,prior}=second('specialist',slot);
     const m=b.spawn({x:id==='spring'?310:220,y:120},0);
-    const ally=b.spawn({x:290,y:120},0);b.refresh();z.cd=0;
+    b.refresh();z.cd=0;
     switch(id){
-      case 'siphon': b.zombie(z);assert.ok(z.hp>prior.hp);break;
-      case 'spring': b.zombie(z);assert.equal(b.stats.pounces,1);break;
+      case 'spring': {
+        b.zombie(z);assert.equal(b.stats.pounces,1);assert.ok(z.leap);
+        const basic=second('talons','scout');
+        const target=basic.b.spawn({x:310,y:120},0);
+        assert.ok(basic.b.pounce(basic.z,target));
+        assert.ok(z.springCD<basic.z.springCD,'Long jump must improve the default leap');
+        break;
+      }
       case 'thorns': b.hit(z,10,m);assert.ok(m.hp<m.max);break;
       case 'regen': z.cd=10;b.zombie(z);assert.ok(z.hp>prior.hp);break;
-      case 'blast': b.hit(z,200*z.max,null);assert.ok(m.slow>0);break;
-      case 'arc': b.zombie(z);assert.ok(b.stats.arcs>0&&ally.hp<ally.max);break;
-      case 'cinder': b.ignite(z,m);assert.equal(b.stats.cinders,1);assert.ok(m.hp<m.max);break;
       default: assert.fail('Unexpected trait '+id);
     }
   }
+}
+{
+  // Witch summons share the team's choices and stars without unlocking a
+  // fourth class, a new bonus or a second copy of the Specialist mutation.
+  const {b,z}=second('specialist','medic');
+  b.witch(z);b.refresh();
+  const thrall=b.zeds.find(a=>a.summoned);
+  assert.ok(thrall);assert.equal(b.converted,1);assert.equal(thrall.star,0);
+  b.promoteZombie(thrall,2);
+  assert.deepEqual(thrall.evolutions,z.evolutions);
+  assert.equal(total(thrall.genes),0);assert.equal(total(thrall.traits),0);
+  assert.equal(b.offer,null);checkPath(b);
+  b.promoteZombie(thrall,2);pick(b,thrall,4);
+  assert.equal(total(z.evolutions),2);assert.equal(total(thrall.genes),0);
+  b.promoteZombie(z,2);assert.ok(!b.offer);checkPath(b);
 }
 {
   // First collector dies in the same frame. The next collector must

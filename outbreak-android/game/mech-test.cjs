@@ -34,7 +34,7 @@ for(let s=0;s<6;s++){
 }
 {
   // A jam keeps the caller's drop on the floor, even on the next landing.
-  const b=ready(5);const m=b.spawn(b.f.floor[0],0);b.refresh();
+  const b=ready(5);const m=b.spawn(b.f.floor[0],0,0,'medic');b.refresh();
   b.time=b.next;b.reinforcements();b.hurtMerc(m,1e6);
   b.time=b.call.arrival;b.reinforcements();
   assert.equal(b.wave,4);assert.equal(b.jams,1);assert.equal(b.packs.length,1);
@@ -73,8 +73,8 @@ for(const wide of [false,true]){
   assert.equal(ally.ammo[assigned.ammo],1);
   Object.assign(ally,{x:delayed.x,y:delayed.y});b.collectPack(ally);
   assert.ok(!delayed.used);assert.equal(ally.star,rank+1);
-  const z=b.spawn({x:c.x+64,y:c.y},0);
-  b.hurtMerc(z,1e6);b.turn(z);z.protection=0;
+  const z=b.spawn({x:c.x+64,y:c.y},0,0,'scout');
+  b.hurtMerc(z,1e6);b.turn(z);z.protection=0;z.springCD=10; // Stay grounded on the shield expiry tick.
   b.units=[mech,z];b.refresh();b.pools=[];b.gas=[];b.started=true;b.next=Infinity;
   // Keep a pack directly under the mech before and after shield expiry.
   b.packs=[underfoot];b.events=[];
