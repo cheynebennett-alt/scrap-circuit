@@ -259,16 +259,16 @@ const traits = {
   howl:    ['Howl','#ba92ff','Frees nearby zombies from snares. For 2.25s, Runners move 30% faster and other zombies bite 30% faster.'],
   frost:   ['Frostbite','#81fff7','Chills a merc on contact. Extinguishes nearby zombies in a burst of scalding steam.']
 };
-// Evolution ranks belong to one zombie. The card draw has its own random
-// stream so inspecting a choice never changes a weapon roll or wave.
+// The horde picks once per star. Each zombie gains the portion of the path
+// it has earned. Card draws never advance the weapon or wave random streams.
 const evo=(u,key)=>u.evolutions?.[key]||0;
 const travelSpeed=u=>zombieSpeed(u.kind)*(1+.12*evo(u,'speed'));
 const evolvedHealth=(u,shell)=>hordeHealth(u.kind,u.star,shell)*(1+.15*evo(u,'vitality'));
 const alternate=n=>()=>n++%2;
 const evolutionCards={
-  leeching:['Leeching claws','siphon','#ff849e','Heal for 10% of the HP taken with each bite.',4],
+  leeching:['Leeching fangs','siphon','#ff849e','Heal for 10% of the HP taken with each bite.',4],
   speed:['Run speed','swift','#66e5ff','Move 12% faster when chasing or rallying.',4],
-  cloud:['Death cloud','cloud','#cbfa68','Release an infection cloud on death.'],
+  cloud:['Death cloud','cloud','#cbfa68','Leave gas on death or boost an existing cloud by 20%.'],
   fangs:['Razor fangs','reach','#ffae68','Add 15% of base bite damage.'],
   fury:['Feeding frenzy','surge','#ffdb66','Increase bite rate by 12% of its base rate.'],
   hide:['Iron hide','shield','#69d4ff','Take 8% less damage, up to 99% total armour.',4],
@@ -278,6 +278,7 @@ const evolutionCards={
   vitality:['Vitality','medic','#6bfac8','Gain 15% of base maximum HP and fill the extra health.'],
   spines:['Spiked hide','thorns','#ed97ff','Return 4 base damage to close attackers.',5],
   burst:['Death blast','rupture','#ff9b68','Add a 16 base damage blast on death.'],
+  specialist:['Class evolution','dna','#d2acff','Unlock the second trait of each zombie’s class.',1],
   frostbite:['Icy grip','frost','#8bfaff','Slow bitten mercs for an extra 0.4 seconds.',4]
 };
 const bonuses=['mist','leech','rush','overcharge','rescue','winter'];
@@ -413,7 +414,8 @@ class Battle {
     this.evolution();this.hordeRoll();this.hordeRoll();
     // The live client enables choices before deployment. Non-interactive
     // benchmark runs can still reproduce the original automatic rules.
-    this.choicesEnabled=false;this.choiceQueue=[];this.offer=null;
+    this.choicesEnabled=false;this.evolutionPath=[];this.pathRanks={};
+    this.bonusSource=null;this.offer=null;
     this.pickRoll=rng(seed^0x4a96c7be);this.previousDraw=null;
     this.peakRank=0;
     this.chain=0;this.chainUntil=-1;this.bestChain=0;this.chainDNA=0;
@@ -526,52 +528,69 @@ class Battle {
     const [name,color]=specialties[u.lastSpec];
     this.event('promote',u,{msg:kill?'KILL +1★':u.star+'★ '+name.toUpperCase(),color});
   }
-  queueStars(unit,star,end){
-    if(star>end)return;
-    // Only store the range. Even very high inherited levels create just
-    // one card sheet at a time without capping the number of decisions.
-    this.choiceQueue.push({type:'evolution',unit,star,end});
-    this.prepareChoice();
+  applyPath(u){
+    const through=Math.min(u.star,this.evolutionPath.length);
+    if(u.evolvedThrough>=through)return;
+    // A newly turned veteran may inherit many levels. Compute its modifiers
+    // only once, and keep wounds and the fraction of the bite timer left.
+    const hpRanks=evo(u,'vitality'),rateRanks=evo(u,'fury');
+    while(u.evolvedThrough<through){
+      const id=this.evolutionPath[u.evolvedThrough++];
+      u.evolutions[id]=evo(u,id)+1;
+      if(id==='specialist'){
+        const trait=roles[u.kind].mutations[1];
+        u.traits[trait]=1;u.lastTrait=trait;
+      }
+    }
+    if(hpRanks!==evo(u,'vitality')){
+      const old=u.max;u.max=evolvedHealth(u,this.tier.shell);
+      u.hp=Math.min(u.max,u.hp+(u.max-old));
+    }
+    if(u.cd>0&&rateRanks!==evo(u,'fury'))u.cd*=(1+.12*rateRanks)/(1+.12*evo(u,'fury'));
+    evolveUnit(u,0);evolveClass(u,0);
   }
   prepareChoice(){
-    if(this.offer)return;
-    while(this.choiceQueue.length){
-      const item=this.choiceQueue[0],u=item.unit,bonus=item.type==='bonus';
-      if(bonus?this.mutation:(u.dead||u.hp<=0||u.team!=='zombie')){
-        this.choiceQueue.shift();continue;
-      }
-      let ids;
-      if(!bonus&&!this.previousDraw)ids=['leeching','speed','cloud'];
-      else{
-        const pool=bonus?bonuses.slice():Object.keys(evolutionCards).filter(id=>
-          evo(u,id)<(evolutionCards[id][4]??Infinity)&&(id!=='hide'||mitigation(u)<MAX_ARMOUR));
-        if(!bonus)for(const id of roles[u.kind].mutations)if(!u.traits[id])pool.push(id);
-        ids=[];
-        for(let i=0;i<3;i++)ids.push(pool.splice(Math.floor(this.pickRoll()*pool.length),1)[0]);
-        if(!bonus&&pool.length&&ids.every(id=>this.previousDraw.includes(id)))ids[2]=pool[0];
-      }
-      if(!bonus)this.previousDraw=ids;
-      this.offer={...item,ids};return;
+    // Multiple turns, kills and pickups can land in one tick. Only the
+    // highest living level determines how many more decisions are due.
+    const star=this.evolutionPath.length+1;
+    let leader=null;
+    for(const u of this.units)if(u.team==='zombie'&&!u.dead&&u.hp>0&&u.star>=star&&(!leader||u.star>leader.star))leader=u;
+    if(!leader&&!this.bonusSource){this.offer=null;return}
+    const type=leader?'evolution':'bonus',unit=leader||this.bonusSource;
+    const end=leader?.star||0,left=(leader?end-star+1:0)+(this.bonusSource?1:0);
+    if(this.offer?.type===type){
+      // Keep the same cards even if a different zombie now leads.
+      Object.assign(this.offer,{unit,end,left});return;
     }
+    let ids;
+    if(leader&&star===1)ids=['leeching','speed','cloud'];
+    else{
+      // A 200-star leader must still offer armour at low stars where
+      // newly converted recruits can use it. Check the actual unlock level.
+      const pool=leader?Object.keys(evolutionCards).filter(id=>
+        (this.pathRanks[id]||0)<(evolutionCards[id][4]??Infinity)&&
+        (id!=='hide'||rankResistance(star)<MAX_ARMOUR)):bonuses.slice();
+      ids=[];
+      for(let i=0;i<3;i++)ids.push(pool.splice(Math.floor(this.pickRoll()*pool.length),1)[0]);
+      if(leader&&pool.length&&ids.every(id=>this.previousDraw?.includes(id)))ids[2]=pool[0];
+    }
+    this.offer={type,unit,star:leader?star:0,end,left,ids};
+  }
+  gainEvolutions(u){
+    this.applyPath(u);
+    if(u.star>this.evolutionPath.length)this.prepareChoice();
   }
   chooseEvolution(id){
     const pick=this.offer;
     if(!pick||!pick.ids.includes(id))return false;
-    const u=pick.unit,head=this.choiceQueue[0];
     if(pick.type==='bonus'){
-      this.mutate(id);this.event('adapt',u,{bonus:id});
-      this.choiceQueue.shift();
+      this.mutate(id);this.event('adapt',pick.unit,{bonus:id});this.bonusSource=null;
     }else{
-      const n=evo(u,id);
-      u.evolutions[id]=n+1;
-      if(traits[id]){u.traits[id]=(u.traits[id]||0)+1;u.lastTrait=id}
-      if(id==='vitality'){
-        const before=u.max;u.max=evolvedHealth(u,this.tier.shell);
-        u.hp=Math.min(u.max,u.hp+u.max-before);
-      }
-      if(id==='fury'&&u.cd>0)u.cd*=(1+.12*n)/(1+.12*(n+1));
-      evolveUnit(u,0);evolveClass(u,0);
-      if(++head.star>head.end)this.choiceQueue.shift();
+      this.evolutionPath.push(id);
+      this.pathRanks[id]=(this.pathRanks[id]||0)+1;
+      this.previousDraw=pick.ids;
+      // turn() can run before refresh(), so use the authoritative unit list.
+      for(const u of this.units)if(u.team==='zombie'&&!u.dead&&u.hp>0&&u.star>=pick.star)this.applyPath(u);
     }
     this.offer=null;this.prepareChoice();return true;
   }
@@ -585,7 +604,7 @@ class Battle {
     const genes=Math.floor(u.star/2)-Math.floor(before/2);
     evolveUnit(u,this.choicesEnabled?0:stars,this.evolution);
     evolveClass(u,genes,this.choicesEnabled?alternate(1+Math.floor(before/2)):this.classRoll);
-    if(this.choicesEnabled)this.queueStars(u,before+1,u.star);
+    if(this.choicesEnabled)this.gainEvolutions(u);
     return genes;
   }
   // Pay on the single transition to death or incubation. A delayed
@@ -821,16 +840,16 @@ class Battle {
     u.hp=u.max=hordeHealth(u.kind,u.star,this.tier.shell);
     // In interactive play every form starts with its signature trait.
     // Its two innate class genes alternate at each even star.
-    u.evolutions={};u.traits={};u.genes={};
+    u.evolutions={};u.evolvedThrough=0;u.traits={};u.genes={};
     evolveUnit(u,this.choicesEnabled?1:1+u.star,this.choicesEnabled?alternate(0):this.evolution);
     evolveClass(u,1+Math.floor(u.star/2),this.choicesEnabled?alternate(0):this.classRoll);
     this.peakRank=Math.max(this.peakRank,u.star);
     u.flash=1;this.converted++;this.score+=70;this.event('turn',u,{first:this.converted===1});
     this.conversionChain(u);
-    if(this.choicesEnabled)this.queueStars(u,1,u.star);
+    if(this.choicesEnabled)this.gainEvolutions(u);
     if(this.converted===7){
       if(this.choicesEnabled){
-        this.choiceQueue.push({type:'bonus',unit:u});this.prepareChoice();
+        this.bonusSource=u;this.prepareChoice();
       }else{
         this.mutate(bonuses[Math.floor(this.hordeRoll()*bonuses.length)]);
         this.event('adapt',u,{bonus:this.mutation});
@@ -1721,14 +1740,12 @@ class Battle {
     }
     this.units=this.units.filter(u=>!u.dead);
     this.refresh();
-    // A unit can earn a star and die during the same simulation tick.
-    if(this.offer?.type==='evolution'&&this.offer.unit.dead){
-      this.offer=null;this.prepareChoice();
-    }
     if(!this.zeds.length&&!this.turning.length&&!this.gas.length)this.done='loss';
-    if(this.done)return;
+    // An earner can die or leave during the same simulation tick.
+    if(this.done){if(this.offer)this.prepareChoice();return}
     if(!this.mercs.length&&!this.call&&!this.pendingWave&&this.endless)this.next=Math.min(this.next,this.time+1);
     this.reinforcements();
+    if(this.offer)this.prepareChoice();
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }

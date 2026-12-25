@@ -411,3 +411,23 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
   .evoPanel h2{font-size:22px}.evoPanel .content{gap:6px;padding:0 9px 8px}
   .evoChoice{padding:8px;gap:5px}.evoGlyph{width:30px;height:30px;border:0}.evoName{font-size:18px}.evoDesc{font-size:12px}
 }
+
+/* A shared, read-only history for the current horde. */
+.evoPath,.pathEmpty{background:#0f2122;border:1px solid #375354}
+.evoPath summary,.pathEmpty{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:12px;color:var(--lime);min-height:48px}
+.pathEmpty{cursor:default;font:17px Bar,sans-serif}
+.evoPath summary::-webkit-details-marker{display:none}
+.evoPath summary strong{font-size:19px;letter-spacing:.3px;color:var(--white)}
+.evoPath summary>i:first-child{font-size:21px}
+.evoPath summary small{margin-left:auto;color:var(--lime);font-size:13px}
+.evoPath summary>i:last-child{font-size:13px}
+.evoPath[open] summary>i:last-child{transform:rotate(90deg)}
+.evoPath p{font:13px/1.4 Arial,sans-serif;padding:0 13px 10px;color:#bed2cd}
+.evoPath[open]{border-color:#7c9b59}
+.pathList{max-height:min(40vh,310px);overflow-y:auto;scrollbar-color:#547673 transparent}
+.pathRow{display:grid;align-items:center;grid-template-columns:minmax(32px,auto) 21px minmax(0,1fr) auto;gap:9px;background:#152728;border-top:1px solid #2b4142;padding:9px 12px;color:var(--ink)}
+.pathRow span{color:var(--amber);font:13px DM,monospace}
+.pathRow b{font:18px Bar,sans-serif;letter-spacing:.3px;text-transform:uppercase}
+.pathRow small{color:#9fb9b4;font-size:10px}
+.pathRow small i{font-size:12px}
+@media(max-width:370px){.evoUnit b{font-size:16px}.evoUnit{gap:5px}.evoPath summary{gap:6px;padding:10px}.evoPath summary strong{font-size:17px}.pathRow{gap:6px;padding:8px}.pathRow b{font-size:16px}}

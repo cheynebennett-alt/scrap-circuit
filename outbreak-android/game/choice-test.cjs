@@ -30,20 +30,36 @@ function choices(b,type='evolution'){
   for(const id of ids)assert.ok(typeof id==='string'&&id);
   return ids;
 }
+function checkPath(b){
+  // Each zombie owns exactly the prefix of the shared path it has reached.
+  const locked={};
+  for(const id of b.evolutionPath)locked[id]=(locked[id]||0)+1;
+  assert.deepEqual(b.pathRanks,locked);
+  for(const z of b.units){
+    if(z.dead||z.team!=='zombie')continue;
+    assert.equal(z.evolvedThrough,Math.min(b.evolutionPath.length,z.star));
+    const ranks={};
+    for(const id of b.evolutionPath.slice(0,z.star))ranks[id]=(ranks[id]||0)+1;
+    assert.deepEqual({...z.evolutions},ranks,'Wrong upgrades on '+z.kind+' at '+z.star+'★');
+  }
+}
 function pick(b,z,star,id){
   const ids=choices(b);
-  assert.equal(b.offer.unit,z);
   assert.equal(b.offer.star,star);
+  assert.equal(b.evolutionPath.length,star-1);
+  const previous=b.evolutionPath.slice();
   id??=ids[0];
   assert.ok(ids.includes(id));
   const before=z.evolutions?.[id]||0;
   assert.equal(total(z.evolutions),star-1);
   assert.equal(b.chooseEvolution(id),true);
+  assert.deepEqual(b.evolutionPath,[...previous,id]);
   assert.equal(z.evolutions[id],before+1);
   assert.equal(total(z.evolutions),star);
+  checkPath(b);
 }
 function frozen(b){
-  const state=()=>JSON.stringify([b.tick,b.time,b.units,b.cool,b.packs,b.pools,b.mark,b.offer,b.events,b.done]);
+  const state=()=>JSON.stringify([b.tick,b.time,b.units,b.cool,b.packs,b.pools,b.mark,b.offer,b.evolutionPath,b.events,b.done]);
   const before=state();
   assert.equal(b.ability('surge'),false);
   assert.equal(b.ability('rally',{x:500,y:120}),false);
@@ -52,6 +68,7 @@ function frozen(b){
 }
 {
   const b=arena(),z=convert(b);
+  assert.deepEqual(b.evolutionPath,[]);
   assert.ok(!b.offer);assert.equal(total(z.evolutions),0);
   assert.equal(total(z.traits),1);assert.equal(total(z.genes),1);
   const other=convert(arena(5921));
@@ -61,7 +78,7 @@ function frozen(b){
   assert.deepEqual(choices(b),opening);
   for(const invalid of ['','bogus','toString','__proto__',null,undefined,0]){
     assert.equal(b.chooseEvolution(invalid),false);
-    assert.deepEqual(choices(b),opening);assert.equal(total(z.evolutions),0);
+    assert.deepEqual(choices(b),opening);assert.equal(total(z.evolutions),0);assert.deepEqual(b.evolutionPath,[]);
   }
   frozen(b);pick(b,z,1,'speed');
   assert.ok(!b.offer);assert.equal(b.chooseEvolution('speed'),false);
@@ -69,17 +86,77 @@ function frozen(b){
   b.step();assert.equal(b.tick,1);
 }
 {
-  // Both timers expire in one frame. Each zombie must get its own choices.
+  // Both timers expire in one frame. Only three decisions are needed,
+  // with both forms receiving the same selections at 1★ and 2★.
   const b=arena(),a=infect(b,2,200),c=infect(b,3,400,2);
   a.incubate=c.incubate=STEP;
   b.spawn({x:1200,y:120},0);b.refresh();b.step();
   assert.equal(b.converted,2);assert.equal(a.star,2);assert.equal(c.star,3);
-  for(let n=0;n<5;n++){
-    frozen(b);const z=b.offer.unit;
-    assert.ok(z===a||z===c);pick(b,z,total(z.evolutions)+1);
+  for(let n=1;n<=3;n++){
+    assert.equal(b.offer.left,4-n);
+    frozen(b);pick(b,c,n,n===1?'leeching':undefined);
+    if(n===1)assert.equal(a.evolutions.leeching,1);
   }
   assert.ok(!b.offer);assert.equal(total(a.evolutions),2);assert.equal(total(c.evolutions),3);
   assert.equal(b.tick,1);b.step();assert.equal(b.tick,2);
+}
+{
+  // After locking 1★, a simultaneous pair at 2★ and 4★ owes exactly
+  // three new levels, even if it also triggers the seventh-turn bonus.
+  const b=arena(),first=convert(b,1);
+  pick(b,first,1,'leeching');
+  for(let n=0;n<4;n++)convert(b,0,300+100*n);
+  const a=infect(b,2,700),c=infect(b,4,900,2);
+  a.incubate=c.incubate=STEP;
+  b.spawn({x:1200,y:120},0);b.refresh();b.step();
+  assert.equal(b.converted,7);checkPath(b);
+  for(let n=4;n>=1;n--){
+    assert.equal(b.offer.left,n);frozen(b);
+    if(b.offer.type==='bonus')assert.ok(b.chooseEvolution(choices(b,'bonus')[0]));
+    else pick(b,c,b.evolutionPath.length+1);
+  }
+  assert.equal(b.evolutionPath.length,4);assert.ok(!b.offer&&b.mutation);checkPath(b);
+  convert(b,4,1100);assert.ok(!b.offer);checkPath(b);
+}
+{
+  // Two 0★ zombies earn known stars through different actions. A new
+  // conversion later catches up, and a fresh run can choose differently.
+  const b=arena(),a=convert(b,1),k=convert(b,0,500,2),e=convert(b,0,800,1);
+  pick(b,a,1,'leeching');
+  assert.deepEqual(k.evolutions,{});assert.deepEqual(e.evolutions,{});
+  const prey=b.spawn({x:518,y:120},0);
+  b.refresh();k.protection=k.cd=0;prey.hp=1;b.zombie(k);
+  assert.equal(k.kills,1);assert.equal(k.star,1);assert.ok(!b.offer);checkPath(b);
+  b.pools=[{x:e.x,y:e.y,rank:1,ready:0,life:20}];
+  b.zombie(e);assert.equal(b.absorbed,1);assert.equal(e.star,1);assert.ok(!b.offer);checkPath(b);
+  const late=convert(b,1,1000,4);assert.equal(late.evolutions.leeching,1);
+  assert.ok(!b.offer);assert.equal(b.chooseEvolution('cloud'),false);checkPath(b);
+  // Verify actual leeching on the later recipient against a live merc.
+  const victim=b.spawn({x:1018,y:120},0);b.refresh();
+  late.protection=late.cd=0;late.hp-=40;const hp=late.hp;
+  b.zombie(late);
+  assert.ok(victim.hp<victim.max&&late.hp>hp);
+  assert.ok(Math.abs(late.hp-hp-.1*(victim.max-victim.hp))<1e-7);
+  const fresh=arena(),newLeader=convert(fresh,1);
+  assert.deepEqual(choices(fresh),opening);pick(fresh,newLeader,1,'cloud');
+  assert.deepEqual(b.evolutionPath,['leeching']);checkPath(b);
+}
+{
+  // A dead leader cannot erase locked choices. Later conversions skip
+  // the full known prefix and only prompt when they break the record.
+  const b=arena(),leader=convert(b,4);
+  for(let n=1;n<=4;n++)pick(b,leader,n);
+  const locked=b.evolutionPath.slice();
+  leader.protection=0;b.hit(leader,200*leader.max,null);b.refresh();
+  assert.ok(leader.dead);assert.equal(b.zeds.length,0);assert.deepEqual(b.evolutionPath,locked);
+  const low=convert(b,2,400),same=convert(b,4,600,1);
+  assert.ok(!b.offer);checkPath(b);
+  b.promoteZombie(low,2);assert.ok(!b.offer);checkPath(b);
+  assert.deepEqual(low.evolutions,same.evolutions);
+  const high=convert(b,6,800,2);assert.equal(b.offer.star,5);checkPath(b);
+  pick(b,high,5);pick(b,high,6);assert.ok(!b.offer);
+  b.promoteZombie(low,3);assert.equal(b.offer.star,7);
+  pick(b,low,7);assert.ok(!b.offer);assert.deepEqual(b.evolutionPath.slice(0,4),locked);
 }
 {
   // A bite and a pickup in one action create two pending decisions.
@@ -116,7 +193,8 @@ function frozen(b){
     if(n===201){assert.ok(!b.offer);b.promoteZombie(z,2)}
     const ids=choices(b);for(const id of ids)seen.add(id);
     assert.ok(ids.some(id=>!last.includes(id)));last=ids;
-    assert.ok(!ids.includes('hide'),'Armour is already at the 99% limit');
+    if(n>=188)assert.ok(!ids.includes('hide'),'Armour is already at the 99% limit');
+    if(z.evolutions.specialist)assert.ok(!ids.includes('specialist'));
     for(const id of ['speed','leeching','hide','mend','talons','hunger','spines','frostbite']){
       if(z.evolutions[id]>=(id==='spines'?5:4))assert.ok(!ids.includes(id),id+' cap');
     }
@@ -124,6 +202,12 @@ function frozen(b){
   }
   assert.ok(seen.size>3);assert.ok(!b.offer);
   assert.equal(z.star,202);assert.equal(total(z.evolutions),202);
+  const copy=convert(b,202,600,7);
+  assert.ok(!b.offer);assert.deepEqual(copy.evolutions,z.evolutions);checkPath(b);
+  const lower=convert(b,0,900,10);
+  for(let n=1;n<=202;n++){
+    b.promoteZombie(lower,1);assert.ok(!b.offer);checkPath(b);
+  }
 }
 {
   // Seventh infection grants a separate team bonus, even if it also
@@ -134,17 +218,20 @@ function frozen(b){
   const z=convert(b,2,720);
   let bonus;
   for(let n=0;n<3;n++){
+    assert.equal(b.offer.left,3-n);
     frozen(b);
     if(b.offer.type==='bonus'){
       const ids=choices(b,'bonus');
       assert.ok(!bonus&&!b.mutation);assert.ok(ids.every(id=>bonuses.includes(id)));
       assert.equal(b.chooseEvolution('bogus'),false);assert.ok(!b.mutation);
+      const path=b.evolutionPath.slice();
       bonus=ids[1];assert.equal(b.chooseEvolution(bonus),true);
+      assert.deepEqual(b.evolutionPath,path);checkPath(b);
       assert.equal(b.mutation,bonus);
     }else pick(b,z,total(z.evolutions)+1);
   }
   assert.ok(bonus);assert.equal(total(z.evolutions),2);assert.ok(!b.offer);
-  convert(b,0,820);assert.ok(!b.offer);assert.equal(b.mutation,bonus);
+  convert(b,2,820);assert.ok(!b.offer);assert.equal(b.mutation,bonus);checkPath(b);
 }
 {
   // Compare identical battles while taking different cards. Verify actual
@@ -164,7 +251,7 @@ function frozen(b){
     return {distance,heal,clouds:b.gas.length,rng};
   }
   const leech=effects('leeching'),fast=effects('speed'),cloud=effects('cloud');
-  assert.ok(leech.heal>fast.heal,'Leeching claws must increase healing from a bite');
+  assert.ok(leech.heal>fast.heal,'Leeching fangs must increase healing from a bite');
   assert.ok(fast.distance>cloud.distance,'Speed must increase walking distance');
   assert.ok(cloud.clouds>fast.clouds,'Cloud must release gas on death');
   assert.deepEqual(leech.rng,fast.rng);assert.deepEqual(cloud.rng,fast.rng);
@@ -183,6 +270,33 @@ function second(id,slot=0){
     return {b,z,prior};
   }
   assert.fail('No offer for '+id+' in 80 different battles');
+}
+{
+  // Applying a stored modifier must match a live pick, including the
+  // running bite cooldown, armour, reach and the HP of a wounded zombie.
+  for(const id of ['fury','vitality','hide','talons']){
+    const {b,z}=second(id);
+    const later=convert(b,2,500),wounded=convert(b,1,700);
+    wounded.hp-=55;b.promoteZombie(wounded,1);
+    assert.ok(!b.offer);checkPath(b);
+    for(const u of [later,wounded]){
+      near(u.max,z.max);near(u.cd,z.cd);near(u.biteRange,z.biteRange);
+      near(mitigation(u),mitigation(z));
+    }
+    near(later.max,later.hp);near(wounded.max-wounded.hp,55);
+  }
+}
+{
+  // The same specialist pick unlocks each form's native second trait.
+  // Passing the same threshold by inheritance or promotion is equivalent.
+  const {b,z}=second('specialist');
+  const runner=convert(b,1,500,1),brute=convert(b,2,700,2);
+  assert.equal(runner.traits.spring,undefined);
+  b.promoteZombie(runner,1);
+  assert.deepEqual(z.traits,{howl:1,siphon:1});
+  assert.deepEqual(runner.traits,{swift:1,spring:1});
+  assert.deepEqual(brute.traits,{shell:1,thorns:1});
+  assert.ok(!b.offer);checkPath(b);
 }
 {
   const {z,prior}=second('talons');
@@ -235,13 +349,13 @@ function second(id,slot=0){
     const fresh=convert(arena(),0,200,slot),role=roles[fresh.kind];
     const [first,next]=role.mutations,[geneA,geneB]=role.genes;
     assert.deepEqual(fresh.traits,{[first]:1});assert.deepEqual(fresh.genes,{[geneA]:1});
-    const {b,z}=second(next,slot);
+    const {b,z}=second('specialist',slot);
     assert.deepEqual(z.traits,{[first]:1,[next]:1});
     assert.deepEqual(z.genes,{[geneA]:1,[geneB]:1});
     b.promoteZombie(z,3);
     assert.deepEqual(z.genes,{[geneA]:2,[geneB]:1});
     for(let n=3;n<=5;n++){
-      assert.ok(choices(b).every(id=>!role.mutations.includes(id)));
+      assert.ok(choices(b).every(id=>id!=='specialist'&&!role.mutations.includes(id)));
       pick(b,z,n);
     }
     assert.deepEqual(z.traits,{[first]:1,[next]:1});
@@ -251,7 +365,7 @@ function second(id,slot=0){
   // Verify the optional trait is used in combat for every class.
   for(const slot of [0,1,2,4,7,10,13]){
     const id=roles[convert(arena(),0,200,slot).kind].mutations[1];
-    const {b,z,prior}=second(id,slot);
+    const {b,z,prior}=second('specialist',slot);
     const m=b.spawn({x:id==='spring'?310:220,y:120},0);
     const ally=b.spawn({x:290,y:120},0);b.refresh();z.cd=0;
     switch(id){
@@ -282,4 +396,4 @@ function second(id,slot=0){
   assert.equal(b.done,'win');pick(b,z,1);frozen(b);pick(b,z,2);
   assert.ok(!b.offer);assert.equal(b.done,'win');
 }
-console.log('Interactive evolutions, pause, inheritance, kill and essence, team bonus and card effects passed');
+console.log('Shared evolution per star, pause, inheritance, kill and essence, leader death, run reset, team bonus and card effects passed');

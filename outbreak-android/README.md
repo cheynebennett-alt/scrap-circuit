@@ -4,24 +4,26 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug121` | 0.121-debug · 121 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.121 · 121 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug122` | 0.122-debug · 122 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.122 · 122 | Unsigned unless a private upload key is supplied |
 
-The v121 preview has its own package and saves so v96 through v120 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v122 preview has its own package and saves so v96 through v121 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Choose an evolution at every zombie star
+## Shared zombie upgrades
 
-Each living zombie gets a separate choice for each star it earns from a kill, an essence puddle or its former merc level. A 0★ conversion gets no prompt. A 3★ conversion gets three choices in sequence, even on the last conversion in a sector. The first set in a battle is Leeching claws, Run speed and Death cloud. Later draws offer three distinct powers from 13 shared upgrades and the form’s optional class trait. Repeated picks add ranks. The seven-conversion team bonus also offers a choice of three.
+The first zombie to reach a new star level pauses combat. Choose one of three abilities to lock it in for the entire run. Every living zombie gets that ability once it reaches the matching level, even if it inherits several levels on conversion. A 0★ zombie waits for its first star. If 1★ through 3★ are already locked, a 5★ conversion only asks for 4★ and 5★. The choices survive leader deaths and Lockdown waves. Starting or restarting a run creates a fresh path.
 
-The menu identifies the zombie, the current star and the remaining number of picks. Back and screen rotation keep the choices open. No time passes, including on spawn shields, while a choice is on screen. The Horde roster shows the selected abilities and ranks.
+The opening choices are Leeching fangs, Run speed and Death cloud. Later offers draw three different cards. A repeated upgrade increases its rank. Class evolution unlocks the second trait of each zombie’s own form. The bonus at seven conversions has its own choice and uses no star.
 
-## Star rewards in v121
+Open Horde → Shared upgrades to review each locked level. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
+
+## Star rewards in v122
 
 Mercs, zombies and Siege Mechs earn one star per enemy defeated. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. A living attacker can earn separate stars for multiple kills with one attack. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
 
 All ordinary packs, scattered mech packs, recovered carrier packs and zombie essence puddles grant one star each. Mercs keep the equipment from every pack they collect until conversion. Turning preserves the merc’s entire level, including stars gained through kills and pickups.
 
-## Equipment and class masteries in v121
+## Equipment and class masteries in v122
 
 Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets one star plus the weapon, ability and ammo upgrade. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -37,7 +39,7 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v121
+## Lockdown in v122
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -55,11 +57,11 @@ The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v121
+## Death clouds in v122
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v121
+## Veteran growth in v122
 
 Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, the combined damage output scales with S². A Rifleman starts at 100 HP, reaches 12,100 HP at 100★ and 44,100 HP at 200★. A promotion grants the additional HP immediately.
 
@@ -77,7 +79,7 @@ Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-rec
 
 ## Class signatures and chains
 
-At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Mercs continue to roll a class upgrade at every star. Zombies receive a choice instead. A conversion clears the merc ability and its cooldown. The signature cooldown is five seconds divided by the star multiplier, giving 2.5 seconds at 10★ and 1 second at 40★. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
+At 2★ each class unlocks an automatic signature when it attacks with a suitable ally or additional enemy in sight. At 5★ the signature becomes elite. Mercs continue to roll a class upgrade at every star. Zombie upgrades follow the shared choices for this run. A conversion clears the merc ability and its cooldown. The signature cooldown is five seconds divided by the star multiplier, giving 2.5 seconds at 10★ and 1 second at 40★. The in-game Field guide and expandable Mercs and Horde rows show the details. A chevron marks a signature and two mark an elite. Grey means charging.
 
 | Merc | Signature | Zombie | Signature |
 | --- | --- | --- | --- |
