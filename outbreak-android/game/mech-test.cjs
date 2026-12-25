@@ -50,28 +50,31 @@ for(const wide of [false,true]){
   const c=b.mechPoint(),ally=b.spawn(b.f.floor[0],1);
   const pack=(i,ready=0)=>b.rollPack({...b.f.floor[i],ready,life:Infinity});
   const assigned=pack(0),delayed=pack(51,999),atCentre=Object.assign(pack(1),c);
-  const salvagePack=b.rollPack({...pack(8),mechPack:true,sourceId:10});
-  const recovered=b.rollPack({...pack(10),mechPack:true,sourceId:11});
+  const kit={mechPack:true,weapon:'cryo',ability:'disrupt',ammo:'ricochet'};
+  const salvagePack=b.rollPack({...pack(8),...kit,sourceId:10,rank:3});
+  const recovered=b.rollPack({...pack(10,999),...kit,sourceId:11,rank:2});
   const swept=[assigned,delayed,atCentre],gold=[salvagePack,recovered];
   b.packs=[...swept,...gold];
   assigned.collector=ally.id;ally.loot=assigned;
   const essence={...b.f.floor[22],ready:0,rank:1,life:Infinity};
   b.pools=[essence];b.refresh();
-  const snapshot=structuredClone(gold),poolBefore={...essence};
+  const poolBefore={...essence};
   arrive(b);
   const mech=b.mercs.find(u=>u.boss);
   b.collectPack(mech);
-  assert.equal(b.stats.packsConsumed,3);assert.equal(mech.gear,0);
-  assert.deepEqual([mech.landingWave,mech.landingPacks,mech.packsTaken],[5,3,3]);
-  assert.equal(mech.star,8);assert.equal(mech.max,440*1.8);assert.equal(mech.hp,mech.max);
-  assert.deepEqual([mech.weapons,mech.abilities,mech.ammo],[{},{},{}]);
+  assert.equal(b.stats.packsConsumed,5);assert.equal(mech.gear,2);
+  assert.deepEqual([mech.landingWave,mech.landingPacks,mech.packsTaken],[5,5,5]);
+  assert.deepEqual([mech.landingStars,mech.landingGold,mech.landingGoldStars],[8,2,5]);
+  assert.equal(mech.star,13);assert.equal(mech.max,440*2.3);assert.equal(mech.hp,mech.max);
+  assert.deepEqual([mech.weapons,mech.abilities,mech.ammo],[{cryo:2},{disrupt:2},{ricochet:2}]);
   assert.ok(delayed.ready>b.time&&swept.every(p=>p.used));
   assert.equal(ally.loot,null);assert.equal(assigned.collector,undefined);
-  assert.deepEqual(b.packs,snapshot);gold.forEach((p,i)=>assert.equal(b.packs[i],p));
+  assert.deepEqual(b.packs,[]);assert.ok(gold.every(p=>p.used));
   assert.equal(b.pools[0],essence);assert.deepEqual(b.pools,[poolBefore]);
   const e=b.events.find(e=>e.key==='mech');
-  assert.deepEqual([e.star,e.rank,e.n],[8,3,3]);
-  assert.deepEqual(e.packs,swept.map(({x,y})=>({x,y,rank:1})));
+  assert.deepEqual([e.star,e.rank,e.n,e.gold],[13,8,5,2]);
+  assert.deepEqual(e.packs,[...swept.map(({x,y})=>({x,y,rank:1})),
+    ...gold.map(({x,y,rank,weapon,ability})=>({x,y,rank,mechPack:true,weapon,ability}))]);
   // An interrupted reservation must not also give its former owner a star.
   const rank=ally.star;b.collectPack(ally,assigned);
   assert.equal(ally.star,rank);assert.equal(ally.packsTaken,0);
@@ -98,9 +101,10 @@ for(const wide of [false,true]){
   b.step();assert.equal(mech.protection,0);
   assert.equal(mech.order,'fire');assert.ok(!underfoot.used,'A stationary mech must leave loot alone');
   assert.equal(underfoot.life,Infinity,'An unclaimed pack remains indefinitely');
-  assert.equal(mech.gear,0);assert.equal(mech.loot??null,null);
+  assert.equal(mech.gear,2);assert.equal(mech.loot??null,null);
   assert.equal(b.events.filter(e=>e.boss&&e.key==='heavy').length,2);
   assert.ok(z.hp<z.max);
+  assert.deepEqual([b.stats.packShots,b.stats.packCasts],[1,1]);
   const before=z.star,kills=z.kills;
   b.hit(mech,1e7,z);b.hit(mech,1e7,z);b.turn(mech);
   assert.equal(z.star,before+1);assert.equal(z.kills,kills+1);
@@ -108,7 +112,7 @@ for(const wide of [false,true]){
   assert.equal(b.stats.mechsDestroyed,1);assert.equal(b.pools.length,0);
   assert.equal(b.packs.length,6,'Existing drop survives alongside five mech packs');
   const salvage=b.packs.filter(p=>p.mechPack);
-  assert.deepEqual(salvage.map(p=>p.rank),[2,2,2,1,1]);
+  assert.deepEqual(salvage.map(p=>p.rank),[3,3,3,2,2]);
   assert.equal(salvage.reduce((sum,p)=>sum+p.rank,0),mech.star);
   assert.ok(salvage.every(p=>p.life===Infinity));
   assert.ok(salvage.every(p=>p.sourceRank===mech.star));
@@ -136,4 +140,4 @@ for(const wide of [false,true]){
   assert.equal(landings.reduce((sum,e)=>sum+e.n,0),amount);
   for(const {pad} of entries)assert.ok(landings.some(e=>e.x===pad.x&&e.y===pad.y));
 }
-console.log('PASS: 10% endless squad growth, campaign isolation, interrupted calls, ordinary pack sweep, protected gold and essence, 150-tick shield, twin guns, salvage and 247-recruit wave.');
+console.log('PASS: 10% endless squad growth, campaign isolation, interrupted calls, ordinary and gold pack sweep, untouched essence, 150-tick shield, twin guns, salvage and 247-recruit wave.');

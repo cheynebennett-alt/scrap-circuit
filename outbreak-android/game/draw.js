@@ -96,7 +96,23 @@ function pullPacks(g,e,age,reduce){
     const k=tick*tick,arc=.6*k*(1-k);
     const x=dx*(1-k)-dy*arc,y=dy*(1-k)+dx*arc;
     const size=span*(1-.58*k);
-    g.drawImage(tile,x-size/2,y-size/2,size,size);
+    if(p.mechPack){
+      // Match the actual weapon glyph and the share, rather than the
+      // original boss level. Keep the batched wakes in the current path.
+      const scale=size/46;
+      g.save();g.translate(x,y);g.scale(scale,scale);
+      g.fillStyle='#281e09';g.fill(salvageCase);
+      g.strokeStyle='#ffd85b';g.lineWidth=3.5;g.stroke(salvageCase);
+      drawActor.pack(g,p,0,1);
+      if(!busy&&tick<.64){
+        const text=p.rank+'★';
+        g.font='bold 17px sans-serif';g.textAlign='center';
+        g.textBaseline='middle';g.fillStyle='#171406';
+        const w=g.measureText(text).width/2+5;
+        g.fillRect(-w,-41,2*w,21);g.fillStyle='#ffea86';g.fillText(text,0,-30);
+      }
+      g.restore();
+    }else g.drawImage(tile,x-size/2,y-size/2,size,size);
     if(tick<=0)continue;
     const tail=Math.max(0,tick-(busy?.09:.16))**2,bend=.6*tail*(1-tail);
     g.moveTo(dx*(1-tail)-dy*bend,dy*(1-tail)+dx*bend);
@@ -666,7 +682,7 @@ class View{
             line(back,-9,tip,0,'#ffce74',4);
             line(tip,0,back,9,'#ffce74',4);
           }
-          if(pulling)label({x:0,y:-108},'+'+(e.n??pulling)+'★  ABSORBED','#ffe798',24);
+          if(pulling)label({x:0,y:-108},'+'+(e.rank??e.n??pulling)+'★  ABSORBED','#ffe798',24);
           break;
         }
         case 'wreck':{

@@ -129,3 +129,4 @@ require('./cqc-test.cjs');
 require('./ai-test.cjs');
 require('./field-test.cjs');
 require('./permanent-test.cjs');
+require('./gold-test.cjs');

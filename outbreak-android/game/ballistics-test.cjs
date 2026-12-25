@@ -107,13 +107,13 @@ for(const perk of ['multishot','penetration','ricochet']){
     close(r-back.hp,(f-front.hp)*(1+star/10)*(perk==='penetration'?.5:.4));
   }
 }
-// Both cannons fire at wave strength. Nearby gold ammo stays available to a merc.
+// Gold left by another boss after landing stays available to a Merc.
 for(const ammo of ['penetration','ricochet']){
   const {b,m,foe}=arena([]);
   const front=foe(200),back=foe(240);
   const pack=b.rollPack({...at(90),mechPack:true,ammo,rank:1,life:44,ready:0});
-  b.wave=5;b.packs=[pack];
-  const boss=b.spawnMech();Object.assign(boss,at(90));
+  b.wave=5;const boss=b.spawnMech();Object.assign(boss,at(90));
+  b.packs=[pack];
   b.mechAttack(boss);close(lost(front),0);close(lost(back),0);
   boss.protection=0;b.mechAttack(boss);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);

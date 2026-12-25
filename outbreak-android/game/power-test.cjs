@@ -111,7 +111,12 @@ for(const ammo of ['penetration','ricochet']){
   {
     const {b,drops,pickup,check,forceKit}=encounter(1,ammo);
     const m=b.spawn(drops[0],0,0,'scout');
-    pickup(m,drops[0]);b.wave=10;
+    // Secure all five kits before the next landing can reclaim them.
+    let total=0,copies=0;
+    for(const p of drops){
+      pickup(m,p);check(m,++copies,total+=p.rank);
+    }
+    assert.equal(total,200);assert.equal(floor(b).length,0);b.wave=10;
     const later=b.spawnMech();
     assert.equal(later.star,10);assert.equal(later.gear,0);
     collectForMech(b,later,[{weapon:'rail',ability:'repair',ammo}]);
@@ -119,10 +124,8 @@ for(const ammo of ['penetration','ricochet']){
     forceKit();
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
-    assert.equal(other.length,5);assert.equal(floor(b).length,9);
-    pickup(m,other[0]);check(m,2,81);
-    let total=81,copies=2;
-    for(const p of [...drops.slice(1),...other.slice(1)]){
+    assert.equal(other.length,5);assert.equal(floor(b).length,5);
+    for(const p of other){
       pickup(m,p);check(m,++copies,total+=p.rank);
     }
     check(m,10,405);

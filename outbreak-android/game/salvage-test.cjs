@@ -106,7 +106,10 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const {b,p,drops,at}=wreck();
   const ordinary=b.rollPack({...at(-310),rank:6,ready:p.ready+10,life:44});
   b.wave=10;b.time=p.ready;
+  // These shares arrive from a different wreck after the landing pulse.
+  b.packs=[];
   const second=b.spawnMech();b.refresh();
+  b.packs.push(...drops);
   assert.equal(second.star,10);assert.equal(second.gear,0);
   assert.equal(b.stats.packsConsumed,1);assert.deepEqual(b.packs,drops);b.packs.push(ordinary);
   second.protection=0;
@@ -216,4 +219,4 @@ for(const wide of [false,true]){
   }
   assert.ok(patterns.size>1,'Scatter varies between runs');
 }
-console.log('PASS: balanced level shares, retained gold packs, stacked wreck kits, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+console.log('PASS: balanced level shares, post-landing gold exclusion, stacked wreck kits, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

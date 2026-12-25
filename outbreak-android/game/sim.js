@@ -1886,7 +1886,7 @@ class Battle {
   collectPack(u,only=null){
     if(u.team!=='merc'||u.dead||u.incubate||(u.boss&&shielded(u))||this.turningNear(u))return;
     for(const p of this.packs){
-      // Gold wreckage stays exclusive to regular mercs.
+      // Only regular Mercs can walk over gold. Mechs take it on landing.
       if(only&&p!==only)continue;
       if(p.used||p.life<=0||this.time<p.ready||(u.boss&&p.mechPack))continue;
       const distance=dist(p,u);
@@ -2118,27 +2118,36 @@ class Battle {
     }));
   }
   spawnMech(){
-    // Landing is a single map-wide collection. It includes newly dropped
-    // packs before they unlock, but never earlier gold salvage or essence.
-    const packs=[],kept=[];
+    // Resolve the sweep once at landing, even for drops still in flight.
+    // Gold shares keep the exact gear rolled at destruction. Ordinary packs
+    // grant one star each and never supply gear, even with legacy item fields.
+    const packs=[],u=this.spawn(this.mechPoint(),2);
+    let stars=0,goldStars=0;
     for(const p of this.packs){
       if(p.used||p.life<=0)continue;
-      if(p.mechPack){kept.push(p);continue}
       p.used=true;delete p.collector;
-      packs.push({...pos(p),rank:1});
+      if(p.mechPack){
+        const {rank,weapon,ability}=this.rollPack(p);
+        addItem(u,p);
+        goldStars+=rank;stars+=rank;
+        packs.push({...pos(p),rank,mechPack:true,weapon,ability});
+      }else{
+        stars++;
+        packs.push({...pos(p),rank:1});
+      }
     }
-    this.packs=kept;
+    this.packs=[];
     for(const m of this.units)if(m.loot?.used)m.loot=null;
-    const u=this.spawn(this.mechPoint(),2);
-    const star=this.wave+packs.length,scale=strength(star);
+    const star=this.wave+stars,scale=strength(star);
     u.landingWave=this.wave;
     u.packsTaken=u.landingPacks=packs.length;
+    u.landingGold=u.gear;u.landingGoldStars=goldStars;u.landingStars=stars;
     this.stats.packsConsumed+=packs.length;
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,loot:null,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
     this.separate();
     this.stats.mechs++;
-    this.event('mech',u,{star,n:packs.length,packs,rank:packs.length});
+    this.event('mech',u,{star,n:packs.length,packs,rank:stars,gold:u.landingGold});
     return u;
   }
   mechLoot(u){

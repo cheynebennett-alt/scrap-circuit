@@ -19,9 +19,11 @@ function corridor(){
 }
 {
   const {b,z,c,pack,step}=corridor();
+  const boss=b.spawnMech();
+  // Other bosses can leave fresh gold after the landing sweep. The
+  // existing Mech cannot claim these by walking over them.
   const wreck=pack(40,0,{mechPack:true}),relay=pack(40,0,{mechPack:true,sourceId:999});
-  const before=structuredClone(b.packs),boss=b.spawnMech();
-  assert.deepEqual(b.packs,before);assert.equal(boss.loot,null);
+  assert.equal(boss.loot,null);
   // New ordinary drops after the automatic sweep still need to be reached.
   const side=pack(48,24,{ready:12}),far=pack(-300),delayed=pack(28,0,{ready:9});
   const first=pack(47),second=pack(47,0,{weapon:'laser',ability:'repair',ammo:'ricochet'});

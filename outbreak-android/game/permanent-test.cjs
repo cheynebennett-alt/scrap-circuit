@@ -41,21 +41,25 @@ for(const wide of [false,true]){
   assert.equal(b.time,1200);assert.equal(b.traps.length,0);
   assert.deepEqual(b.packs,[...shares,fresh]);assert.deepEqual(b.pools,[essence]);
   for(const p of [...b.packs,essence])assert.ok(!p.used&&p.life===Infinity);
-  // A later boss can sweep the new ordinary drop only.
+  // Gold still on the floor counts toward a later arrival, even after
+  // twenty minutes. Recover every star from its new five-way split.
   b.endless=true;b.wave=10;b.units=[];b.refresh();const next=b.spawnMech();
-  assert.ok(fresh.used);assert.equal(next.star,11);
-  assert.equal(b.stats.packsConsumed,9);assert.deepEqual(b.packs,shares);
+  assert.ok(fresh.used&&shares.every(p=>p.used));assert.equal(next.star,24);
+  assert.equal(next.gear,5);assert.equal(next.packsTaken,6);
+  assert.equal(b.stats.packsConsumed,14);assert.deepEqual(b.packs,[]);
   assert.equal(b.pools[0],essence);assert.ok(!essence.used);
+  next.protection=0;b.hurtMerc(next,next.max*200);
+  assert.deepEqual(b.packs.map(p=>p.rank),[5,5,5,5,4]);
+  b.time=b.packs[0].ready;
   const carrier=b.spawn(ground[45],1,0,'medic');b.refresh();
   let paid=0;
-  for(const p of shares){
-    next.x=carrier.x=p.x;next.y=carrier.y=p.y;next.protection=0;
-    b.collectPack(next);assert.ok(!p.used);
+  for(const p of b.packs){
+    carrier.x=p.x;carrier.y=p.y;
     b.collectPack(carrier);b.collectPack(carrier);paid+=p.rank;
     assert.ok(p.used);assert.equal(carrier.star,paid);
     assert.equal(carrier.upgrades.length,evolutionCount(paid));
   }
-  assert.equal(carrier.star,13);assert.equal(carrier.gear,5);
-  assert.equal(next.star,11);assert.equal(b.recovered,5);
+  assert.equal(carrier.star,24);assert.equal(carrier.gear,5);
+  assert.equal(next.star,24);assert.equal(b.recovered,5);
 }
 console.log('PASS: 50,015 exact level splits. Two 20-minute clocks preserved every pack and essence puddle. No duplicate payouts.');
