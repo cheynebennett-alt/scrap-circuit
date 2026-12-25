@@ -1,4 +1,4 @@
-name: Check the v112 APK on Android
+name: Check the v113 APK on Android
 on:
   push:
     branches: [outbreak-android-v96]
@@ -16,17 +16,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/50659590221' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51732343518' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
           done
           exit 1
-      - name: Fetch this branch's v112 debug build
+      - name: Fetch this branch's v113 debug build
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 50659590221
+          run-id: 51732343518
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -51,7 +51,7 @@ jobs:
           sleep 12
           APK="$(find package -name 'app-debug.apk' | head -1)"
           adb install -t "$APK"
-          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug112/au.com.cheynebennett.outbreakprotocol.MainActivity
+          adb shell am start -W -n au.com.cheynebennett.outbreakprotocol.debug113/au.com.cheynebennett.outbreakprotocol.MainActivity
           mkdir captures
           sleep 10
           python3 - <<'PY'
@@ -159,7 +159,7 @@ jobs:
           panel(84,'07-pause')
           print('PASS. Installed offline, opened merc ranks, deployed gas, observed the opening pulse and delayed conversion, inspected the horde and paused.')
           PY
-          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug112
+          adb shell pidof au.com.cheynebennett.outbreakprotocol.debug113
           CHECK
       - name: Install and play on Android 14
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
