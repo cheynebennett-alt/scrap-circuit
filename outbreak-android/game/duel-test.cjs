@@ -1,11 +1,11 @@
-// Run all nine equal-star matchups, through normal promotion and conversion.
+// Run all sixteen equal-star matchups, through normal promotion and conversion.
 // Four maps x five distances. No radio, pickups, spawn shields or Lab upgrades.
 // Fighters begin at full HP, with varied readiness and class rolls.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP}=require('./sim.js');
 const rounds=20,stars=[0,1,4,8,20],base=326081,stage=2;
-const classes=['heavy','scout','medic'];
-const slot=[2,1,4]; // roles of merc slots in the initial squad
+const classes=['heavy','scout','medic','cqc'];
+const slot=[2,1,4,3]; // roles of merc slots in the initial squad
 const terrain=['open','hall','wall','corner'];
 const fields=terrain.map((_,k)=>new Field(Array.from({length:11},(__,y)=>Array.from({length:17},(__,x)=>{
   if(x===0||y===0||x===16||y===10)return '#';
@@ -69,7 +69,7 @@ const sample=process.argv.includes('--veterans')?[64,100,128,200]:[0,1,2,4,8,16,
 const points=[];
 for(const rank of sample){
  const results={M:0,D:0,Z:0,'?':0},grid=[];
- for(let a=0;a<3;a++)for(let c=0;c<3;c++){
+ for(let a=0;a<4;a++)for(let c=0;c<4;c++){
    let score=0;
    for(let i=0;i<rounds;i++){
      const r=duel(a,c,rank,i,true,true);results[r]++;
@@ -77,7 +77,7 @@ for(const rank of sample){
    }
    grid.push(score);
  }
- const mean=grid.reduce((sum,n)=>sum+n,0)/(9*rounds);
+ const mean=grid.reduce((sum,n)=>sum+n,0)/(16*rounds);
  console.log(rank+'★',Math.round(100*mean)+'%',results,grid.join(' '));
  points.push(mean);
  assert.equal(results['?'],0,'Every duel must resolve at '+rank+' stars');
@@ -86,4 +86,4 @@ for(const rank of sample){
 
 const score=points.reduce((a,b)=>a+b,0)/points.length;
 assert.ok(Math.abs(score-.5)<.08,'Equal rank Merc score '+score);
-console.log('PASS:',sample.length*9*rounds,'equal-level matchups with shared evolution. Merc points',(score*100).toFixed(1)+'%');
+console.log('PASS:',sample.length*16*rounds,'equal-level matchups with shared evolution. Merc points',(score*100).toFixed(1)+'%');

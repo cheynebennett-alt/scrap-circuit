@@ -28,7 +28,7 @@ function travel(b,u){
   return u.x-x;
 }
 
-assert.deepEqual(playableKinds,['heavy','scout','medic']);
+assert.deepEqual(playableKinds,['heavy','scout','medic','cqc']);
 assert.ok(speeds.scout>speeds.medic&&speeds.medic>speeds.heavy);
 for(const [kind,base] of Object.entries(speeds)){
   const {b,m,z}=arena(kind);
@@ -56,6 +56,7 @@ for(const [kind,base] of Object.entries(speeds)){
   const {b:boosted,z:veteran,m:target}=arena(kind,4,100);
   boosted.converted=7;boosted.mutate('rush');
   assert.ok(boosted.ability('frenzy'));
+  if(kind==='cqc')veteran.classCD=99; // Isolate foot speed from the long-range pull.
   veteran.frenzy=2.25;veteran.springCD=99; // Test foot speed separately from airborne travel.
   const protectedSpeed=travel(boosted,veteran);
   veteran.protection=0;
@@ -111,4 +112,4 @@ for(const snared of [false,true]){
   b.step();
   assert.ok(b.stats.pounces===1 && z.x-before>50,'Leaper can pounce');
 }
-console.log('PASS: Brutes and Witches move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and Frenzy verified.');
+console.log('PASS: Brutes, Witches and Abominations move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and Frenzy verified.');

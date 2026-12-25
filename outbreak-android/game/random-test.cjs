@@ -78,7 +78,7 @@ for(let i=1;i<=64;i++){
   for(const key of picks)firstSkills.add(key);
 }
 assert.deepEqual(firstSkills,new Set(playableKinds.flatMap(k=>mercOptions(k))));
-assert.equal(firstSkills.size,12);for(const key of firstSkills)assert.ok(specialties[key]);
+assert.equal(firstSkills.size,22);for(const key of firstSkills)assert.ok(specialties[key]);
 for(const [kind,role] of Object.entries(roles)){
   const b=new Battle();
   const m=b.mercs.find(u=>u.kind===kind&&!u.star),options=mercOptions(kind);

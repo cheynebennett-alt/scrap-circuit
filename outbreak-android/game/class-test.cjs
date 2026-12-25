@@ -1,8 +1,8 @@
 // Run with node game/class-test.cjs. Use real conversions and wave calls.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,mercHealth,hordeHealth,roles,classGenes,specialties,traits}=require('./sim.js');
-const forms={heavy:'Brute',scout:'Leaper',medic:'Witch'};
-const names={heavy:'Heavy Gunner',scout:'Scout',medic:'Medic'};
+const forms={heavy:'Brute',scout:'Leaper',medic:'Witch',cqc:'Abomination'};
+const names={heavy:'Heavy Gunner',scout:'Scout',medic:'Medic',cqc:'CQC'};
 const total=map=>Object.values(map).reduce((sum,n)=>sum+n,0);
 const events=(b,key)=>b.events.filter(e=>e.key===key);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -97,7 +97,7 @@ for(const wide of [false,true])for(let stage=0;stage<7;stage++)for(const seed of
   b.time=b.next;b.reinforcements();
   const {entries,amount,caller,arrival,bonus}=b.call;
   assert.equal(caller,officer);
-  assert.equal(amount,6+bonus);assert.equal(bonus,6); // Five recruits at 120% for rank 3.
+  assert.equal(amount,6+bonus);assert.equal(bonus,3); // 2 base x 1.6 stars x 1.2 for rank 3 = 3.84.
   assert.equal(entries.length,4);
   const counts=entries.map(e=>e.amount);
   assert.equal(counts.reduce((a,c)=>a+c,0),amount);
@@ -173,4 +173,4 @@ for(const limit of [68,70,72]){
   assert.ok(b.units.length<=72);
   if(limit===68)assert.equal(b.units.length,72,'Exactly four free slots allow a full set of entries');
 }
-console.log('PASS: three class conversions, 21 class-locked upgrades, distinct powers, cover, aura limits and four-door waves across 42 layouts.');
+console.log('PASS: four class conversions, 28 core class upgrades, distinct powers, cover, aura limits and four-door waves across 42 layouts.');

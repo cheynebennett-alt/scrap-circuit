@@ -50,12 +50,15 @@ function arena(){
 }
 {
  const {b,merc,zed,frame}=arena();
- assert.ok(!b.ability('golem',at(200)));assert.ok(!b.ability('frenzy'));
+ assert.ok(!b.ability('golem'));assert.ok(!b.ability('frenzy'));
  const z=zed(145),a=zed(255),c=zed(475),m=merc(610);
- assert.ok(!b.ability('golem',at(0,0)));
- assert.ok(b.ability('golem',at(200)));const g=b.zeds.find(z=>z.golem);
+ const open=b.f;
+ b.f=new Field(['#######','#######','###.###','#######']);z.x=168;
+ assert.ok(!b.ability('golem'));assert.equal(b.cool.golem,0);
+ b.f=open;z.x=145;
+ assert.ok(b.ability('golem'));const g=b.zeds.find(z=>z.golem);
  assert.ok(g&&g.summoned&&g.max===300);assert.equal(b.stats.golems,1);
- b.cool.golem=0;assert.ok(!b.ability('golem',at(400)));
+ b.cool.golem=0;assert.ok(!b.ability('golem'));
  for(const ally of [a,z,c])ally.hp=10;
  const raw=40,net=raw*(1-mitigation(g));b.hit(g,raw,m);
  near(g.hp,300-net);near(z.hp,10+net);near(a.hp,10+net);near(c.hp,10);
@@ -64,7 +67,7 @@ function arena(){
  b.hit(g,500,m);near(z.hp,14+net);near(a.hp,a.max);near(c.hp,10);
  near(b.stats.bloodHealing,2*net+5);
  assert.ok(g.dead&&!b.pools.length);assert.equal(m.star,rank);
- assert.ok(b.ability('golem',z));
+ assert.ok(b.ability('golem'));
  const fresh=b.zeds.find(u=>u.golem);
  assert.ok(Math.hypot(z.x-fresh.x,z.y-fresh.y)>=bodyGap(z,fresh));
  assert.equal(b.converted,3);
@@ -74,10 +77,13 @@ function arena(){
  const z=zed(168),m=merc(440);
  b.promoteZombie(z,8);while(b.offer)b.chooseEvolution(b.offer.ids[0]);
  b.f=new Field(['############','#...#......#','#...#......#','#...#......#','############']);
- assert.ok(b.ability('golem',at(260)));
+ assert.ok(b.ability('golem'));
  const g=b.zeds.find(u=>u.golem);assert.equal(g.star,8);near(g.max,300*healthFactor(8));
+ assert.ok(b.f.visible(z,g)&&Math.hypot(z.x-g.x,z.y-g.y)<40);
+ // Move the zombie across the wall but keep it within healing range.
+ z.x=262;assert.ok(!b.f.visible(g,z)&&Math.hypot(z.x-g.x,z.y-g.y)<145);
  z.hp=2;b.hit(g,40,m);near(z.hp,2);
- b.pools=[{...at(260),rank:1,ready:0,life:44}];b.zombie(g);
+ b.pools=[{...at(g.x,g.y),rank:1,ready:0,life:44}];b.zombie(g);
  assert.ok(!b.pools[0].used);assert.equal(g.star,8);
 }
 {

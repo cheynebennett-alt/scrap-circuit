@@ -12,7 +12,7 @@ class SoundTrack {
     this.beat = 0;
     this.hidden = () => typeof document !== 'undefined' && document.hidden;
     this.sync = () => this._sync();
-    const skills = { arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
+    const skills = { slash:.16, tentacle:.36, arc:.29, spring:.32, scrap:.34, medic:.5, ricochet:.26, dash:.32,
       frost:.33, cinder:.42, howl:.72, steam:.46, block:.28, shatter:.4, overcharge:.7,
       plague:.4, smash:.39, sprint:.37, rend:.34, miasma:.68, hex:1.25, entry:.85,
       signature:.44, chain:.18, mech:1.2, wreck:.6, packShot:.19, packCast:.48, mastery:.58 };
@@ -395,6 +395,16 @@ class SoundTrack {
           hiss(t,.061,.31-i*.046,3120+i*660,.94,.001,4);
           tone(t,.086,.139-i*.019,840+i*270,168+i*83,.001,3.4,2.81,1.72);
         }
+        break;
+      case 'slash':
+        hiss(0,.126,.32,3540,.85,.028,2.2);
+        tone(.037,.119,.066,1870,1110,.002,3.8);
+        hiss(.049,.08,.27,1300,.7,.004,4);
+        break;
+      case 'tentacle':
+        hiss(0,.115,.33,1450,.95,.011,1.2);
+        tone(.05,.21,.19,289,69,.014,2.7);
+        hiss(.09,.22,.29,514,.8,.044,2.4);
         break;
       case 'spring':
         hiss(0,.16,.4,612,.75,.041,1.75);

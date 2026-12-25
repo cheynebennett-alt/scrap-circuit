@@ -76,6 +76,9 @@ function bite(b,z,m){
 }
 function steps(b,n){for(let i=0;i<n;i++)b.step()}
 const second=Math.round(1/STEP);
+// At the initial 2★ offer the new card is at rank one. The next earned
+// star must improve this same card even without another choice.
+const starBonus=u=>1+.1*u.star;
 
 {
   // Later turns and promotions inherit the card at the same threshold.
@@ -139,7 +142,7 @@ const second=Math.round(1/STEP);
   assert.equal(b.offer,null);
 }
 {
-  const {b,z}=offer('bone'),barrier=.06*z.max,ratio=1-mitigation(z);
+  const {b,z}=offer('bone'),barrier=.06*starBonus(z)*z.max,ratio=1-mitigation(z);
   near(z.boneHP,barrier);
   z.protection=1;b.hit(z,500,null);near(z.boneHP,barrier);z.protection=0;
   b.hit(z,barrier/(2*ratio),null);near(z.boneHP,barrier/2);near(z.hp,z.max);
@@ -148,16 +151,16 @@ const second=Math.round(1/STEP);
   b.promoteZombie(z,1);assert.equal(b.offer.star,4);
   assert.ok(b.chooseEvolution(b.offer.ids.find(id=>id!=='bone')));
   near(z.boneHP,0);near(z.max-z.hp,8);
-  const later=turn(b,90,2);near(later.boneHP,.06*later.max);
+  const later=turn(b,90,2);near(later.boneHP,.06*starBonus(later)*later.max);
 }
 {
   // Half the first shield rank is spent. All future growth, including
   // Vitality, preserves this rather than granting free shield refreshes.
   const {b,z}=offer('bone');
-  b.hit(z,.03*z.max/(1-mitigation(z)),null);
-  stack(b,z,'bone',()=>near(z.boneHP,.06*z.max*(.5+.1*(z.evolutions.bone-1))));
+  b.hit(z,.03*starBonus(z)*z.max/(1-mitigation(z)),null);
+  stack(b,z,'bone',()=>near(z.boneHP,.06*starBonus(z)*z.max*(.5+.1*(z.evolutions.bone-1))));
   assert.equal(z.evolutions.bone,4);
-  const recruit=turn(b,120,z.star);near(recruit.boneHP,.078*recruit.max);
+  const recruit=turn(b,120,z.star);near(recruit.boneHP,.078*starBonus(recruit)*recruit.max);
 }
 {
   // Taking damage restarts the quiet period, even with rapid healing.
@@ -166,46 +169,49 @@ const second=Math.round(1/STEP);
   steps(b,second);near(z.hp,wounded);
   b.hit(z,5,null,true);const burnt=z.hp;
   steps(b,1.5*second-1);near(z.hp,burnt);
-  steps(b,1);near(z.hp,burnt+.015*z.max*STEP);
+  steps(b,1);near(z.hp,burnt+.015*starBonus(z)*z.max*STEP);
 }
 {
   const {b,z}=offer('magnet');
   const pool=(d,ready=0)=>({x:z.x-d,y:120,rank:1,ready,life:15});
-  const outside=pool(55),delayed=pool(48,1),inside=pool(53);
+  const outside=pool(66),delayed=pool(48,1),inside=pool(64);
   b.pools=[outside,delayed];b.zombie(z);
   assert.equal(b.absorbed,0);
   b.pools.push(inside);b.zombie(z);
   assert.ok(!outside.used&&!delayed.used&&inside.used);
   assert.equal(b.absorbed,1);assert.equal(z.star,3);assert.equal(b.offer,null);
-  b.pools=[pool(40)];b.zombie(z);
+  // 66 units exceeds the old 64.8 radius and fits the new 70.2 radius.
+  b.pools=[outside];b.zombie(z);
   assert.equal(b.absorbed,2);assert.equal(b.offer.star,4);
 }
 {
-  const {b,z}=offer('dread'),nearby=merc(b,166),blocked=merc(b,304),far=merc(b,64);
+  const {b,z}=offer('dread'),nearby=merc(b,64),blocked=merc(b,304),far=merc(b,50);
   const protectedMerc=merc(b,130),slow=merc(b,100);
   nearby.cd=blocked.cd=far.cd=protectedMerc.cd=0;protectedMerc.protection=1;slow.cd=1;
   const damage=z.max/(1-mitigation(z));
   b.hit(z,.48*damage,null);near(nearby.cd,0);
-  b.hit(z,.03*damage,null);near(nearby.cd,.35);near(blocked.cd,0);
+  b.hit(z,.03*damage,null);near(nearby.cd,.35*starBonus(z));near(blocked.cd,0);
   near(far.cd,0);near(protectedMerc.cd,0);near(slow.cd,1);
   // Even after healing through the threshold, a second shriek cannot fire.
   nearby.cd=0;z.hp=z.max;b.hit(z,.6*damage,null);near(nearby.cd,0);
 }
 {
-  const {b,z}=offer('gift'),ally=turn(b,160),blocked=turn(b,304),far=turn(b,64),healthy=turn(b,110);
+  const {b,z}=offer('gift'),ally=turn(b,64),blocked=turn(b,304),far=turn(b,50),healthy=turn(b,110);
   for(const u of [ally,blocked,far])u.hp=u.max*.5;
   healthy.hp=healthy.max-1;
   b.hit(z,z.max*10,null);assert.ok(z.dead);
-  near(ally.hp,.6*ally.max);near(healthy.hp,healthy.max);
+  const healed=(.5+.10*starBonus(z))*ally.max;
+  near(ally.hp,healed);near(healthy.hp,healthy.max);
   near(blocked.hp,.5*blocked.max);near(far.hp,.5*far.max);
-  b.hit(z,1,null);near(ally.hp,.6*ally.max);
+  b.hit(z,1,null);near(ally.hp,healed);
 }
 {
-  const {b,z}=offer('link'),m=merc(b,195,4),ally=turn(b,132),blocked=turn(b,304),far=turn(b,64);
+  const {b,z}=offer('link'),m=merc(b,205,4),ally=turn(b,64),blocked=turn(b,304),far=turn(b,50);
+  z.x=226; // Ally at 162, outlier at 176, reach 172.8.
   ally.hp*=.5;blocked.hp=far.hp=1;z.hp-=8;
   m.ward=1;m.blockFraction=.5;
   const before=ally.hp,loss=bite(b,z,m);
-  near(ally.hp-before,.18*loss*Math.min(1,ally.max/m.max));near(z.max-z.hp,8);
+  near(ally.hp-before,.18*starBonus(z)*loss*Math.min(1,ally.max/m.max));near(z.max-z.hp,8);
   near(blocked.hp,1);near(far.hp,1);
 }
 {
@@ -213,8 +219,9 @@ const second=Math.round(1/STEP);
   const {b,z}=offer('pack'),m=merc(b,188,8,1),ally=turn(b,304);
   const solo=bite(b,z,m); // Close, but separated by a wall.
   ally.x=80;near(bite(b,z,m),solo);
-  ally.x=120;near(bite(b,z,m),1.12*solo);
-  turn(b,150);near(bite(b,z,m),1.12*solo);
+  const empowered=(1+.12*starBonus(z))*solo;
+  ally.x=96;near(bite(b,z,m),empowered);
+  turn(b,150);near(bite(b,z,m),empowered);
 }
 {
   const {b,z}=offer('molt');merc(b,520);
@@ -222,16 +229,17 @@ const second=Math.round(1/STEP);
   near(z.burn,2);near(z.slow,2);
   z.protection=0;b.zombie(z);near(z.burn,0);near(z.slow,0);
   z.slow=15;b.zombie(z);near(z.slow,15);
-  steps(b,12*second-1);assert.ok(z.slow>0);
+  near(z.moltCD,10);
+  steps(b,10*second-1);assert.ok(z.slow>0);
   steps(b,1);near(z.slow,0);
   // A new rank changes the recharge time without losing progress.
-  steps(b,3*second);near(z.moltCD,9);
-  stack(b,z,'molt',()=>near(z.moltCD,.75*12/(1+.1*(z.evolutions.molt-1))));
+  steps(b,3*second);near(z.moltCD,7);
+  stack(b,z,'molt',()=>near(z.moltCD,.7*12/(starBonus(z)*(1+.1*(z.evolutions.molt-1)))));
   assert.equal(z.evolutions.molt,4);
 }
 {
   const {b,z}=offer('echo');z.x=200;
-  const primary=merc(b,222,10),other=merc(b,156,3),far=merc(b,108),blocked=merc(b,302);
+  const primary=merc(b,222,10),other=merc(b,125,3),far=merc(b,108),blocked=merc(b,302);
   const immune=merc(b,226,0,0,80);immune.protection=1;
   for(let i=0;i<3;i++)bite(b,z,primary);
   near(other.hp,other.max);

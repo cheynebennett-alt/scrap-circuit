@@ -13,7 +13,7 @@ function arena(){
  };
  return {b,spawn,enemy};
 }
-const [gun,scout,medic]=playableKinds;
+const [gun,scout,medic,cqc]=playableKinds;
 for(const k of [scout,medic]){
  assert.ok(stats[k][3]>stats[gun][3]&&stats[k][2]>stats[gun][2]);
  assert.ok(stats[k][4]<stats[gun][4]);
@@ -27,12 +27,12 @@ for(const rank of [0,1,2,8,16,32,50,64,100,128,200,1000]){
  assert.ok(hp('heavy')>hp('scout')&&hp('heavy')>hp('medic'));
 }
 for(const kind of playableKinds){
- const {b,spawn,enemy}=arena(),u=spawn(82,kind),z=enemy(241);
+ const {b,spawn,enemy}=arena(),u=spawn(82,kind),z=enemy(kind===cqc?119:241);
  u.cd=0;b.events=[];b.merc(u);
  assert.equal(b.stats.grenades,Number(kind===gun));
  assert.equal(z.hp,z.max-stats[kind][1]*(1-mitigation(z)));
  assert.equal(u.cd,stats[kind][2]);
- assert.equal(b.events.filter(e=>e.key===(kind===gun?'heavy':kind===scout?'sniper':'rifle')).length,1);
+ assert.equal(b.events.filter(e=>e.key===(kind===gun?'heavy':kind===scout?'sniper':kind===cqc?'slash':'rifle')).length,1);
  const count=b.grenades.length;
  b.defeatMerc(u);b.defeatMerc(u);
  assert.equal(b.grenades.length,count+Number(kind===gun));
@@ -70,13 +70,13 @@ for(const kind of playableKinds){
  b.merc(m);assert.equal(ally.hp,31);
  ally.hp=ally.max;m.medicCD=0;b.merc(m);assert.equal(m.hp,38);
 }
-for(const [rank,extra] of [[2,0],[3,2],[4,3],[10000,13]]){
+for(const [rank,extra] of [[2,0],[3,2],[4,3],[20,8],[10000,4604]]){
  const b=new Battle(0,false,{},12,true);
  const caller=b.mercs.find(u=>u.kind===medic&&!u.star);b.specRoll=()=>.41;b.promote(caller,rank);
  assert.equal(mercBackup(caller),extra);
  if(extra===0)for(const u of b.mercs)if(u!==caller&&u.kind===medic)u.incubate=1;
  b.time=b.next;b.reinforcements();assert.equal(b.call.caller,caller);
- assert.equal(b.call.amount,6+extra);b.defeatMerc(caller);b.reinforcements();
+ assert.equal(b.call.amount,Math.min(6+extra,72-b.units.length));b.defeatMerc(caller);b.reinforcements();
  assert.equal(b.call,null);assert.equal(b.jams,1);
 }
 {
@@ -84,4 +84,4 @@ for(const [rank,extra] of [[2,0],[3,2],[4,3],[10000,13]]){
  b.time=b.next;b.reinforcements();assert.ok(b.call&&!b.call.caller);
  b.time=b.call.arrival;b.reinforcements();assert.equal(b.wave,1);
 }
-console.log('PASS: Three-class weapons, firing ranges, Brute HP, frost trap, death grenade, triage, backup and interruption.');
+console.log('PASS: Four-class weapons, firing ranges, Brute HP, frost trap, death grenade, triage, backup and interruption.');

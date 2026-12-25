@@ -1,7 +1,7 @@
 const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
-  swipe:.24,tracer:.18,ascend:.72,blast:.55,
+  slash:.25,tentacle:.53,swipe:.24,tracer:.18,ascend:.72,blast:.55,
   triage:.7,frostTrap:.58,summon:.85,
   transfuse:.57,golem:.85,frenzy:.66,wither:.6,virusJump:.62,multishot:.18,
   evoPulse:.46,arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
@@ -149,7 +149,7 @@ class View{
     const shot=e.tx!==undefined;
     // Project the trail from the barrel rather than across the shooter's
     // face. The short tracer is only a cue for an instantaneous hit.
-    if(e.from!=null){
+    if(e.from!=null&&e.key!=='slash'&&e.key!=='tentacle'){
       if(e.key==='hit')e={...e,key:'swipe'};
       else if(shot&&!e.boss){
         const k=e.key,dx=e.tx-e.x,dy=e.ty-e.y,len=Math.hypot(dx,dy)||1;
@@ -204,6 +204,7 @@ class View{
     }
     if(e.key==='mech'||e.key==='wreck'||e.key==='breach'||e.key==='golem'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
+    if(e.key==='tentacle')e.life=e.max=e.duration+.16;
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
@@ -262,6 +263,48 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'slash':{
+          const d=Math.max(22,l+3),theta=-.88+2.14*Math.sqrt(a);
+          const edge=new Path2D();
+          edge.arc(0,0,d,-1.02,theta);edge.arc(0,0,d-8,theta,-1.02,true);edge.closePath();
+          const glint=g.createLinearGradient(0,-d,0,d);
+          glint.addColorStop(0,'#7898a400');glint.addColorStop(.61,'#cffcff99');glint.addColorStop(1,'#ffffff25');
+          g.fillStyle=glint;g.fill(edge);
+          g.beginPath();g.arc(0,0,d,theta-1,theta);g.strokeStyle='#ecfbff';g.lineWidth=2.2;g.stroke();
+          line(Math.cos(theta)*11,Math.sin(theta)*11,d*Math.cos(theta),d*Math.sin(theta),'#fff7dd',2.4);
+          for(let j=0;j<5;j++){
+            const h=j*.58-1.14,q=a*(20+(j%2)*15);
+            line(l+q*Math.cos(h),q*Math.sin(h),l+(q+5)*Math.cos(h),(q+5)*Math.sin(h),j%2?'#ffb470':'#fff4c9',1.7);
+          }
+          break;
+        }
+        case 'tentacle':{
+          // Follow both bodies during the pull. Retract when the link ends.
+          const victim=b.units.find(m=>m.id===e.to),source=b.units.find(m=>m.id===e.from);
+          const dx=(source?.x??e.x)-e.x,dy=(source?.y??e.y)-e.y,
+            vx=(victim?.x??e.endX)-e.x-dx,vy=(victim?.y??e.endY)-e.y-dy;
+          g.rotate(-e.direction);g.translate(dx,dy);g.rotate(Math.atan2(vy,vx));
+          const d=Math.hypot(vx,vy)*Math.min(1,(1-a)*e.max/.16);
+          if(d<4)break;
+          const bend=Math.min(d*.11,13),at=n=>bend*Math.sin(n*Math.PI)*Math.cos(n*5-a*7);
+          for(const [color,w,offset] of [['#230f18',12,1],['#853235',10,0],['#ce6551',6,-1],['#ffc698',1.6,-2.5]]){
+            let x=0,y=offset;
+            for(let j=1;j<=15;j++){
+              const n=j/15,h=1-.62*n,Y=at(n)+offset*h;
+              line(x,y,n*d,Y,color,w*h);x=n*d;y=Y;
+            }
+          }
+          for(let j=2;j<13;j+=2){
+            const n=j/15;
+            disk({x:n*d,y:at(n)+2.1},1.75-n*.65,'#f9c486','#49211c',.8);
+          }
+          for(const sign of [-1,1]){
+            g.beginPath();g.moveTo(d-5,0);g.quadraticCurveTo(d-1,sign*11,d+6,sign*4);
+            g.quadraticCurveTo(d,sign*7,d-2,0);g.fillStyle='#ead8bf';g.fill();
+            g.strokeStyle='#461e19';g.lineWidth=.8;g.stroke();
+          }
+          break;
+        }
         case 'ascend':{
           const d=r*(1-.42*(1-a)**3),c=e.color;
           g.rotate((e.school==='merc'?0:a*.9)+TAU/4);
@@ -969,6 +1012,10 @@ class View{
       label({x:p.x,y:p.y-r-22},'MECH IN '+Math.ceil(until)+'s','#ffb385',22);
     }
     for(const u of b.zeds)if(u.golem&&!u.dead){
+      this.tauntMasks??=new WeakMap();
+      const outer=witchField(u,b,this.tauntMasks,TAUNT_RADIUS);
+      g.save();g.translate(outer.x,outer.y);g.setLineDash([6,8]);g.lineDashOffset=14*t;
+      stroke(outer.path,'#ff654fb5',1.8);g.restore();
       const {x,y,path}=witchField(u,b,this.auras,145);
       g.save();g.translate(x,y);g.fillStyle='#ff345212';g.fill(path);
       g.setLineDash([12,9]);g.lineDashOffset=-12*t;stroke(path,'#ff748e9f',2.5);g.restore();
@@ -984,16 +1031,7 @@ class View{
       g.beginPath();g.arc(p.x,p.y,r,-TAU/4,TAU*(p.life/p.max-.25));g.strokeStyle='#fff2be';g.lineWidth=4;g.stroke();
     }
     let targets;
-    if(aim&&b.started&&target==='golem'){
-      const p=b.golemPoint(aim);
-      if(p){
-        g.save();g.translate(p.x,p.y);g.clip(fieldMask(p,145,f));
-        ring({x:0,y:0},145,'#ff647b');g.restore();
-        g.save();g.globalAlpha=.76;
-        drawActor(g,{...p,team:'zombie',kind:'rifle',golem:true},t,true);
-        g.restore();
-      }else ring(aim,26,GOLD);
-    }else if(aim){
+    if(aim){
       const p=b.started?b.witherTarget(aim):null;
       targets=b.started?(p?[p]:[]):b.valid(aim)?b.covers(aim,b.startRadius):[];
       const col=targets.some(u=>b.started||b.willTurn(u))?GREEN:GOLD;
@@ -1118,12 +1156,27 @@ class View{
       if(u.team==='zombie'&&b.frenzy)glow(u,36*size,'#ff512e');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
       if(!u.boss&&u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
-        const r=size*rankAmp(u.skills.shield);
+        const r=size*Math.min(2.3,abilityWeight(u,u.skills.shield));
         g.save();g.translate(u.x,u.y);g.scale(r,r);
         stroke(guardHex,'#0a274a',5);stroke(guardHex,'#73cfff',2.5);g.restore();
       }
       if(u.leap&&!reduce)drawActor(g,u,t,true,b.trueSize);
       else if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.stun>0){
+        g.save();g.translate(u.x,u.y-size*21);
+        g.scale(1,.44);g.rotate(reduce?0:7*t);
+        for(let j=0;j<3;j++){
+          g.rotate(TAU/3);g.beginPath();g.arc(0,0,10,0,1.3);
+          g.strokeStyle='#fff3ab';g.lineWidth=3;g.stroke();
+          disk({x:10,y:0},3,'#ffbd58','#603115',1);
+        }
+        g.restore();
+      }else if(u.team==='merc'&&b.tauntTarget(u)){
+        const x=u.x,y=u.y-size*24;
+        for(const [c,w] of [['#390e16',5],['#ff8d6b',2.5]]){
+          line(x-6,y-3,x,y+1,c,w);line(x+6,y-3,x,y+1,c,w);
+        }
+      }
       if(u.protection>0&&!u.boss){
         g.save();g.translate(u.x,u.y);g.rotate(u.angle||0);g.scale(size,size);
         disk({x:0,y:0},18,'#78eeff40');
@@ -1134,7 +1187,7 @@ class View{
         g.restore();
       }
       if(u.boneHP>0){
-        const r=size*21*rankAmp(evo(u,'bone'));
+        const r=size*21*Math.min(2.3,effect(u,'bone'));
         disk(u,r,null,'#1a3c50',3.5);
         g.beginPath();g.arc(u.x,u.y,r,-Math.PI/2,-Math.PI/2+TAU*clamp(u.boneHP/boneMax(u),0,1));
         g.strokeStyle='#9eeaff';g.lineWidth=2.6;g.stroke();
@@ -1151,7 +1204,7 @@ class View{
       }
       if(u.toxin&&!u.incubate)for(let j=0;j<3;j++){
         const rise=reduce?.5:(t*1.2+j/3)%1;
-        const amp=u.toxin.owner?rankAmp(evo(u.toxin.owner,'venom')):1;
+        const amp=u.toxin.owner?Math.min(2.3,effect(u.toxin.owner,'venom')):1;
         disk({x:u.x+(j-1)*8*amp,y:u.y-size*(7+rise*13)},3.3*amp,'#a2ff41','#27402b',1.3);
       }
       if(u.slow>0)disk(u,20*size,'#81edff55',ICE,3);

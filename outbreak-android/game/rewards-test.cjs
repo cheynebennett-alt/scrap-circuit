@@ -30,7 +30,9 @@ const killMessages=b=>b.events.filter(e=>e.key==='promote'&&e.msg.startsWith('KI
   b.events=[];m.hp-=17;m.cd=.7;
   z.protection=1;b.hit(z,z.max*201,m);rewards(m,0,3);
   z.protection=0;b.hit(z,1,helper);
-  b.hit(z,z.max*201,m);b.hit(z,z.max*201,helper);
+  // Use a periodic finishing hit to isolate promotion. Direct damage now
+  // triggers the veteran's Spiked hide even at the far end of this lane.
+  b.hit(z,z.max*201,m,true);b.hit(z,z.max*201,helper);
   rewards(m,1,256);rewards(helper,0);
   assert.deepEqual(killMessages(b),['KILL +253★']);
   assert.equal(m.max,trainedHealth(m.kind,256));

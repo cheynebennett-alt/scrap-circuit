@@ -80,10 +80,10 @@ for(const gun of Object.keys(packWeapons)){
   const {b,m,foe}=arena(['ricochet']);
   b.specRoll=()=>.2;b.promote(m,1);assert.equal(m.skills.pierce,1);
   const first=foe(200),next=foe(260);b.merc(m);
-  assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*(.55+.4));
+  assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*(.55*1.2+.4));
   b.merc(m);assert.equal(b.stats.ricochets,1);
   m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,2);
-  close(lost(next),lost(first)*(.55+.4));
+  close(lost(next),lost(first)*(.55*1.2+.4));
 }
 // An independently earned rank perk can extend a normal shot without ammo.
 for(const perk of ['multishot','penetration','ricochet']){
@@ -94,8 +94,18 @@ for(const perk of ['multishot','penetration','ricochet']){
   assert.deepEqual(m.upgrades,[perk]);assert.deepEqual(m.ammo,{});
   const front=foe(202),back=foe(245),extra=foe(315);
   b.merc(m);
-  close(lost(back),lost(front)*(perk==='penetration'?.5:.4));close(lost(extra),0);
+  close(lost(back),lost(front)*1.1*(perk==='penetration'?.5:.4));close(lost(extra),0);
   assert.equal(b.events.filter(e=>e.key===perk).length,1);
+  // The perk was acquired at 1★. Promote through a different skill at 2★,
+  // then reach 3★ with no additional roll. The perk itself stays at rank 1.
+  b.specRoll=()=>(opts.indexOf('dash')+.5)/opts.length;
+  for(const star of [2,3]){
+    b.promote(m,1);m.cd=0;
+    assert.equal(m.skills[perk],1);
+    const f=front.hp,r=back.hp;
+    b.merc(m);
+    close(r-back.hp,(f-front.hp)*(1+star/10)*(perk==='penetration'?.5:.4));
+  }
 }
 // Both cannons fire at wave strength. Nearby gold ammo stays available to a merc.
 for(const ammo of ['penetration','ricochet']){

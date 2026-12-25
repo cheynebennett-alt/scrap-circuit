@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug128` | 0.128-debug · 128 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.128 · 128 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug129` | 0.129-debug · 129 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.129 · 129 | Unsigned unless a private upload key is supplied |
 
-The v128 preview has its own package and saves so v96 through v127 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v129 preview has its own package and saves so v96 through v128 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Classes and movement
 
@@ -16,12 +16,15 @@ The v128 preview has its own package and saves so v96 through v127 can remain in
 | Heavy Gunner | Heavy armour, machine gun, incendiary grenades and a final grenade on death | Brute | High armour and HP, slow movement, slam and toxic gas on death |
 | Scout | Fast movement, long-range sniper rifle and frost traps | Leaper | Fast bites and movement, sprint, leap over terrain and units |
 | Medic | First aid, group healing and reinforcement calls | Witch | Summons Thralls and turns dropped essence into necrotic pools |
+| CQC | Closes to sword range, parries and lunges | Abomination | Pulls a visible Merc toward its body with a tentacle and stuns the victim |
 
 Ground units block one another. Reinforcements and freshly turned zombies can pass through enemies for the three seconds of their entry shield. Allies and terrain stay solid. Opponents separate when the shield ends. Normal combatants have a radius of 14. Siege Mechs and Blood Golems use 19. Large artwork can extend beyond those limits. Leapers reserve a legal landing point beside their target and jump across the intervening space. Snares prevent takeoff. Ranks never change the footprint size.
 
 The Gunner drops a grenade with a 1.6-second fuse when incubation begins. A grenade that was already in flight still explodes. A Brute releases gas on death, with 74 base radius, 2.6 seconds of duration and 4 damage per pulse before armour. Each star adds 10% of the base to all three values. Death cloud upgrades amplify the Brute’s own gas.
 
-Scouts fire at up to 354 units and leave frost traps when retreating. A trap arms after 0.4 seconds. When a zombie steps on it, the burst damages nearby zombies in sight, slows them and interrupts sprints.
+Scouts try to keep the longest clear firing lane they can. They retreat during reloads, avoid hazards and leave frost traps. Their base rifle range is 354 units. Deadeye extends it. A trap arms after 0.4 seconds. When a zombie steps on it, the burst damages nearby zombies in sight, slows them and interrupts sprints.
+
+A hooked Merc stops at walls and other bodies. After the stun ends, the Merc gets three seconds of immunity to another pull. Siege Mechs cannot be pulled.
 
 Medics prioritise a wounded ally, can use first aid on themselves below 60% health once between ally treatments and have a separate area heal for groups. Defeating the designated Medic during a three-second call cancels that wave. When no Medic is available, automatic radio calls keep reinforcements coming.
 
@@ -37,31 +40,40 @@ Each offer includes one card from each school. Mix schools freely or specialise.
 
 | School | Opening choice | Other upgrades | Appearance |
 | --- | --- | --- | --- |
-| Blood | Leeching fangs | Iron hide, Rapid healing, Blood feast, Vitality, Bone shield, Last gift, Blood link | Scarlet horns and fangs |
-| Unholy | Death cloud | Death blast, Toxic bite, Essence pull, Dread shriek, Class evolution, Shed skin | Acid sacs and vents |
-| Frost | Run speed | Razor fangs, Feeding frenzy, Long claws, Spiked hide, Grave echo, Pack tactics, Icy grip | Ice claws and crystalline spikes |
+| Blood | Leeching fangs | Iron hide, Rapid healing, Blood feast, Vitality, Bone shield, Last gift, Blood link, Rupture, Strangle | Scarlet horns and fangs |
+| Unholy | Death cloud | Death blast, Toxic bite, Essence pull, Dread shriek, Class evolution, Shed skin, Soul harvest | Acid sacs and vents |
+| Frost | Run speed | Razor fangs, Feeding frenzy, Long claws, Spiked hide, Grave echo, Pack tactics, Icy grip, Icefall | Ice claws and crystalline spikes |
 
 The preview shows the next change to the leader’s appearance. Every form keeps its own silhouette. Earlier choices remain visible on mixed builds and lower-level zombies show only the features they have earned.
 
 Every card compares the current and upgraded values for the leading zombie at its actual star level. Other zombies use their own class and stars. Death cloud shows damage per tick, radius and duration. Iron hide shows its bonus and the resulting armour, including the 99% cap. An older, lower-level choice can still help new recruits even if the leader has reached the cap.
 
-There are 23 powers across the three schools. Toxic bite refreshes a three-second poison. Bone shield grants the difference in shield HP on a repeat, so spent HP stays spent. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. At rank 1, Blood link heals one wounded ally for 18% of the fraction of health lost to a bite, capped at 18% of the damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
+There are 27 powers across the three schools. Toxic bite refreshes a three-second poison. Bone shield grants the difference in shield HP on a repeat, so spent HP stays spent. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. At rank 1, Blood link heals one wounded ally for 18% of the fraction of health lost to a bite, capped at 18% of the damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
 
-## Ability ranks
+## Ability growth
 
-A first pick or roll unlocks an ability at 100%. Repeating the same ability adds 10% of its original strength and size. Rank 2 gives 110%, rank 3 gives 120% and rank 4 gives 130%. Star growth applies separately. Single unlocks, rank limits, the 99% armour cap and cover still apply. Passives scale their own bonus. Skills with an area, reach or shot width scale those dimensions as well. The upgrade screen compares current and next values. Inspect a fighter to see its current abilities.
+Every star increases the potency and size of every unlocked ability by 10% of its base. This works on both teams and includes levels between choices. Each unit uses its own star count. A repeat selection also adds a separate 10% of base per extra rank. The full multiplier is `(1 + stars / 10) × (1 + (rank − 1) / 10)`.
 
-At equal stars, rank 2 Leeching fangs drains 11% of HP taken. Rank 2 Grave echo deals 8.8 base damage across a radius of 92.4. Rank 2 Ricochet bounces for 44% of the shot over 110% of its original reach before any Mech gear. Repeats that modify the same grenade or heal add their improvements together. A Squad leader saves fractional reinforcement credit across completed calls.
+For example, a first-rank Grave echo at 5★ does 12 damage over a radius of 126. At 6★ it does 12.8 damage over a radius of 134.4, even though there is no choice at 6★. The same change takes a first-rank Ricochet from 60% of the shot over 135 units to 64% over 144 units. Total armour is capped at 99%. Walls still block effects. Projectiles and lingering fields keep the stats they had at release.
 
-The arenas have animated turbines, service lights and vents. Class gear moves during attacks and travel. Shot trails, shield effects and milestone flashes identify combat powers. Reduced motion limits decorative movement.
+A class card can appear when the zombie leading the choice belongs to that form. Once chosen, the card applies to every matching zombie that reaches its milestone. Other forms keep their normal powers. The first choice always offers Leeching fangs, Death cloud and Run speed.
 
-Most abilities have four ranks. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
+| Merc | New random ability | Zombie | New selectable ability |
+| --- | --- | --- | --- |
+| Heavy Gunner | Suppressive fire slows groups | Brute | Rupture widens the slam and hits its primary victim |
+| Scout | Pinning shot stops sprints and slows nearby targets | Leaper | Icefall damages and slows Mercs on landing |
+| Medic | Rescue beacon heals nearby wounded allies | Witch | Soul harvest heals allies when an essence pool is converted |
+| CQC | Blade guard counters clustered attackers | Abomination | Strangle adds pull reach and stun time |
+
+The new models have layered armour plates, textured skin, jointed weapon arms and moving tentacles. The sword arc and retracting hook track attacks. An amber ring marks stunned Mercs. The Golem’s outer dashed line marks the taunt area and its inner line marks healing range. A red chevron identifies each taunted Merc. Reduced motion limits decorative movement.
+
+Passive regeneration restarts after 1.5 seconds without HP damage. Immediate healing from kills and bites still works during combat.
 
 Open Horde → Shared upgrades to review each locked milestone. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
 
 ## Horde commands
 
-- **Blood Golem** summons a single guardian on clear floor at the leading zombie’s rank. When it loses health, each wounded zombie within 145 units and in sight recovers that much HP, up to full health. Armour and overkill reduce the amount available. The Golem gives no stars or essence. The cooldown lasts 22 seconds.
+- **Blood Golem** takes one tap. It spawns a guardian beside the highest-level living zombie at the same level, favouring the side facing incoming fire. Active Mercs and Siege Mechs within 180 units with a clear view focus on it. A blocked summon does not spend the cooldown. When it loses health, each wounded zombie within 145 units and in sight recovers that much HP, up to full health. Armour and overkill reduce the amount available. The Golem gives no stars or essence. The cooldown lasts 22 seconds.
 - **Frenzy** raises movement and bite speed by 60% for four seconds across the horde. The base cooldown lasts 15 seconds.
 - **Wither** targets one eligible Merc. The first dose deals 100% of maximum HP over five seconds, bypassing armour. Promotions and healing cannot save the first host. If the host dies during the infection, the nearest eligible Merc gets a fresh five-second dose at 80% of the previous strength. The first jumps deal 80%, 64% and 51.2% of the new host’s maximum HP. A survivor ends the chain. The base cooldown lasts 22 seconds.
 
@@ -69,11 +81,11 @@ Open Horde → Shared upgrades to review each locked milestone. The menu shows t
 
 A Merc earns the fallen zombie’s current level on a kill, with a minimum of one star. Thralls and Blood Golems award no kill stars. A zombie or Siege Mech earns one star for its own kills. Every Merc drop awards exactly one star, even if the Merc had collected Mech gear. Essence grants one star.
 
-Each Merc automatically rolls one upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling thereafter. A single large gain grants a roll for every milestone crossed. Each roll selects one of three class specialities or ricochet, penetration or multishot. Each Merc builds an individual loadout. When a Merc turns it keeps its level and switches to the zombie form’s abilities.
+Each Merc automatically rolls one upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling thereafter. A single large gain grants a roll for every milestone crossed. Ranged Mercs roll four class specialities or Ricochet, Penetration or Multishot. CQC Mercs roll Parry, Honed edge, Lunge, Sweeping cut, Skewer, Double cut or Blade guard. Each Merc builds an individual loadout. When a Merc turns it keeps its level and switches to the zombie form’s abilities.
 
 Heavy Gunners and Brutes start at 14% base mitigation. Other fighters start at 5%. Each star adds 10% of the default value up to 99% total mitigation. The opening infection and Wither bypass armour. Damage and attack rate grow with stars, while health accounts for their combined effect. To balance the less frequent upgrades, Merc primary weapons gain up to 6.5% extra damage by 3★.
 
-## Lockdown in v128
+## Lockdown in v129
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 

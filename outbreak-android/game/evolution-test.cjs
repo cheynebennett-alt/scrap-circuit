@@ -50,7 +50,7 @@ for (let i=0;i<48;i++) {
   seenBonus.add(a.bonus);
 }
 assert.deepEqual(seen,new Set(playableKinds.flatMap(k=>roles[k].mutations)));
-assert.equal(seen.size,6);
+assert.equal(seen.size,8);
 for(const key of seen)assert.ok(traits[key]);
 assert.deepEqual(first,new Set(roles.heavy.mutations),'The first Brute varies within its own pool');
 assert.equal(seenBonus.size,bonuses.length);
@@ -207,4 +207,4 @@ function pair(trait,distance) {
   assert.ok(prey.hp>0 && prey.hp<prey.max && !prey.incubate && z.cd>0);
   checkZombie(z);
 }
-console.log('PASS: six class mutations, six horde bonuses, 48 replayed seeds, uncapped promotions, one-star loot and combat above 10,000 stars.');
+console.log('PASS: eight class mutations, six horde bonuses, 48 replayed seeds, uncapped promotions, one-star loot and combat above 10,000 stars.');

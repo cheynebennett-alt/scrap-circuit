@@ -1,7 +1,7 @@
 // Run with node game/signature-test.cjs. Exercise real promotions and conversions.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,signatures,signatureCooldown,roles}=require('./sim.js');
-const slots={heavy:2,scout:1,medic:4};
+const slots={heavy:2,scout:1,medic:4,cqc:3};
 const sides=['merc','zombie'];
 const events=(b,key)=>b.events.filter(e=>e.key===key);
 function convert(b,u){
@@ -43,6 +43,11 @@ function checkImpact({b,u,allies,enemies},elite){
     case 'rifle':
       if(merc)assert.equal(allies.filter(a=>a.cd===Math.max(0,1-(elite ? .7:.4)*scale)).length,count);
       else assert.equal(allies.filter(a=>!a.slow && a.frenzy===(elite?2.5:1.5)*scale).length,count);
+      break;
+    case 'cqc':
+      assert.equal(hurt.length,count);
+      if(merc||elite)assert.ok(hurt.every(a=>a.slow>0));
+      if(!merc)assert.ok(hurt.every(a=>a.cd>0));
       break;
     case 'heavy':
       if(merc)assert.equal(allies.filter(a=>a.ward===3*scale && a.blockFraction===Math.min(.99,(elite ? .55 : .4)*scale)).length,count);
@@ -183,4 +188,4 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
   assert.equal(b.bestChain,6);
   assert.equal(b.chainDNA,2);
 }
-console.log('PASS: six class signatures, standard and elite tiers, shields, solo duels, cooldowns and conversion chains.');
+console.log('PASS: eight class signatures, standard and elite tiers, shields, solo duels, cooldowns and conversion chains.');

@@ -124,3 +124,7 @@ require('./incendiary-test.cjs');
 require('./choice-test.cjs');
 require('./powers-test.cjs');
 require('./rank-test.cjs');
+
+require('./cqc-test.cjs');
+require('./ai-test.cjs');
+require('./field-test.cjs');

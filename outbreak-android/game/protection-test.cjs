@@ -56,6 +56,9 @@ function turn(b,u){
   assert.ok(arrivals.every(u=>!u.entry&&u.protection>0&&u.hp===u.max));
   b.hurtMerc(m,1e6);
   assert.ok(!m.incubate && !target.chill && target.slow<=0);
+  // Freeze triage for a tick so the roster's nearby Medic cannot erase
+  // the very pulse being measured on the expiration frame.
+  for(const a of b.mercs)if(a.kind==='medic')a.medicCD=a.triageCD=a.fieldCD=1;
   b.step();
   assert.ok(arrivals.every(u=>u.protection===0));
   assert.equal(target.hp,target.max-5*(1-mitigation(target)),'Only the gas pulse at expiry applies');

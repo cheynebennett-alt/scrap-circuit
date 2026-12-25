@@ -1,7 +1,7 @@
-// V128. Hold unit stars constant while changing a single ability rank.
-// Test real impacts at the new boundary as well as the displayed base stats.
+// V129. Test earned stars and repeated card ranks as independent axes.
+// Include non-milestone stars so a rank-only implementation cannot pass.
 const assert=require('node:assert/strict');
-const {Battle,Field,rankWeight,rankAmp,grenadeStats,deathCloudStats,mitigation,mercOptions,
+const {Battle,Field,rankWeight,rankAmp,grenadeStats,deathCloudStats,mitigation,mercOptions,swordStats,tentacleStats,
   triageRadius,aidReach,mercRange,dashReach,backupPower,boneMax,pullRadius,moltTime,travelSpeed}=require('./sim.js');
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' should equal '+b);
 function lane(){
@@ -17,32 +17,47 @@ function lane(){
  return {b,unit};
 }
 near(rankWeight(0),0);
+near(pullRadius(0,200),30);
 for(const [rank,amp] of [[1,1],[2,1.1],[3,1.2],[4,1.3],[8,1.7]]){
  near(rankWeight(rank),amp);near(rankAmp(rank),amp);
- near(pullRadius(rank),54*amp);near(12/moltTime(rank),amp);
- const z={kind:'scout',star:4,max:500,evolutions:{bone:rank,speed:rank}};
- near(boneMax(z),30*amp);near(travelSpeed(z),96*(1+.12*amp));
- for(const kind of ['heavy','scout','medic']){
-   const cloud=deathCloudStats({kind,star:4,evolutions:{cloud:rank}});
-   const base=deathCloudStats({kind,star:4,evolutions:{cloud:1}});
-   for(const prop of ['life','damage','radius'])near(cloud[prop],base[prop]*amp);
- }
- for(const k of ['fuse','shrapnel']){
-   const value=n=>grenadeStats({kind:'heavy',star:200,skills:{[k]:n}});
-   for(const prop of ['damage','radius'])near(value(rank)[prop],value(1)[prop]*amp);
- }
- for(const k of ['medic','stimulant','command','focus','dash']){
-   const unit=n=>({kind:k==='focus'||k==='dash'?'scout':'medic',star:8,skills:{[k]:n}});
-   for(const measure of ({medic:[triageRadius,aidReach],stimulant:[triageRadius,aidReach],command:[backupPower],focus:[mercRange],dash:[dashReach]})[k])
-     near(measure(unit(rank)),measure(unit(1))*amp);
+ for(const star of [0,1,2,3,4,5,8,17,128,200]){
+   const scale=1+star*.1,combined=amp*scale;
+   near(pullRadius(rank,star),54*combined);near(12/moltTime(rank,star),combined);
+   const z={kind:'scout',star,max:500,evolutions:{bone:rank,speed:rank}};
+   near(boneMax(z),30*combined);near(travelSpeed(z),96*(1+.12*combined));
+   for(const kind of ['heavy','scout','medic','cqc']){
+     const cloud=deathCloudStats({kind,star,evolutions:{cloud:rank}});
+     const base=deathCloudStats({kind,star:0,evolutions:{cloud:1}});
+     for(const prop of ['life','damage','radius'])near(cloud[prop],base[prop]*combined);
+   }
+   for(const key of ['fuse','shrapnel']){
+     const grenade=grenadeStats({kind:'heavy',star,skills:{[key]:rank}});
+     const base=grenadeStats({kind:'heavy',star:0,skills:{[key]:1}});
+     for(const prop of ['damage','radius'])near(grenade[prop],base[prop]*combined);
+     near(grenade.burnDamage,3*scale);near(grenade.burnDuration,3*scale);
+   }
+   for(const key of ['medic','stimulant','focus','dash']){
+     const unit=(star,n)=>({kind:key==='focus'||key==='dash'?'scout':'medic',star,skills:{[key]:n}});
+     for(const measure of ({medic:[triageRadius,aidReach],stimulant:[triageRadius,aidReach],focus:[mercRange],dash:[dashReach]})[key])
+       near(measure(unit(star,rank)),measure(unit(0,1))*combined);
+   }
+   near(backupPower({kind:'medic',star,skills:{command:rank}}),star<3?0:2*combined);
+   const sword=swordStats({star,skills:{edge:rank,lunge:rank}});
+   const basic=swordStats({star:0,skills:{}});
+   near(sword.damage,basic.damage*scale+4*combined);
+   near(sword.lunge,55*combined);near(sword.rate,basic.rate/scale);
+   const hook=tentacleStats({star,traits:{},genes:{},evolutions:{strangle:rank}});
+   near(hook.range,166*scale+28*combined);near(hook.stun,.68*scale+.35*combined);
+   near(hook.cooldown,7/scale);
  }
  // Real secondary hits. The last zombie stands one unit inside the
  // upgraded reach. Each skill uses its own rank and a single impact.
- for(const [key,base,range] of [['ricochet',.4,90],['penetration',.5,110],['multishot',.4,354],['pierce',.55,105]]){
+ for(const star of [0,2,3,4])for(const [key,base,range] of [['ricochet',.4,90],['penetration',.5,110],['multishot',.4,354],['pierce',.55,105]]){
    const {b,unit}=lane(),s=unit('scout',96),a=unit('scout',208,true);
-   const c=unit('scout',(key==='multishot'?s.x:a.x)+range*amp-1,true);
-   s.skills[key]=rank;b.merc(s);
-   near(c.max-c.hp,(a.max-a.hp)*base*amp);assert.ok(c.hp<c.max);
+   const combined=amp*(1+star*.1);
+   const c=unit('scout',(key==='multishot'?s.x:a.x)+range*combined-1,true);
+   b.promote(s,star);s.skills={[key]:rank};b.merc(s);
+   near(c.max-c.hp,(a.max-a.hp)*base*combined);assert.ok(c.hp<c.max);
    c.x+=2;const hp=c.hp;s.cd=0;b.merc(s);near(c.hp,hp);
  }
 }
@@ -61,12 +76,15 @@ for(const [rank,amp] of [[1,1],[2,1.1],[3,1.2],[4,1.3],[8,1.7]]){
 {
  const b=new Battle(0,false,{},83),m=b.mercs.find(u=>u.kind==='medic'&&!u.star);
  b.units=[m];b.refresh();b.specRoll=()=>.41;b.promote(m,3);assert.equal(m.skills.command,2);
+ // Two picks at three stars give 2 × 1.1 × 1.3 = 2.86 troops per call.
  let extras=0;
  for(let i=0;i<5;i++){
    b.time=b.next=i*25;b.reinforcements();extras+=b.call.bonus;
+   assert.equal(extras,Math.floor(2.86*(i+1)));
    b.time=b.call.arrival;b.reinforcements();b.units=[m];b.refresh();
+   near(m.backupCredit,2.86*(i+1)-extras);
  }
- assert.equal(extras,11);
+ assert.equal(extras,14);
 }
 {
  const {b,unit}=lane(),m=unit('scout',96),keys=mercOptions('scout');
@@ -74,4 +92,4 @@ for(const [rank,amp] of [[1,1],[2,1.1],[3,1.2],[4,1.3],[8,1.7]]){
  b.promote(m,1);m.dashCD=3/1.1;b.promote(m,1);near(m.dashCD,3/1.2/1.1);
  b.promote(m,1);assert.equal(m.skills.dash,2);near(m.dashCD,3/1.3/1.1);
 }
-console.log('PASS: linear rank potency and area, cloud duration, shot boundaries, timed upgrades, Medic radius and fractional calls.');
+console.log('PASS: per-star potency and area, repeat ranks, cloud duration, shot boundaries, sword, tentacle, timers, Medic radius and fractional calls.');

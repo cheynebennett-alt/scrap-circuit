@@ -98,4 +98,4 @@ for(const n of [0,1,3,5,6,20,200,1000]){
   b.combatRoll=()=>.5;b.merc(m);
   close(z.max-z.hp,stats.scout[1]*(1+n/10)*(1-mitigation(z)));
 }
-console.log('PASS: HP compensates for damage and rate, 18 close veteran fights, nine recruit matchups, fire and grenades.');
+console.log('PASS: HP compensates for damage and rate, 32 close veteran fights, 16 recruit matchups, fire and grenades.');
