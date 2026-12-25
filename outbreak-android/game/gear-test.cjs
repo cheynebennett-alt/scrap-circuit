@@ -21,8 +21,9 @@ function enemy(b,x,y=120){
 }
 function give(b,u,weapon,ability,rank=1){
   const p={...at(u.x,u.y),ready:0,rank,weapon,ability,life:40};
+  const before=u.star;
   b.packs.push(p);b.collectPack(u);assert.equal(p.used,true);
-  b.collectPack(u);
+  b.collectPack(u);assert.equal(u.star,before+1);
 }
 // Randomness comes from an isolated stream. Inspecting the pack and picking
 // it up must not change either item, or advance class or combat randomness.
@@ -47,7 +48,7 @@ function give(b,u,weapon,ability,rank=1){
 for(const weapon of weapons)for(const ability of powers){
   const b=court(),m=b.spawn(at(180),0),ally=b.spawn(at(144,142),0);
   const z=enemy(b,242),z2=enemy(b,268);
-  b.refresh();b.packs=[];give(b,m,weapon,ability,7);
+  b.refresh();b.packs=[];b.promote(m,6);give(b,m,weapon,ability,7);
   assert.equal(m.star,7);assert.equal(m.gear,1);
   m.hp-=50;m.cd=0;ally.cd=12;ally.signatureCD=11;
   b.events=[];b.step();
@@ -106,7 +107,7 @@ for(const weapon of weapons)for(const ability of powers){
     assert.ok(p.used);
     expectedWeapons[p.weapon]++;expectedAbilities[p.ability]++;
   }
-  assert.equal(m.star,11);assert.equal(m.gear,11);
+  assert.equal(m.star,5);assert.equal(m.gear,11);
   assert.deepEqual(m.weapons,expectedWeapons);
   assert.deepEqual(m.abilities,expectedAbilities);
   Object.assign(m,centre);

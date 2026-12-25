@@ -52,7 +52,7 @@ function turn(b,u){
   b.packs.push({x:m.x,y:m.y,life:10,ready:0,rank:3});
   b.cloud(target,18,4,true,1);
   ticks(b,89);
-  assert.equal(m.gear,1);assert.equal(m.star,3);
+  assert.equal(m.gear,1);assert.equal(m.star,1);
   assert.ok(arrivals.every(u=>!u.entry&&u.protection>0&&u.hp===u.max));
   b.hurtMerc(m,1e6);
   assert.ok(!m.incubate && !target.chill && target.slow<=0);
@@ -68,8 +68,12 @@ function turn(b,u){
   ticks(b,35);
   assert.equal(b.absorbed,0,'The Walker is still outside pickup range');
   ticks(b,10);
-  assert.ok(z.x>130 && b.absorbed===1 && z.star===2 && z.protection>0);
+  assert.ok(z.x>130 && b.absorbed===1 && z.star===1 && z.protection>0);
   assert.equal(z.hp,z.max);
+  assert.equal(Object.values(z.genes).reduce((a,n)=>a+n,0),1);
+  b.pools.push({...at(z.x),life:10,ready:0,rank:200});
+  ticks(b,1);
+  assert.ok(b.absorbed===2 && z.star===2 && z.protection>0);
   assert.equal(Object.values(z.genes).reduce((a,n)=>a+n,0),2);
   z.traits={scrap:1,cinder:1};
   b.hit(z,1e6,m);b.ignite(z,m);

@@ -31,16 +31,17 @@ for(const arriving of [false,true]){
   assert.ok(!b.events.some(e=>e.key==='rifle'));
   if(arriving)assert.ok(m.protection>0);
 }
-// A carrier still leaves all its stars. A survivor waits through incubation
-// and can recover the pack after the turn.
+// Recover a veteran's equipment after incubation. Even a 200-star carrier
+// leaves only one star for the next survivor.
 {
   const b=arena(),ally=b.spawn(at(280),0);
   const share=b.rollPack({...at(280),ready:0,life:44,rank:200,mechPack:true});
-  b.packs=[share];b.collectPack(ally);assert.equal(ally.star,200);
+  b.packs=[share];b.collectPack(ally);assert.equal(ally.star,1);
+  b.promote(ally,199);assert.equal(ally.star,200);
   b.packs=[];
   const m=b.spawn(at(260),0);b.promote(m,3);
   b.hurtMerc(ally,101*ally.max);b.refresh();
-  const p=b.packs[0];assert.ok(p.mechPack&&p.rank===200);
+  const p=b.packs[0];assert.ok(p.mechPack&&p.rank===1);
   for(let n=1;n<Math.round(5/STEP);n++){
     b.step();
     assert.ok(!p.used&&m.loot!==p&&ally.incubate>0);
@@ -54,7 +55,7 @@ for(const arriving of [false,true]){
   b.step();
   assert.equal(ally.team,'zombie');assert.equal(ally.protection,3);
   for(let i=0;i<89&&!p.used;i++)b.step();
-  assert.ok(p.used&&ally.protection>0);assert.equal(m.star,203);
+  assert.ok(p.used&&ally.protection>0);assert.equal(m.star,4);
   assert.equal(m.gear,1);
 }
 // A hacked trap starts incubation after the frame's roster refresh.

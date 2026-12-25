@@ -75,17 +75,19 @@ for(const leech of [false,true]){
   for(let i=1;i<=2;i++){
     const z=convert(b);z.protection=0;
     b.hit(z,1e6,m);
-    assert.equal(m.star,Math.floor(i/2));
+    assert.equal(m.star,i);assert.equal(m.kills,i);
+    b.hit(z,1e6,m);
+    assert.equal(m.star,i,'No credit for hitting a corpse');
   }
-  close(m.max,base*healthFactor(1),'Health after two kills');
+  close(m.max,base*healthFactor(2),'Health after two kills');
   close(m.hp,m.max-35*.95,'Wound after two kills');
   pickup(b,m,4);
-  assert.equal(m.star,5);
-  close(m.max,base*healthFactor(5),'Four-star pack');
+  assert.equal(m.star,3);
+  close(m.max,base*healthFactor(3),'One star from a veteran pack');
   close(m.hp,m.max-35*.95,'Wound after a pack');
   const hp=m.hp;
   b.hit(m,20,null);
-  close(hp-m.hp,20*(1-rankResistance(5)),'Resistance after a pack');
+  close(hp-m.hp,20*(1-rankResistance(3)),'Resistance after a pack');
 }
 
 // Inherited stars replace the merc's old durability. Essence must use the
@@ -95,6 +97,7 @@ for(const leech of [false,true]){
   close(z.max,hordeHealth(z.kind,3,3),'Inherited HP and horde armour');
   b.hit(z,1e6,null);
   assert.equal(z.hp,z.max);
+  b.promoteZombie(z,2);
   pickup(b,z,3);
   assert.equal(z.star,6);
   assert.equal(z.protection,3);
@@ -136,7 +139,7 @@ for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
   b.step();
   assert.equal(m.hp,0);
   assert.equal(m.incubate,5);
-  assert.equal(b.packs.length,1);
+  assert.equal(b.packs.length,1);assert.equal(b.packs[0].rank,1);
   assert.equal(b.stats.blocks,0);
 }
 

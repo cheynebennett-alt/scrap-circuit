@@ -6,10 +6,9 @@ const pos=({x,y})=>({x,y});
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' expected '+b);
 function checkScatter(b,boss){
   const drops=b.packs.filter(p=>p.mechPack);
-  const count=Math.min(boss.star,5),base=Math.floor(boss.star/count);
+  const count=5;
   assert.equal(drops.length,count);
-  assert.deepEqual(drops.map(p=>p.rank),Array.from({length:count},(_,i)=>base+Number(i<boss.star%count)));
-  assert.equal(drops.reduce((sum,p)=>sum+p.rank,0),boss.star);
+  assert.deepEqual(drops.map(p=>p.rank),[1,1,1,1,1]);
   close(drops.reduce((sum,p)=>sum+p.inherited.gear,0),boss.gear);
   const costs=b.f.field(b.f.cell(boss));
   const cells=new Set();
@@ -51,13 +50,15 @@ function wreck(roll){
   const original=b.rollPack({...at(560),rank:4,life:44,ready:100});
   b.packs.push(original);
   const boss=b.spawnMech();boss.protection=0;
-  assert.equal(boss.star,9);assert.equal(boss.gear,1);
+  assert.equal(boss.star,6);assert.equal(boss.gear,1);
   for(const x of [288,480]){
     const victim=walker(b,at(x));
+    const before=boss.star;
     b.hit(victim,victim.max*101,boss);
-    assert.ok(victim.dead);
+    assert.ok(victim.dead);assert.equal(boss.star,before+1);
+    b.hit(victim,victim.max*101,boss);assert.equal(boss.star,before+1);
   }
-  assert.equal(boss.kills,2);assert.equal(boss.star,10);
+  assert.equal(boss.kills,2);assert.equal(boss.star,8);
   const prior=b.pools.slice();
   assert.equal(prior.length,2);
   if(roll!==undefined)b.gearRoll=()=>roll;
@@ -104,7 +105,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   }
   b.pools=[essence];Object.assign(z,at(288));b.zombie(z);
   assert.ok(essence.used);assert.equal(b.absorbed,1);
-  assert.equal(z.star,before+essence.rank);
+  assert.equal(essence.rank,1);assert.equal(z.star,before+1);
   assert.ok(!p.used);assert.equal(z.gear,0);
 }
 {
@@ -112,7 +113,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const ordinary=b.rollPack({...at(-310),rank:6,ready:p.ready+10,life:44});
   b.packs.push(ordinary);b.wave=10;b.time=p.ready;
   const second=b.spawnMech();b.refresh();
-  assert.equal(second.star,16);assert.equal(second.gear,1);
+  assert.equal(second.star,11);assert.equal(second.gear,1);
   assert.equal(second.weapons[ordinary.weapon],1);
   assert.equal(second.abilities[ordinary.ability],1);
   assert.equal(b.stats.packsConsumed,2,'One ordinary pack per boss');
@@ -124,7 +125,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   b.collectPack(survivor);
   assert.equal(survivor.star,p.rank);
   checkLoadout(survivor,p);
-  assert.equal(second.star,16);assert.equal(second.gear,1);
+  assert.equal(second.star,11);assert.equal(second.gear,1);
 }
 {
   const {b,p}=wreck();
@@ -161,11 +162,12 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
   const c=b.mechPoint(),m=b.spawn(c,0);
   const drop=(weapon,ability,rank=1)=>({...c,weapon,ability,rank,ready:0,life:44});
-  b.packs=[drop('rail','pulse',3)];b.collectPack(m);
+  b.promote(m,2);b.packs=[drop('rail','pulse',3)];b.collectPack(m);
+  assert.equal(m.star,3);
   m.gearCD.rail=2;m.gearCD.pulse=3;
   b.packs.push(drop('rail','repair',2),drop('rail','pulse',1),drop('cryo','repair',2));
   const boss=b.spawnMech();boss.protection=0;
-  assert.equal(boss.star,10);assert.equal(boss.gear,3);
+  assert.equal(boss.star,8);assert.equal(boss.gear,3);
   boss.gearCD.cryo=1;boss.gearCD.repair=4;
   b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
   b.hurtMerc(boss,boss.max*101);
@@ -178,14 +180,14 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
     Object.assign(m,pos(p));b.time=p.ready;b.collectPack(m);b.collectPack(m);
     assert.ok(p.used);
   }
-  assert.equal(b.recovered,6);assert.equal(m.star,13);assert.equal(m.gear,9);
+  assert.equal(b.recovered,6);assert.equal(m.star,8);assert.equal(m.gear,9);
   assert.equal(m.kind,'rifle');assert.ok(!m.boss);
   assert.deepEqual(m.weapons,{rail:8,cryo:1});
   assert.deepEqual(m.abilities,{pulse:7,repair:2});
-  close(m.gearCD.rail,2*(1.3/2.3));close(m.gearCD.pulse,3*(1.3/2.3));
+  close(m.gearCD.rail,2*(1.3/1.8));close(m.gearCD.pulse,3*(1.3/1.8));
   assert.equal(m.gearCD.cryo,0);assert.equal(m.gearCD.repair,0);
 }
-// An empty mech's five starting stars can be collected independently.
+// Even an empty mech scatters five independently collectible one-star packs.
 {
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
   const boss=b.spawnMech();boss.protection=0;b.hurtMerc(boss,boss.max*101);
@@ -219,4 +221,4 @@ for(const wide of [false,true]){
   }
   assert.ok(patterns.size>1,'Scatter varies between runs');
 }
-console.log('PASS: five scattered shares, exact stars and gear, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+console.log('PASS: five scattered 1★ shares with divided gear, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

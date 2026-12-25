@@ -5,7 +5,7 @@ const {Battle,Field,strength,useGear}=require('./sim.js');
 const close=(a,b,what)=>assert.ok(Math.abs(a-b)<1e-7,what+': got '+a+', expected '+b);
 const pos=({x,y})=>({x,y});
 const floor=b=>b.packs.filter(p=>!p.used&&p.life>0);
-function encounter(ranks,ammo,matching=false){
+function encounter(n,ammo,matching=false){
   const b=new Battle(6,false,{},117);
   b.units=[];b.refresh();b.time=10;b.wave=5;
   const wall='#'.repeat(33),row='#'+'.'.repeat(31)+'#';
@@ -21,9 +21,13 @@ function encounter(ranks,ammo,matching=false){
   }
   const front=target(206,0),second=ammo==='penetration'?target(266,0):target(206,60);
   b.refresh();
-  b.packs=ranks.map(rank=>b.rollPack({...centre,rank,weapon:'rail',ability:'repair',ammo,ready:0,life:44}));
+  b.packs=Array.from({length:n},()=>b.rollPack({...centre,rank:1,weapon:'rail',ability:'repair',ammo,ready:0,life:44}));
   const boss=b.spawnMech();b.refresh();
-  const n=ranks.length,power=1+.25*(n-1),factor=ammo==='penetration'?.5:.4;
+  assert.equal(boss.star,b.wave+n);
+  const bossRank=n===8?203:200;
+  b.promote(boss,bossRank-boss.star);
+  assert.equal(boss.star,bossRank);
+  const power=1+.25*(n-1),factor=ammo==='penetration'?.5:.4;
   const fresh=matching?ammo:ammo==='penetration'?'ricochet':'penetration';
   function checkPower(u,fraction,ordinary=0){
     Object.assign(u,centre);b.refresh();
@@ -35,7 +39,9 @@ function encounter(ranks,ammo,matching=false){
     // One visible zombie outside laser and siphon ranges.
     second.protection=3;
     u.gearCD.rail=u.gearCD.repair=0;
-    u.hp=u.max/2;
+    // A fresh 1★ recipient can hold the entire recovered stack. Leave
+    // enough health missing to measure its full healing without clipping.
+    u.hp=u.max/10;
     const hp=u.hp,before=front.hp,scale=strength(u.star);
     // A second call before cooldown must not apply either effect again.
     useGear(b,u);
@@ -64,7 +70,7 @@ function encounter(ranks,ammo,matching=false){
   assert.equal(drops.length,5);
   assert.equal(new Set(drops.map(p=>p.x+','+p.y)).size,5);
   for(const [i,p] of drops.entries()){
-    assert.ok(p.mechPack);
+    assert.ok(p.mechPack);assert.equal(p.rank,1);
     assert.deepEqual([p.sourceId,p.sourceRank,p.shareIndex,p.shareCount],[boss.id,boss.star,i+1,5]);
     assert.deepEqual([p.weapon,p.ability,p.ammo],matching?['rail','repair',ammo]:['laser','siphon',fresh]);
     const kit=p.inherited;
@@ -77,9 +83,9 @@ function encounter(ranks,ammo,matching=false){
     const origin=pos(front);
     Object.assign(front,pos(p));b.collectPack(front);Object.assign(front,origin);
     assert.ok(!p.used,'Zombie took mech salvage');
-    const count=b.recovered;
+    const count=b.recovered,before=m.star;
     b.collectPack(m);b.collectPack(m);
-    assert.ok(p.used);assert.equal(b.recovered,count+1);
+    assert.ok(p.used);assert.equal(b.recovered,count+1);assert.equal(m.star,before+1);
   }
   function check(m,shares,rank){
     assert.equal(m.star,rank);
@@ -94,36 +100,34 @@ function encounter(ranks,ammo,matching=false){
   return {b,drops,pickup,check};
 }
 for(const ammo of ['penetration','ricochet']){
-  // One big donation, five duplicates (one copy per pack, but only 40%
+  // A single item, five duplicates (one copy per pack, but only 40%
   // base power each) and eight duplicates (above both ammunition caps).
-  for(const ranks of [[195],[39,39,39,39,39],[23,25,25,25,25,25,25,25]]){
-    const expected=ranks.length===8?[41,41,41,40,40]:[40,40,40,40,40];
+  for(const n of [1,5,8]){
     {
-      const {b,drops,pickup,check}=encounter(ranks,ammo);
-      assert.deepEqual(drops.map(p=>p.rank),expected);
+      const {b,drops,pickup,check}=encounter(n,ammo);
       for(const p of drops){
         const m=b.spawn(p,0);
         if(p===drops[0]){
           b.collectPack(m);assert.ok(!p.used,'Picked up before landing');
         }
-        pickup(m,p);check(m,1,p.rank);
+        pickup(m,p);check(m,1,1);
       }
     }
     for(const matching of [false,true]){
-      const {b,drops,pickup,check}=encounter(ranks,ammo,matching);
-      let m=b.spawn(drops[0],0),rank=0;
+      const {b,drops,pickup,check}=encounter(n,ammo,matching);
+      let m=b.spawn(drops[0],0);
       for(const [i,p] of drops.entries()){
-        pickup(m,p);rank+=expected[i];check(m,i+1,rank);
+        pickup(m,p);check(m,i+1,i+1);
         if(i!==0&&i!==4)continue;
         // Relay a single fraction, then the reunited set, through death.
         b.hurtMerc(m,m.max*101);b.hurtMerc(m,m.max*101);
         const [relay]=floor(b).filter(q=>q.carrierId===m.id);
-        assert.ok(relay?.mechPack);assert.equal(relay.rank,rank);
+        assert.ok(relay?.mechPack);assert.equal(relay.rank,1);
         const next=b.spawn(relay,0);b.time=relay.ready;b.collectPack(next);
         assert.ok(!relay.used,'Picked up through a turning body');
         b.turn(m);b.refresh();assert.equal(m.gear,0);assert.deepEqual(m.shares,{});
         assert.equal(floor(b).length,5-i,'Death or conversion duplicated loot');
-        pickup(next,relay);m=next;check(m,i+1,rank);
+        pickup(next,relay);m=next;check(m,i+1,1);
       }
       assert.equal(floor(b).length,0);
     }
@@ -132,19 +136,21 @@ for(const ammo of ['penetration','ricochet']){
   // mechs each donated a full item, so their combined power must be 2x,
   // even though two ordinary copies would have only a 25% bonus.
   {
-    const {b,drops,pickup,check}=encounter([195],ammo);
+    const {b,drops,pickup,check}=encounter(1,ammo);
     const m=b.spawn(drops[0],0);
     pickup(m,drops[0]);b.wave=10;
     b.packs.push(b.rollPack({...b.mechPoint(),rank:195,weapon:'rail',ability:'repair',ammo,ready:0,life:44}));
     const later=b.spawnMech();
-    assert.equal(later.star,205);assert.equal(later.gear,1);
+    assert.equal(later.star,11);assert.equal(later.gear,1);
+    b.promote(later,194);assert.equal(later.star,205);
     b.gearRoll=()=>.99;b.ammoRoll=()=>ammo==='penetration'?.99:0;
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
     assert.equal(other.length,5);assert.equal(floor(b).length,9);
-    pickup(m,other[0]);check(m,2,81);
+    pickup(m,other[0]);check(m,2,2);
     for(const p of [...drops.slice(1),...other.slice(1)])pickup(m,p);
-    check(m,10,405);
+    check(m,10,10);
+    b.promote(m,395);check(m,10,405);
   }
 }
 console.log('PASS: One fifth of rail damage, repair and capped ammo per share. Matching fresh gear, two carrier deaths and merging loot from two bosses verified.');

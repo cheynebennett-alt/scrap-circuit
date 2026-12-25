@@ -215,11 +215,11 @@ for(const [rank,kind,range,flame] of [[3,'rifle',85,false],[4,'rifle',85,false],
 }
 {
   const {b,m,z:[a,c]}=scenario(0,[[185,264],[308,264]],'flame');
-  m.kills=1;a.hp=1;
+  assert.equal(m.kills,0);a.hp=1;
   b.ignite(a,m);
   hazards(b,Math.round(3/STEP));
   assert.ok(a.dead && c.hp===c.max);
-  assert.equal(m.kills,2,'A burn kill belongs to the attacker');
+  assert.equal(m.kills,1,'A burn kill belongs to the attacker');
   assert.equal(m.star,1);
 }
 {

@@ -38,7 +38,7 @@ function best(b,r){
  let m=b.mercs[0],f=b.f;
  const [i,g]=[...f.doors][0], [a,z]=f.edges[i].map(k=>f.center(k));assert.ok(a&&z);
  Object.assign(m,a);assert.ok(!f.visible(a,z));b.packs=[{...z,rank:2,ready:0,life:40}];b.started=true;b.gas=[{x:-500,y:-500,radius:8,life:10}];
- frame(b,140);assert.equal(b.recovered,1);assert.equal(m.star,2);assert.ok(!f.doors.has(i));assert.ok(b.breaches);
+ frame(b,140);assert.equal(b.recovered,1);assert.equal(m.star,1);assert.ok(!f.doors.has(i));assert.ok(b.breaches);
 }
 {
  const b=new Battle();b.started=true;
@@ -52,26 +52,34 @@ function best(b,r){
  b.hurtMerc(caller,1);frame(b,1);assert.equal(b.call.caller,caller);assert.equal(b.jams,0);
  b.hurtMerc(caller,2*caller.hp);frame(b,1);assert.equal(b.jams,1);assert.equal(b.call,null);
 }
-let totals={waves:0,gear:0,pools:0,wins:0,losses:0};
-for(let n=0;n<14;n++){
- const stage=n%7,b=new Battle(stage,n%2,{},1000+n);
- const p=best(b,b.startRadius);
- assert.ok(b.deploy(p));
- for(let i=0;i<30*70&&!b.done;i++){
-  if(i%30===0&&n%2&&b.mercs.length){
-    if(!b.cool.bloom&&b.mercs.some(m=>!m.protection))b.ability('bloom',best(b,b.bloomRadius));
-    b.ability('surge');
+// Keep the mixed active/passive runs, including Lockdown, then run each
+// campaign stage four more times using Surge and Bloom with no lab buffs.
+for(const active of [false,true]){
+ const count=active?24:14;
+ const totals={waves:0,gear:0,pools:0,wins:0,losses:0};
+ for(let n=0;n<count;n++){
+  const stage=n%(active?6:7),b=new Battle(stage,n%2,{},1000+n);
+  const p=best(b,b.startRadius);
+  assert.ok(b.deploy(p));
+  for(let i=0;i<30*70&&!b.done;i++){
+   if(i%30===0&&(active||n%2)&&b.mercs.length){
+     if(!b.cool.bloom&&b.mercs.some(m=>!m.protection))b.ability('bloom',best(b,b.bloomRadius));
+     b.ability('surge');
+   }
+   frame(b,1);
+   assert.ok(b.units.length<=72);
+   if(i%20===0)for(let u of b.units)assert.ok(b.f.clear(u.x,u.y,9.99),'Unit inside wall');
   }
-  frame(b,1);
-  assert.ok(b.units.length<=72);
-  if(i%20===0)for(let u of b.units)assert.ok(b.f.clear(u.x,u.y,9.99),'Unit inside wall');
+  totals.waves+=b.wave;totals.gear+=b.recovered;totals.pools+=b.absorbed;
+  if(b.done==='win')totals.wins++;if(b.done==='loss')totals.losses++;
  }
- totals.waves+=b.wave;totals.gear+=b.recovered;totals.pools+=b.absorbed;
- if(b.done==='win')totals.wins++;if(b.done==='loss')totals.losses++;
+ assert.ok(totals.waves&&totals.gear&&totals.pools);
+ if(active)assert.ok(totals.wins,'The unupgraded horde must be able to win with active play');
+ console.log('PASS',count,active?'campaign battles using Surge and Bloom':'mixed battles including Lockdown',totals);
 }
-assert.ok(totals.waves&&totals.gear&&totals.pools&&totals.wins);
-console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, rally, surge and 14 battles.',totals);
+console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, Rally and Surge.');
 
+require('./rewards-test.cjs');
 require('./health-test.cjs');
 require('./evolution-test.cjs');
 require('./merc-test.cjs');

@@ -35,7 +35,10 @@ for(const slot of slots){
   }
   m.hp-=12;z.protection=3;
   for(const rank of [1,2,3,5,6,9,10,50,199,200,201,10000]){
-    const p={x:m.x,y:m.y,rank:rank-m.star,ready:0,life:10};
+    // Start one star shy of the milestone, then reach it through real pickups.
+    const delta=rank-m.star;
+    b.promote(m,delta-1);b.promoteZombie(z,delta-1);
+    const p={x:m.x,y:m.y,rank:delta,ready:0,life:10};
     b.packs.push(p);b.collectPack(m);
     b.pools.push({...p,used:false,x:z.x,y:z.y});b.zombie(z);
     assert.equal(m.star,rank);assert.equal(z.star,rank);

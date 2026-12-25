@@ -54,7 +54,10 @@ for(const star of [0,1,2,5,10,20,200,10000]){
   b.promote(m,10);
   close(m.cd,.25);close(m.dashCD,1.5);close(m.signatureCD,2);close(m.chill,1);
   Object.assign(z,{cd:.5,classCD:2,arcCD:1,frenzy:3,protection:2});
-  b.pools=[{...at(z.x),rank:10,ready:0,life:10}];b.zombie(z);
+  for(let i=1;i<=10;i++){
+    b.pools=[{x:z.x,y:z.y,rank:10,ready:0,life:10}];b.zombie(z);
+    assert.equal(z.star,i);close(z.cd,.5/(1+i/10));
+  }
   close(z.cd,.25);close(z.classCD,1);close(z.arcCD,.5);
   close(z.frenzy,3);close(z.protection,2);
 }
@@ -73,9 +76,11 @@ for(const star of [1,10,200,1000])for(const firing of [true,false]){
   }
   const delay=(firing?.5:.68)/(1+star/10);
   assert.equal(hits,1+Math.floor(seconds/delay+1e-8),'Sustained '+(firing?'shots':'bites')+' at '+star+' stars');
-  const target=firing?z:m;
-  target.hp=1;(firing?m:z).cd=STEP/10;
+  const target=firing?z:m,attacker=firing?m:z;
+  assert.equal(attacker.star,star,'No promotion for nonlethal hits');
+  target.hp=1;attacker.cd=STEP/10;
   b.step();
   assert.equal(b.events.filter(e=>e.key===(firing?'rifle':'bite')).length,1,'No repeat attack on dead or turning target');
+  assert.equal(attacker.star,star+1,'A lethal volley gives exactly one star, even at sub-frame rates');
 }
 console.log('PASS: +10% per star on all shot and bite rates, ability cooldowns, mid-recharge promotions and sub-frame volleys.');

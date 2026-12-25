@@ -136,27 +136,27 @@ function pair(trait,distance) {
   for (let i=0;i<Math.round(5/STEP);i++) b.step();
   assert.equal(u.star,19,'Veteran conversion keeps half the rank, rounded up');
   checkZombie(u);
-  assert.ok(b.packs.some(p => p.rank===19),'High-rank gear should retain the veteran share');
+  assert.deepEqual(b.packs.map(p=>p.rank),[1],'Veteran gear always gives one star');
 }
 
 {
-  // One veteran repeatedly picks up gear, scores the second kill, then fires again.
+  // Every pack and kill updates the veteran's timers, even past 10,000 stars.
   const b = new Battle(0,false,{},107);
   const [m,z,other] = b.units;
   b.units = [m,z,other];
   b.refresh();
-  b.promote(m,5);
+  b.promote(m,10005);
   for (const rank of [1,43,10000]) {
     const prev = m.star;
     const p = {x:m.x,y:m.y,rank,ready:0,life:12};
     b.packs.push(p);
     b.merc(m);
-    assert.equal(m.star,prev+rank);
+    assert.equal(m.star,prev+1);
     b.merc(m);
-    assert.equal(m.star,prev+rank,'Gear can only be collected once');
+    assert.equal(m.star,prev+1,'Gear can only be collected once');
   }
   assert.equal(b.recovered,3);
-  Object.assign(m,b.f.floor[0],{kind:'rifle',kills:1,cd:0});
+  Object.assign(m,b.f.floor[0],{kind:'rifle',kills:0,cd:0});
   Object.assign(other,b.f.floor.at(-1),{kind:'rifle'});
   convert(b,other);
   const rank = m.star;
@@ -187,22 +187,23 @@ function pair(trait,distance) {
   const prev=z.star;
   b.hit(donor,1e9,null);
   b.refresh();
-  assert.equal(b.pools[0].rank,28);
+  assert.equal(b.pools[0].rank,1);
   b.time=2;
   Object.assign(z,{x:donor.x,y:donor.y});
   b.zombie(z);
-  assert.equal(z.star,prev+28,'Recover the full pool rank');
+  assert.equal(z.star,prev+1,'Veteran essence gives exactly one star');
   checkZombie(z);
+  b.promoteZombie(z,10000);
   for (const rank of [1,71,10000]) {
     const before={...z.traits}, oldRank=z.star;
     b.pools.push({x:z.x,y:z.y,rank,ready:0,life:12});
     b.zombie(z);
-    assert.equal(z.star,oldRank+rank);
+    assert.equal(z.star,oldRank+1);
     checkZombie(z);
     assert.ok(z.traits[z.lastTrait]>(before[z.lastTrait]||0));
     for (const [name,n] of Object.entries(before)) assert.ok(z.traits[name]>=n);
     b.zombie(z);
-    assert.equal(z.star,oldRank+rank,'Essence can only be absorbed once');
+    assert.equal(z.star,oldRank+1,'Essence can only be absorbed once');
   }
   assert.equal(b.absorbed,4);
   const prey=b.spawn(b.f.floor[1],0);
@@ -214,4 +215,4 @@ function pair(trait,distance) {
   assert.ok(prey.hp>0 && prey.hp<prey.max && !prey.incubate && z.cd>0);
   checkZombie(z);
 }
-console.log('PASS: 14 class mutations, six horde bonuses, 48 replayed seeds, uncapped promotions, rank transfer and combat above 10,000 stars.');
+console.log('PASS: 14 class mutations, six horde bonuses, 48 replayed seeds, uncapped promotions, one-star loot and combat above 10,000 stars.');

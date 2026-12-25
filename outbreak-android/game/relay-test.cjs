@@ -8,9 +8,10 @@ function arena(){
   b.units=[];b.refresh();b.wave=5;b.time=10;
   return b;
 }
-function grant(b,m,rank,weapon,ability){
-  const p=b.rollPack({...spot(m),rank,weapon,ability,life:44,ready:b.time});
-  b.packs.push(p);b.collectPack(m);assert.ok(p.used);
+function grant(b,m,weapon,ability){
+  const p=b.rollPack({...spot(m),rank:1,weapon,ability,life:44,ready:b.time});
+  const before=m.star;
+  b.packs.push(p);b.collectPack(m);assert.ok(p.used);assert.equal(m.star,before+1);
 }
 function defeat(b,m){
   assert.equal(floor(b).length,0);
@@ -18,16 +19,18 @@ function defeat(b,m){
   assert.equal(m.incubate,5);assert.equal(floor(b).length,1);
   const [p]=floor(b);
   assert.deepEqual(spot(p),spot(m));
+  assert.equal(p.rank,1);
   assert.equal(p.ready,b.time+1.5);assert.equal(p.life,44);
   return p;
 }
-// An ordinary merc still rolls a fresh pair and uses the original drop rule.
+// An ordinary merc still rolls a fresh pair, worth one star at any rank.
 for(const star of [0,200]){
   const b=arena(),m=b.spawn(b.mechPoint(),0);
-  if(star)grant(b,m,star,'cryo','repair');
+  if(star){grant(b,m,'cryo','repair');b.promote(m,star-1)}
+  assert.equal(m.star,star);
   b.gearRoll=()=>0;
   const p=defeat(b,m);
-  assert.ok(!p.mechPack);assert.equal(p.rank,star?101:1);
+  assert.ok(!p.mechPack);
   assert.equal(p.weapon,'rail');assert.equal(p.ability,'pulse');
 }
 // Even an empty mech grants one pair per share. Do not mint another pair
@@ -46,39 +49,42 @@ for(const star of [0,200]){
   assert.deepEqual(next.weapons,{[share.weapon]:1});
   assert.deepEqual(next.abilities,{[share.ability]:1});
 }
-// A single 195★ share or all five 39★ shares, plus gear on either side
-// of the wreck pickup, produce the same 200★ carrier with different gear.
+// A veteran takes one or five shares plus gear on either side of the
+// wreck pickup. Cargo survives each handoff, but only one star transfers.
 for(const shares of [1,5]){
   const b=arena(),c=b.mechPoint();
   let m=b.spawn(c,0);
-  grant(b,m,3,'laser','siphon');
+  grant(b,m,'laser','siphon');
+  b.promote(m,198-shares);
   for(let i=0;i<10;i++)b.packs.push(b.rollPack({
-    ...c,rank:shares===1?97:19,weapon:i<5?'rail':'cryo',
+    ...c,rank:1,weapon:i<5?'rail':'cryo',
     ability:i<5?'pulse':'repair',ready:b.time+1,life:44
   }));
   const boss=b.spawnMech();
-  assert.equal(boss.gear,10);boss.protection=0;
+  assert.equal(boss.gear,10);assert.equal(boss.star,15);boss.protection=0;
+  b.promote(boss,185);
   b.gearRoll=()=>0;
   b.hurtMerc(boss,boss.max*101);
   const drops=floor(b);
   assert.equal(drops.length,5);
+  assert.ok(drops.every(p=>p.rank===1&&p.sourceRank===200));
   for(const p of drops.slice(0,shares)){
     Object.assign(m,spot(p));b.time=p.ready;b.collectPack(m);
     assert.ok(p.used);
   }
   // Set aside any unrelated shares to isolate the carrier's own drop.
   b.packs=[];
-  grant(b,m,2,'tesla','haste');
+  grant(b,m,'tesla','haste');
   assert.equal(m.star,200);assert.equal(m.gear,2+3*shares);
   assert.deepEqual(m.weapons,{laser:1,rail:2*shares,cryo:shares,tesla:1});
   assert.deepEqual(m.abilities,{siphon:1,pulse:2*shares,repair:shares,haste:1});
   b.gearRoll=()=>assert.fail('A recovered loadout must not reroll');
   for(const slot of [2,7,4]){
-    if(slot===7)b.promote(m,2); // Earned stars after recovery go into the next drop.
+    if(slot===7)b.promote(m,2); // Later promotions must not increase the pickup reward.
     m.gearCD.rail=m.gearCD.pulse=5;
     const {star,gear}=m,weapons={...m.weapons},abilities={...m.abilities};
     const p=defeat(b,m);
-    assert.ok(p.mechPack);assert.equal(p.rank,star);
+    assert.ok(p.mechPack);
     assert.equal(p.inherited.gear,gear-1);
     assert.ok(weapons[p.weapon]&&abilities[p.ability]);
     b.turn(m);b.refresh();
@@ -87,7 +93,7 @@ for(const shares of [1,5]){
     assert.equal(m.gear,0);assert.deepEqual(m.weapons,{});assert.deepEqual(m.abilities,{});
     const next=b.spawn(p,slot),other=b.spawn(p,1);
     // The next carrier already holds another copy of one of the pairs.
-    grant(b,next,1,'laser','siphon');
+    grant(b,next,'laser','siphon');
     next.gearCD.laser=2;next.gearCD.siphon=3;
     b.time=p.ready-STEP;b.collectPack(next);assert.ok(!p.used);
     b.time=p.ready;m.protection=0;m.cd=10;b.stance='feed';b.zombie(m);b.collectPack(m);
@@ -101,8 +107,8 @@ for(const shares of [1,5]){
     b.collectPack(next);b.collectPack(other);b.collectPack(next);
     assert.ok(p.used);assert.equal(b.recovered,before+1);
     assert.equal(other.star,0);assert.equal(other.gear,0);
-    assert.equal(next.star,star+1);assert.equal(next.gear,gear+1);
-    const ratio=11/(11+star);
+    assert.equal(next.star,2);assert.equal(next.gear,gear+1);
+    const ratio=11/12;
     assert.ok(Math.abs(next.gearCD.laser-2*ratio)<1e-8);
     assert.ok(Math.abs(next.gearCD.siphon-3*ratio)<1e-8);
     assert.equal(next.gearCD.rail,0);assert.equal(next.gearCD.pulse,0);
@@ -111,4 +117,4 @@ for(const shares of [1,5]){
     m=next;
   }
 }
-console.log('PASS: 200★ mech carriers retain every stack through three transfers. Ordinary drops, conversion, delays and exclusive pickup verified.');
+console.log('PASS: 200★ carriers drop 1★. All gear survives three transfers. Ordinary drops, conversion, delays and exclusive pickup verified.');

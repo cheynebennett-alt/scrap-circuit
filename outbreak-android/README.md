@@ -4,14 +4,20 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug117` | 0.117-debug · 117 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.117 · 117 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug118` | 0.118-debug · 118 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.118 · 118 | Unsigned unless a private upload key is supplied |
 
-The v117 preview has its own package and saves so v96 through v116 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v118 preview has its own package and saves so v96 through v117 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Equipment and class masteries in v117
+## Star rewards in v118
 
-Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets the stars and both items. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A Siege Mech equips all pairs it absorbs. A merc loses the entire loadout on conversion. The horde still collects essence.
+Mercs, zombies and Siege Mechs earn one star per enemy defeated. The finishing hit counts once, including the start of a merc’s five-second turn. Completing the turn gives no second reward. A living attacker can earn separate stars for multiple kills with one attack. Unowned clouds and damage from a dead or converted attacker grant no kill stars.
+
+All ordinary packs, scattered mech packs, recovered carrier packs and zombie essence puddles grant one star each. Gear stacks and mech shares retain their power. Turning still carries over half the merc’s level rounded up.
+
+## Equipment and class masteries in v118
+
+Each fresh gold pack rolls a weapon, an ability and one of two equally likely ammo upgrades. The ammo roll has its own seeded stream. It leaves the existing weapon, ability, combat and class rolls unchanged. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets one star plus the weapon, ability and ammo upgrade. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A Siege Mech equips all pairs it absorbs. A merc loses the entire loadout on conversion. The horde still collects essence.
 
 Penetration sends a blue tracer through the first target to the next zombie in line for 50% of the original shot damage. Ricochet bounces to another visible zombie for 40%, shown in gold. If a fighter owns both, the bounce starts from the penetration hit when possible. Duplicates add 25% of the upgrade’s base effect, up to the original damage per extra hit. Armour applies to each hit separately. Walls, closed doors and spawn protection prevent damage.
 
@@ -25,23 +31,23 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v117
+## Lockdown in v118
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
-Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts with one star per wave and immediately consumes all unclaimed ordinary equipment packs, gaining their combined stars. Fresh drops count. Zombie essence and equipment dropped later remain on the map. The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. Destroying it grants 500 points. The mech scatters five gold packs across reachable floor tiles. Its final stars are shared as evenly as possible. For example, 23★ splits into 5★, 5★, 5★, 4★ and 4★. Each drop carries one fifth of the power of every absorbed weapon, ability and ammo upgrade. The split takes place after duplicate bonuses and before the receiving merc’s star multiplier. For example, two Rail rifles give 125% power. Each drop gets 25% of a base rifle, even if it also rolls a new rifle. Each drop also rolls a fresh weapon, ability and ammo upgrade. Fresh copies stack normally and inherited power adds separately. The usual limits still apply to ammo damage and armour. The twin cannons stay with the wreck. Only a living merc can take a pack, starting 1.5 seconds after destruction. Unclaimed packs expire after 44 seconds. Zombies and later mechs cannot collect them. The mech cannot turn into a zombie.
+Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts with one star per wave and immediately consumes all unclaimed ordinary equipment packs, gaining one star per pack. Fresh drops count. Zombie essence and equipment dropped later remain on the map. The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. Destroying it grants 500 points. The mech scatters five gold packs across reachable floor tiles. Each pack grants exactly one star regardless of the mech’s final level. Each drop carries one fifth of the power of every absorbed weapon, ability and ammo upgrade. The split takes place after duplicate bonuses and before the receiving merc’s star multiplier. For example, two Rail rifles give 125% power. Each drop gets 25% of a base rifle, even if it also rolls a new rifle. Each drop also rolls a fresh weapon, ability and ammo upgrade. Fresh copies stack normally and inherited power adds separately. The usual limits still apply to ammo damage and armour. The twin cannons stay with the wreck. Only a living merc can take a pack, starting 1.5 seconds after destruction. Unclaimed packs expire after 44 seconds. Zombies and later mechs cannot collect them. The mech cannot turn into a zombie.
 
-A merc who picks up any mech pack carries its gear until defeat. At zero HP that merc drops a single gold pack at their position. It contains their full current star level, including promotions earned after the pickup, plus every collected weapon, ability and ammo stack. The next merc adds everything to their own loadout and keeps their own class skills. For example, a 3★ survivor who claims a 200★ carrier’s gear becomes 203★. This can repeat across multiple carriers without losing gear or rolling extra pairs. Regular mercs who never picked up mech loot retain the standard drop rule.
+A merc who picks up any mech pack carries its gear until defeat. At zero HP that merc drops a single gold pack at their position. It grants one star and contains every collected weapon, ability and ammo stack. The next merc adds everything to their own loadout and keeps their own class skills. For example, a 3★ survivor who claims a 200★ carrier’s gear becomes 4★. This can repeat across multiple carriers without losing gear or rolling extra pairs. Regular mercs who never picked up mech loot retain the standard drop rule.
 
 The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs now wait while a teammate is turning nearby. Only mercs can claim it. The Mercs panel marks carriers with “Mech gear” and lists every recovered stack under unclaimed packs. The zombie still inherits half the former merc’s stars, rounded up, with no gear. Run `node game/relay-test.cjs` to check repeated pickups and conversion.
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v117
+## Death clouds in v118
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v117
+## Veteran growth in v118
 
 Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, the combined damage output scales with S². A Rifleman starts at 100 HP, reaches 12,100 HP at 100★ and 44,100 HP at 200★. A promotion grants the additional HP immediately.
 
@@ -79,19 +85,19 @@ Pathfinding now distinguishes visible local threats from opponents behind walls.
 
 ## Class evolution and reinforcements
 
-In v117, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v118, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. Grenades have a 4.2-second fuse. Rally behind cover or outside the marked radius. The blast ignites survivors. Each star adds 10% of the base blast radius, impact damage, burn damage, burn duration and spread range. The burn deals 3 damage per half second for 3 seconds at base rank.
 
 Newly turned zombies and incoming mercs have three seconds of protection in game time. They can move and collect essence or packs, but cannot attack or take damage. The cyan countdown is visible in battle and in the two rosters. The starting garrison is unprotected.
 
-Mercs roll one of two class skills per star. Killing two zombies earns a star. Recovering a pack awards its full rank. Class weapons and abilities remain available alongside equipment. Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
+Mercs roll one of two class skills per star. Every kill gives the surviving attacker one star. Every pack and every essence puddle grants one star, regardless of the fallen fighter’s level. Class weapons and abilities remain available alongside equipment. Heavies set traps, Grenadiers throw grenades, Medics heal and Flamers spread fire. A Rifleman with Squad leader can call extra troops from three stars onward.
 
 When a merc turns, it loses all merc skills and inherits half its stars rounded up. Zombies roll one class mutation on conversion and per star, plus one class gene on conversion and every second star. Repeated rolls stack. Each of the seven classes has two exclusive skills, two mutations and two genes. The separate team bonus at seven conversions applies for the rest of that battle.
 
 After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
 
-Every star adds current and maximum HP to both mercs and zombies. Health gains account for the combined increases in damage and attack rate. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
+Every star adds current and maximum HP to both mercs and zombies. Health gains account for the combined increases in damage and attack rate. Mercs keep their existing wounds. Each essence puddle also heals up to 42 HP. Kills grant no extra essence healing.
 
 Armour on both teams and on the Siege Mech starts at 5%. Each star adds 10% of this default, or 0.5 percentage points. At 10★, ordinary armour blocks 10% of incoming damage. At 100★ it blocks 55%, and at 188★ it reaches 99%. Armour traits, conditional defences and the 43% Surge bonus combine multiplicatively, with one 99% limit on their combined reduction. The timed spawn shields keep their full immunity. The opening cloud lasts four seconds. Every 0.2 seconds, each unprotected merc exposed to a pulse loses 100% of maximum HP through armour and wards. Walls and closed doors block the cloud. Incubation still takes five seconds. Bloom and clouds left by dying zombies use normal damage rules. Rank changes are reflected in the roster. Run `node game/armour-test.cjs` to check the damage floor and shield behaviour.
 
@@ -113,7 +119,7 @@ python3 build.py
 gradle --no-daemon :app:lint :app:assembleDebug :app:bundleRelease
 ```
 
-On Windows use `py -3 build.py`. An initial build needs internet access to fetch build dependencies. To generate the standard Gradle wrapper before opening the project in Android Studio, run `python3 build.py wrapper --gradle-version 8.13 --gradle-distribution-sha256-sum 20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78`.
+On Windows use `py -3 build.py`. An initial build needs internet access to fetch build dependencies. To generate the standard Gradle wrapper before opening the project in Android Studio, run `python3 build.py wrapper --gradle-version 8.13 --gradle-distribution-sha256-sum 20f1b1186237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78`.
 
 | Path | Output |
 | --- | --- |
@@ -132,7 +138,7 @@ node game/test.cjs
 python3 game/pack.py
 ```
 
-Run `node game/salvage-test.cjs` for merc-only mech pack checks, `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command includes 4,900 reproducible duels across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. Run just this check with `node game/duel-test.cjs`.
+Run `node game/rewards-test.cjs` for star rewards and kill attribution. Run `node game/salvage-test.cjs` for merc-only mech pack checks, `node game/mech-test.cjs` for the wave queue, shield, pack and wreck checks and `node game/rate-test.cjs` for attack and skill timing. Run `node game/durability-test.cjs` for the health, resistance and promotion tests. The full test command runs 4,900 reproducible duels with kill rewards and another 4,900 at fixed rank across all 49 class matchups at ranks 0, 1, 4, 8 and 20. Each matchup runs at five starting distances on four layouts. Fighters start at full health after spawn protection expires, with ordinary random class rolls. The test excludes outside help, pickups, reinforcements and lab upgrades. A mutual knockout scores half a point for each side. It checks the overall score, each rank, each class and individual matchups. The Plague Bomber’s death blast can land just after a merc gains HP from the kill. Mercs scored 59.1% against that form with rewards enabled, above the usual 57% limit. The suite checks the 57% limit at fixed rank, reports live deviations for forms with death effects and compares all 4,900 pairs of results. Every decisive duel must keep its winner. Mutual knockouts can turn into zombie wins or merc wins against a death effect. Run just this check with `node game/duel-test.cjs`.
 
 Open `game/dist/index.html` in a browser to test the packed game offline. Commit the changed sources alongside `app/src/main/assets/index.html`. The automated Android build verifies that the packed game matches the source before it runs Gradle.
 

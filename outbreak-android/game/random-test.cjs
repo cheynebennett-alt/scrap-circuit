@@ -86,9 +86,12 @@ for(const [kind,role] of Object.entries(roles)){
   b.packs.push({x:m.x,y:m.y,rank:10000,ready:0,life:6});
   b.collectPack(m);
   b.collectPack(m);
+  assert.equal(m.star,6);
+  assert.equal(m.skills[two],1,'One pickup rolls one specialty, regardless of donor rank');
+  b.promote(m,9999);
   checkSkills(m);
   assert.equal(m.skills[one],5);
-  assert.equal(m.skills[two],10000,'A large pickup rolls every star once');
+  assert.equal(m.skills[two],10000,'A large promotion rolls every star once');
   b.hurtMerc(m,101*m.hp);
   b.turn(m);
   assert.deepEqual(m.specs,[]);

@@ -75,10 +75,11 @@ for(const [i,kind] of Object.keys(forms).entries()){
   convert(b,u);b.refresh();
   assert.equal(u.star,i);
   for(const rank of [1,1,7,100]){
+    b.promoteZombie(u,rank-1);
     const before={...u.genes},stars=u.star;
     b.pools.push({x:u.x,y:u.y,ready:0,life:5,rank});
     b.zombie(u);
-    assert.equal(u.star,stars+rank);
+    assert.equal(u.star,stars+1);
     checkRolls(u);
     for(const gene in before)assert.ok(u.genes[gene]>=before[gene],'Roles never reroll earlier traits');
   }
@@ -95,11 +96,12 @@ for(const kind of Object.keys(forms)){
   const mercBase=m.max,zombieBase=z.max;
   b.packs=[];
   for(const rank of [1,2,2,7,1000]){
-    const before=[m.max,z.max];
+    b.promote(m,rank-1);b.promoteZombie(z,rank-1);
+    const before=[m.max,z.max],stars=m.star;
     b.packs.push({x:m.x,y:m.y,ready:0,life:5,rank});
     b.pools.push({x:z.x,y:z.y,ready:0,life:5,rank});
     b.collectPack(m);b.zombie(z);
-    assert.equal(m.star,z.star);
+    assert.equal(m.star,stars+1);assert.equal(m.star,z.star);
     assert.ok(m.max>before[0] && z.max>before[1]);
     assert.equal(m.max,mercHealth(kind,m.star));
     assert.equal(z.max,hordeHealth(kind,z.star));

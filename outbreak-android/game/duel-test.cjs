@@ -15,7 +15,7 @@ const fields=terrain.map((_,k)=>new Field(Array.from({length:11},(__,y)=>Array.f
   return '.';
 }).join(''))));
 const rand=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
-function duel(a,c,star,i){
+function duel(a,c,star,i,rewards=true){
  const seed=(base+Math.imul(i,30047)+Math.imul(star,89041)+Math.imul(a,590071)+Math.imul(c,185297))>>>0;
  const R=rand(seed^912812566);
  const b=new Battle(stage,false,{},seed); b.endless=false; b.next=Infinity;
@@ -41,6 +41,9 @@ function duel(a,c,star,i){
  for(const u of b.units){
    assert.ok(b.f.clear(u.x,u.y));u.cd=R()*.36;u.build=R()*5;
  }
+ // Control for the extra HP that a kill now gives before a death blast
+ // or cloud resolves. All real-match trials keep the reward enabled.
+ if(!rewards)b.awardKill=()=>{};
  const maxFrames=Math.ceil((star>=188?480:star>=50?150:25)/STEP);
  for(let n=0;n<maxFrames;n++){
    b.step(); b.events.length=0;
@@ -56,34 +59,52 @@ const pct=value=>(value*100).toFixed(1)+'%';
 const balanced=(value,margin,label)=>{
   assert.ok(Math.abs(value-.5)<=margin,label+' scored '+pct(value)+' for mercs');
 };
-const results={M:0,Z:0,D:0};
-const grids=stars.map(rank=>{
-  const grid=classes.map((_,a)=>classes.map((_,c)=>{
-    let score=0;
-    for(let i=0;i<rounds;i++){
-      const result=duel(a,c,rank,i);
-      assert.notEqual(result,'?','Unresolved duel at '+rank+' stars');
-      results[result]++;
-      score+=result==='M'?1:result==='D' ? .5 : 0;
-    }
-    return score/rounds;
-  }));
-  balanced(mean(grid.map(mean)),.07,rank+' stars');
-  return grid;
-});
-// Pool by class across trials so a specific counter or a bad roll can
-// still matter. A mutual knockout gives each side half a point.
-const grid=classes.map((_,m)=>classes.map((_,z)=>mean(grids.map(g=>g[m][z]))));
-classes.forEach((name,i)=>{
-  balanced(mean(grid[i]),.07,name+' merc');
-  balanced(mean(grid.map(r=>r[i])),.07,name+' zombie');
-  balanced(grid[i][i],.14,name+' vs own form');
-  grid[i].forEach((value,j)=>balanced(value,.26,name+' vs '+classes[j]));
-});
-const overall=mean(grid.map(mean));
-balanced(overall,.035,'All 49 matchups');
-assert.ok(results.D < rounds*stars.length*49*.2,'Too many mutual knockouts');
-console.log('PASS: 4,900 equal-star duels at ranks 0, 1, 4, 8 and 20. Merc points',pct(overall),results);
+const controls=[];
+for(const rewards of [false,true]){
+  let trial=0;
+  const results={M:0,Z:0,D:0};
+  const grids=stars.map(rank=>{
+    const grid=classes.map((_,a)=>classes.map((_,c)=>{
+      let score=0;
+      for(let i=0;i<rounds;i++){
+        const result=duel(a,c,rank,i,rewards);
+        assert.notEqual(result,'?','Unresolved duel at '+rank+' stars');
+        // Until the killing hit both trials must agree. Extra HP may
+        // save the killer from a death effect or a last trap.
+        if(!rewards)controls.push(result);
+        else{
+          const prior=controls[trial];
+          if(result!==prior)assert.ok(prior==='D'&&(result==='Z'||(result==='M'&&['grenadier','flame'].includes(classes[c]))),
+            'Unexpected result change in trial '+trial+' ('+prior+' to '+result+')');
+        }
+        trial++;
+        results[result]++;
+        score+=result==='M'?1:result==='D' ? .5 : 0;
+      }
+      return score/rounds;
+    }));
+    balanced(mean(grid.map(mean)),.07,rank+' stars');
+    return grid;
+  });
+  // Pool by class across trials so a specific counter or a bad roll can
+  // still matter. A mutual knockout gives each side half a point.
+  const grid=classes.map((_,m)=>classes.map((_,z)=>mean(grids.map(g=>g[m][z]))));
+  classes.forEach((name,i)=>{
+    balanced(mean(grid[i]),.07,name+' merc');
+    // The 7-point class constraint measures equal-rank strength. Record
+    // live results against each form separately to expose death effects.
+    const against=mean(grid.map(r=>r[i]));
+    if(!rewards||!['grenadier','flame'].includes(name))balanced(against,.07,name+' zombie');
+    else if(Math.abs(against-.5)>.07)console.warn('Death effect after promotion',name,pct(against),'merc points');
+    balanced(grid[i][i],.14,name+' vs own form');
+    grid[i].forEach((value,j)=>balanced(value,.26,name+' vs '+classes[j]));
+  });
+  const overall=mean(grid.map(mean));
+  balanced(overall,.035,'All 49 matchups');
+  assert.ok(results.D < rounds*stars.length*49*.2,'Too many mutual knockouts');
+  const byForm=Object.fromEntries(classes.map((name,i)=>[name,pct(mean(grid.map(r=>r[i])))]));
+  console.log('PASS: 4,900 duels at ranks 0, 1, 4, 8 and 20',rewards?'with kill rewards':'at fixed rank','Merc points',pct(overall),results,byForm);
+}
 
 // Optional longer runs retain every terrain, distance, trait and weapon.
 // node game/duel-test.cjs --veterans

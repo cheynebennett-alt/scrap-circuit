@@ -12,7 +12,8 @@ function arena(){
 }
 function pickup(b,m,p){
   Object.assign(m,pos(p));b.time=Math.max(b.time,p.ready);
-  b.collectPack(m);assert.ok(p.used);
+  const before=m.star;
+  b.collectPack(m);assert.ok(p.used);assert.equal(m.star,before+1);
 }
 function noRoll(){assert.fail('An existing upgrade was rerolled')}
 
@@ -58,6 +59,8 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   });
   b.packs=originals.slice();b.ammoRoll=noRoll;
   const boss=b.spawnMech();
+  assert.equal(boss.star,b.wave+13);
+  b.promote(boss,182);
   assert.equal(boss.star,200);assert.deepEqual(boss.ammo,expected);
   let rolls=0;b.ammoRoll=()=>++rolls%2 ? .1 : .9;
   boss.protection=0;b.hurtMerc(boss,boss.max*101);
@@ -66,18 +69,18 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   let carrier=b.spawn(centre,0);
   const contents=Object.fromEntries(Object.entries(expected).map(([id,count])=>[id,count/shares.length]));
   for(const p of shares){
+    assert.equal(p.rank,1);assert.equal(p.sourceRank,200);
     assert.deepEqual(p.inherited.ammo,contents);
     assert.ok(types.includes(p.ammo));add(expected,p.ammo);
     pickup(b,carrier,p);
   }
-  assert.equal(carrier.star,200);assert.equal(carrier.gear,18);
+  assert.equal(carrier.star,5);assert.equal(carrier.gear,18);
   assert.deepEqual(carrier.ammo,expected);
   // Recovered packs expose one existing upgrade and all remaining stacks.
   // Recipients already own an ordinary pack. No extra rolls or lost copies.
   for(const [slot,ammo] of [[1,'ricochet'],[7,'penetration'],[4,'ricochet']]){
-    const before=carrier.star;
     b.hurtMerc(carrier,carrier.max*101);b.refresh();
-    const [drop]=live(b);assert.ok(drop.mechPack);
+    const [drop]=live(b);assert.ok(drop.mechPack);assert.equal(drop.rank,1);
     const stacks={...drop.inherited.ammo};
     assert.ok(types.includes(drop.ammo));add(stacks,drop.ammo);
     assert.deepEqual(stacks,expected);
@@ -87,7 +90,7 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
     b.packs.push(own);pickup(b,next,own);add(expected,ammo);
     pickup(b,next,drop);b.collectPack(next);
     assert.deepEqual(next.ammo,expected);
-    assert.equal(next.star,before+1);
+    assert.equal(next.star,2);
     assert.equal(next.gear,expected.penetration+expected.ricochet);
     carrier=next;
   }

@@ -76,14 +76,18 @@ assert.equal(names.size,28);
 // Trigger as part of the regular simulation, then add stars mid-recharge.
 for(const side of ['merc','zombie']){
   const {b,u}=scene('grenadier',side,7);
+  // The isolated target fixture uses inflated HP. Remove its artificial
+  // wound so a real promotion never carries it into a smaller HP pool.
+  u.hp=u.max;
   b.step();
   assert.equal(b.stats.masteries,2);
   const timers=u.masteryCD.slice();
   assert.ok(timers.every(v=>v>0));
   if(side==='merc')b.promote(u,3);
-  else{
+  else for(let n=1;n<=3;n++){
     b.pools.push({x:u.x,y:u.y,ready:0,rank:3,life:8});
     b.zombie(u);
+    assert.equal(u.star,7+n);
   }
   assert.equal(u.star,10);
   b.step();
