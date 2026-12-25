@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51777550355' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51778150922' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
@@ -26,7 +26,7 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 51777550355
+          run-id: 51778150922
           name: outbreak-android
           path: package
       - name: Prepare device checks
