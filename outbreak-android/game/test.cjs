@@ -93,6 +93,7 @@ require('./signature-test.cjs');
 require('./tactics-test.cjs');
 require('./growth-test.cjs');
 require('./mech-test.cjs');
+require('./walkover-test.cjs');
 require('./rate-test.cjs');
 require('./armour-test.cjs');
 require('./gear-test.cjs');

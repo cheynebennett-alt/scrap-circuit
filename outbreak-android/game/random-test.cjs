@@ -96,8 +96,9 @@ for(const [kind,role] of Object.entries(roles)){
   b.turn(m);
   assert.deepEqual(m.specs,[]);
   assert.deepEqual(Object.keys(m.skills),[],'All defender skills disappear on conversion');
-  assert.equal(m.star,5003);
-  assert.equal(Object.values(m.traits).reduce((sum,n)=>sum+n,0),5004);
+  assert.equal(m.star,10005);
+  assert.equal(Object.values(m.traits).reduce((sum,n)=>sum+n,0),10006);
+  assert.equal(Object.values(m.genes).reduce((sum,n)=>sum+n,0),5003);
   assert.ok(Object.keys(m.traits).every(key=>role.mutations.includes(key)));
 }
 {

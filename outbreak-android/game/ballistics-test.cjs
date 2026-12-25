@@ -99,4 +99,21 @@ for(const ammo of ['penetration','ricochet']){
   assert.equal(b.stats.penetrations+b.stats.ricochets,1);
   assert.ok(lost(back)>0);
 }
+// A moving mech picks up ammunition on the way to a distant target.
+// Apply the bonus once per shell in the first volley after pickup.
+for(const ammo of ['penetration','ricochet']){
+  const {b,foe}=arena([]);
+  const front=foe(390),back=foe(440);
+  const pack=b.rollPack({...at(122),weapon:'cryo',ability:'repair',ammo,life:44,ready:0});
+  b.wave=5;b.packs=[pack];
+  const boss=b.spawnMech();Object.assign(boss,at(90));boss.protection=0;
+  b.refresh();
+  for(let i=0;i<120&&lost(front)===0;i++)b.mechAttack(boss);
+  assert.ok(pack.used);assert.equal(boss.ammo[ammo],1);
+  assert.equal(boss.star,6);assert.equal(b.stats.packsConsumed,1);
+  assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
+  close(lost(front),2*12*1.6*.95);
+  close(lost(back),lost(front)*(ammo==='penetration'?.5:.4));
+  assert.equal(b.stats.penetrations+b.stats.ricochets,2);
+}
 console.log('PASS: penetration, ricochet, combined shots, walls, closed doors, shields, stacks, class perks, all six pack weapons and mech cannons.');

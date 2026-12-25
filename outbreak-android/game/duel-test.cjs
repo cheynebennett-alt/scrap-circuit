@@ -22,7 +22,7 @@ function duel(a,c,star,i,rewards=true){
  const m=b.spawn({x:72,y:72},slot[a]),z=b.spawn({x:72,y:72},slot[c]);
  assert.equal(m.kind,classes[a]);assert.equal(z.kind,classes[c]);
  assert.ok(!m.star&&!z.star,'Choose test stage 0-3, all fighters must start at 0');
- b.units=[m,z];b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,101*z.hp);b.turn(z);
+ b.units=[m,z];b.promote(m,star);b.promote(z,star);b.hurtMerc(z,101*z.hp);b.turn(z);
  assert.equal(z.star,m.star);assert.equal(z.star,star);
  b.events=[];b.packs=[];b.refresh();b.started=true;z.protection=0;
  const k=i%4,D=i%5,flip=(i+Math.floor(i/20))%2===0?1:-1;

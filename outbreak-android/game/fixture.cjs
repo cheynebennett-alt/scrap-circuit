@@ -1,19 +1,29 @@
-// Isolated test fixture for the fractional legacy loadout calculations.
-// Only a regular merc in a separate arena collects the supplied copies.
-// The live battle, its loot and its random streams are never consumed.
+// Exercise ordinary pickups in the battle that will scatter the wreck.
+// Keep the stack together to check the one-pack-per-contact rule.
 const assert=require('node:assert/strict');
-const {Battle}=require('./sim.js');
-function equipFixture(boss,items){
+function collectForMech(b,boss,items){
   assert.ok(boss.boss);
-  assert.equal(boss.gear,0);
-  const arena=new Battle(6,false,{},119),centre=arena.mechPoint();
-  const donor=arena.spawn(centre,0);
-  for(const {weapon,ability,ammo} of items){
-    const p=arena.rollPack({...centre,weapon,ability,ammo,life:44,ready:0});
-    arena.packs.push(p);arena.collectPack(donor);assert.ok(p.used);
+  const start=boss.star,gear=boss.gear,consumed=b.stats.packsConsumed,recovered=b.recovered;
+  const stack=items.map(item=>b.rollPack({life:44,ready:b.time,...item,x:boss.x,y:boss.y}));
+  b.packs.push(...stack);
+  b.time=Math.max(b.time,...stack.map(p=>p.ready));
+  if(boss.protection>0){
+    b.collectPack(boss);
+    assert.ok(stack.every(p=>!p.used));
+    assert.equal(boss.gear,gear);assert.equal(boss.star,start);
+    boss.protection=0;
   }
-  assert.equal(donor.gear,items.length);
-  for(const key of ['gear','weapons','abilities','ammo','gearCD','lastWeapon','lastAbility','lastAmmo'])
-    boss[key]=donor[key];
+  for(const [i,p] of stack.entries()){
+    const before=[p.weapon,p.ability,p.ammo];
+    b.collectPack(boss);
+    assert.ok(p.used);
+    assert.equal(boss.star,start+i+1);assert.equal(boss.gear,gear+i+1);
+    assert.deepEqual([boss.lastWeapon,boss.lastAbility,boss.lastAmmo],before);
+    assert.ok(stack.slice(i+1).every(q=>!q.used));
+  }
+  b.collectPack(boss);
+  assert.equal(boss.star,start+stack.length);
+  assert.equal(b.stats.packsConsumed,consumed+stack.length);
+  assert.equal(b.recovered,recovered);
 }
-module.exports={equipFixture};
+module.exports={collectForMech};

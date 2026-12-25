@@ -1,6 +1,6 @@
 // Siege Mech wreckage scatters across the arena. Only living mercs can claim it.
 const assert=require('node:assert/strict');
-const {equipFixture}=require('./fixture.cjs');
+const {collectForMech}=require('./fixture.cjs');
 const {Battle,Field,STEP,packWeapons,packAbilities}=require('./sim.js');
 const wall='#'.repeat(33),lane='#'+'.'.repeat(31)+'#';
 const pos=({x,y})=>({x,y});
@@ -116,17 +116,22 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(second.star,10);assert.equal(second.gear,0);
   assert.equal(b.stats.packsConsumed,0);
   second.protection=0;
+  Object.assign(second,pos(ordinary));b.collectPack(second);
+  assert.ok(!ordinary.used,'Mech collected before the pack was ready');
   b.time=ordinary.ready;
-  for(const drop of [...drops,ordinary]){Object.assign(second,pos(drop));b.collectPack(second)}
+  for(const drop of drops){Object.assign(second,pos(drop));b.collectPack(second)}
   assert.deepEqual(b.packs,[...drops,ordinary]);assert.ok(b.packs.every(d=>!d.used));
-  assert.equal(b.recovered,0);
+  Object.assign(second,pos(ordinary));b.collectPack(second);b.collectPack(second);
+  assert.ok(ordinary.used);assert.equal(second.star,11);assert.equal(second.gear,1);
+  assert.equal(b.stats.packsConsumed,1);assert.equal(b.recovered,0);
+  assert.ok(drops.every(d=>!d.used));
   const survivor=b.spawn(p,0);
   b.collectPack(survivor);
   assert.equal(survivor.star,p.rank);
   checkLoadout(survivor,p);
   Object.assign(survivor,pos(ordinary));b.collectPack(survivor);
-  assert.ok(ordinary.used);assert.equal(survivor.star,2);assert.equal(survivor.gear,2);
-  assert.equal(second.star,10);assert.equal(second.gear,0);
+  assert.equal(survivor.star,1);assert.equal(survivor.gear,1);
+  assert.equal(b.recovered,1);assert.equal(b.stats.packsConsumed,1);
 }
 {
   const {b,p}=wreck();
@@ -167,8 +172,8 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(m.star,3);
   m.gearCD.rail=2;m.gearCD.pulse=3;
   const boss=b.spawnMech();boss.protection=0;
-  equipFixture(boss,[drop('rail','repair'),drop('rail','pulse'),drop('cryo','repair')]);
-  assert.equal(boss.star,5);assert.equal(boss.gear,3);
+  collectForMech(b,boss,[drop('rail','repair'),drop('rail','pulse'),drop('cryo','repair')]);
+  assert.equal(boss.star,8);assert.equal(boss.gear,3);
   boss.gearCD.cryo=1;boss.gearCD.repair=4;
   b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
   b.hurtMerc(boss,boss.max*101);
@@ -222,4 +227,4 @@ for(const wide of [false,true]){
   }
   assert.ok(patterns.size>1,'Scatter varies between runs');
 }
-console.log('PASS: five fresh 1★ drops, retained floor packs, legacy gear shares, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+console.log('PASS: five fresh 1★ drops, retained floor packs, collected gear shares, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

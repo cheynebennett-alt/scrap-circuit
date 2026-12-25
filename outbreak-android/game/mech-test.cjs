@@ -86,7 +86,7 @@ for(const wide of [false,true]){
   }
   assert.equal(b.packs[0],underfoot);
   b.step();assert.equal(mech.protection,0);
-  b.collectPack(mech);assert.ok(!underfoot.used);
+  assert.equal(mech.order,'fire');assert.ok(!underfoot.used,'A stationary mech must leave loot alone');
   assert.ok(Math.abs(underfoot.life-35)<1e-8,'The original expiry timer keeps running');
   assert.equal(mech.gear,0);assert.equal(mech.loot??null,null);
   assert.equal(b.events.filter(e=>e.boss&&e.key==='heavy').length,2);

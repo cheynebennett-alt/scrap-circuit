@@ -729,7 +729,9 @@ class Battle {
     u.protection=SPAWN_PROTECTION;u.order='hunt';u.firing=0;
     u.burn=u.fireLock=0;u.fireSource=null; // Returned grenades stop burning a merc on conversion.
     u.signatureCD=u.ward=u.blockFraction=0;
-    u.team='zombie';u.kills=0;u.incubate=0;u.star=Math.ceil(u.star/2);u.cd=interval(u,.1);clearKit(u);
+    // Keep the merc's exact star level. The new form rebuilds its health,
+    // mutations and genes at that level, with no equipment or kill history.
+    u.team='zombie';u.kills=0;u.incubate=0;u.cd=interval(u,.1);clearKit(u);
     u.skills={};u.specs=[];u.lastSpec=null;u.retreatTime=0;u.chill=0;u.weak=u.wither=0;u.entry=null;u.slow=u.sprinting=u.frenzy=0;
     for(const key of traitTimers)u[key]=0;
     u.hp=u.max=hordeHealth(u.kind,u.star,this.tier.shell);
@@ -1236,12 +1238,20 @@ class Battle {
     return p;
   }
   collectPack(u){
-    if(u.team!=='merc'||u.boss||u.dead||u.incubate||this.turningNear(u))return;
-    for(let p of this.packs)if(!p.used&&p.life>0&&this.time>=p.ready&&dist(p,u)<24&&this.f.visible(u,p)&&!this.turningNear(p)){
-      p.used=true;this.promote(u,1);this.recovered++;addItem(u,this.rollPack(p));
+    if(u.team!=='merc'||u.dead||u.incubate||(u.boss&&shielded(u))||this.turningNear(u))return;
+    for(const p of this.packs){
+      // Wreckage and recovered carrier gear stay exclusive to regular mercs.
+      if(p.used||p.life<=0||this.time<p.ready||(u.boss&&p.mechPack))continue;
+      if(dist(p,u)>=24||!this.f.visible(u,p)||this.turningNear(p))continue;
+      p.used=true;
+      this.promote(u,1);
+      if(u.boss)this.stats.packsConsumed++;
+      else this.recovered++;
+      addItem(u,this.rollPack(p));
       const w=packWeapons[p.weapon],a=packAbilities[p.ability];
       this.event('pickup',u,{color:p.mechPack?GOLD:w.color,r:15,mechPack:!!p.mechPack,rank:p.rank,
-        msg:p.mechPack?'MECH +'+p.rank+'★':w.name+' + '+a.name});break;
+        msg:p.mechPack?'MECH +'+p.rank+'★':w.name+' + '+a.name});
+      break;
     }
   }
   zombie(u){
@@ -1378,7 +1388,13 @@ class Battle {
     if(!z){
       z=this.nearest(u,this.zeds).hit;
       u.order=z?'pursue':'guard';
-      if(z)this.walk(u,z,30*(u.chill>0 ? .55 : 1)*(u.slow>0 ? .42 : 1)*(1-u.wither));
+      if(z){
+        // Pursuit is the only pickup window. Opening a door, being pushed,
+        // landing and firing in place must not claim a pack under the mech.
+        const {x,y}=u;
+        this.walk(u,z,30*(u.chill>0 ? .55 : 1)*(u.slow>0 ? .42 : 1)*(1-u.wither));
+        if(u.x!==x||u.y!==y)this.collectPack(u);
+      }
       return;
     }
     u.order='fire';u.angle=Math.atan2(z.y-u.y,z.x-u.x);

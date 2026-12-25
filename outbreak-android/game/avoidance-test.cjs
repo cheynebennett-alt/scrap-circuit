@@ -54,6 +54,7 @@ for(const arriving of [false,true]){
   }
   b.step();
   assert.equal(ally.team,'zombie');assert.equal(ally.protection,3);
+  assert.equal(ally.star,200);assert.equal(ally.gear,0);assert.ok(!ally.mechGear);
   for(let i=0;i<89&&!p.used;i++)b.step();
   assert.ok(p.used&&ally.protection>0);assert.equal(m.star,4);
   assert.equal(m.gear,1);

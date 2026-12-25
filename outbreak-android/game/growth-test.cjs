@@ -50,13 +50,13 @@ for(const slot of slots){
     close(b.classBite(z,m,10),10+rank);
   }
   infect(b,m);
-  assert.equal(m.star,5000);close(m.scale,501);close(m.hp,hordeHealth(m.kind,5000));
+  assert.equal(m.star,10000);close(m.scale,1001);close(m.hp,hordeHealth(m.kind,10000));
 }
 // A full-health veteran survives the opening second of equal-level melee.
 // Real attacks, including all class rolls, run on the normal game clock.
 for(const star of [100,200])for(const i of slots)for(const j of slots){
   const b=arena(),m=b.spawn({x:380,y:120},i),z=b.spawn({x:356,y:120},j);
-  b.promote(m,star);b.promote(z,star*2);infect(b,z);
+  b.promote(m,star);b.promote(z,star);infect(b,z);
   m.cd=z.cd=0;
   for(let t=0;t<1/STEP;t++)b.step();
   assert.ok(!z.dead&&!m.incubate&&m.hp>0&&z.hp>0,star+' stars '+m.kind+' vs '+z.kind);
@@ -65,7 +65,7 @@ for(const star of [100,200])for(const i of slots)for(const j of slots){
 // shoot first, so a win requires actual survival, not just high bite damage.
 for(const i of slots)for(const j of slots){
   const b=arena(),m=b.spawn({x:560,y:120},i),z=b.spawn({x:250,y:120},j);
-  b.promote(m,3);b.promote(z,400);infect(b,z);m.cd=0;
+  b.promote(m,3);b.promote(z,200);infect(b,z);m.cd=0;
   assert.equal(z.star,200);assert.equal(m.star,3);
   assert.ok(b.ability('rally',z));
   for(let t=0;t<35/STEP&&!z.dead&&!m.incubate;t++)b.step();
@@ -85,7 +85,7 @@ for(const i of slots)for(const j of slots){
 // saboteur's multiplier is used, even when the thrower has gained stars.
 {
   const b=arena(),m=b.spawn({x:100,y:120},7),z=b.spawn({x:250,y:120},7),a=b.spawn({x:280,y:120},0);
-  b.promote(m,3);b.promote(z,400);infect(b,z);infect(b,a);
+  b.promote(m,3);b.promote(z,200);infect(b,z);infect(b,a);
   assert.ok(b.throwGrenade(m));const g=b.grenades[0];
   close(g.damage,g.baseDamage*1.3);g.life-=.75;
   b.sabotage(z);assert.ok(g.hacked);close(g.damage,g.baseDamage*21);
@@ -94,7 +94,7 @@ for(const i of slots)for(const j of slots){
 // The same ranked attack against the same defender has a fixed slope.
 for(const n of [0,1,3,5,6,20,200,1000]){
   const b=arena(),m=b.spawn({x:100,y:120},0),z=b.spawn({x:205,y:120},0);
-  b.promote(m,n);b.promote(z,400);infect(b,z);m.cd=0;
+  b.promote(m,n);b.promote(z,200);infect(b,z);m.cd=0;
   b.combatRoll=()=>.5;b.merc(m);
   close(z.max-z.hp,21.4*(1+n/10)*(1-rankResistance(200)));
 }

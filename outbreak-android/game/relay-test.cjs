@@ -93,7 +93,7 @@ for(const shares of [1,5]){
     assert.equal(p.inherited.gear,gear-1);
     assert.ok(weapons[p.weapon]&&abilities[p.ability]);
     b.turn(m);b.refresh();
-    assert.equal(m.team,'zombie');assert.equal(m.star,Math.ceil(star/2));
+    assert.equal(m.team,'zombie');assert.equal(m.star,star);
     assert.equal(m.mechGear,false);assert.deepEqual(m.gearCD,{});
     assert.equal(m.gear,0);assert.deepEqual(m.weapons,{});assert.deepEqual(m.abilities,{});
     const next=b.spawn(p,slot),other=b.spawn(p,1);
@@ -102,7 +102,7 @@ for(const shares of [1,5]){
     next.gearCD.laser=2;next.gearCD.siphon=3;
     b.time=p.ready-STEP;b.collectPack(next);assert.ok(!p.used);
     b.time=p.ready;m.protection=0;m.cd=10;b.stance='feed';b.zombie(m);b.collectPack(m);
-    assert.equal(m.star,Math.ceil(star/2));assert.equal(m.gear,0);assert.ok(!p.used);
+    assert.equal(m.star,star);assert.equal(m.gear,0);assert.ok(!p.used);
     b.wave+=5;
     const later=b.spawnMech();
     assert.equal(later.star,b.wave);assert.equal(later.gear,0);
@@ -122,4 +122,4 @@ for(const shares of [1,5]){
     m=next;
   }
 }
-console.log('PASS: 200★ carriers drop 1★. All gear survives three transfers. Ordinary drops, conversion, delays and exclusive pickup verified.');
+console.log('PASS: 200★ carriers keep their rank on conversion and drop 1★. All gear survives three transfers. Ordinary drops, conversion, delays and exclusive pickup verified.');

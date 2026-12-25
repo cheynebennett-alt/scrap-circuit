@@ -183,7 +183,7 @@ console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Bloom, carr
 // random rolls. Fallout and Rupture modify the base before rank is applied.
 for(const slot of [7,13])for(const level of [0,1,2,6,7,10,20,200])for(const enhanced of [false,true]){
   const b=new Battle(0,false,{},500+level),z=b.spawn(b.f.floor[0],slot);
-  b.units=[z];b.promote(z,level*2);b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;b.refresh();
+  b.units=[z];b.promote(z,level);b.hurtMerc(z,101*z.max);b.turn(z);z.protection=0;b.refresh();
   assert.equal(z.star,level);z.genes={};z.traits={};
   if(enhanced){z.genes.fallout=2;z.traits.rupture=2}
   b.hit(z,101*z.max,null);

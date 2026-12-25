@@ -65,7 +65,8 @@ for(const weapon of weapons)for(const ability of powers){
   const cd=m.gearCD[weapon];give(b,m,weapon,ability);
   assert.equal(m.weapons[weapon],2);assert.equal(m.abilities[ability],2);
   close(m.gearCD[weapon],cd*1.7/1.8);
-  b.hurtMerc(m,m.max*101);b.turn(m);
+  const finalRank=m.star;
+  b.hurtMerc(m,m.max*101);b.turn(m);assert.equal(m.star,finalRank);
   assert.equal(m.gear,0);assert.deepEqual(m.weapons,{});assert.deepEqual(m.abilities,{});
   assert.deepEqual(m.gearCD,{});assert.deepEqual(m.masteryCD,[0,0]);
 }
@@ -92,7 +93,8 @@ for(const weapon of weapons)for(const ability of powers){
   const originals=structuredClone(b.packs);
   const boss=b.spawnMech();b.refresh();assert.equal(boss.gear,0);assert.equal(boss.star,5);
   assert.deepEqual(b.packs,originals);useGear(b,boss);assert.equal(z.hp,z.max);
-  b.time=5;boss.protection=0;boss.hp-=100;b.collectPack(boss);b.mechAttack(boss);useGear(b,boss);
+  // Firing in place after the shield drops is not a walk over the stack.
+  b.time=5;boss.protection=0;boss.hp-=100;b.mechAttack(boss);useGear(b,boss);
   assert.deepEqual(b.packs,originals);assert.equal(boss.gear,0);
   assert.equal(b.stats.packShots,0);assert.equal(b.stats.packCasts,0);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);

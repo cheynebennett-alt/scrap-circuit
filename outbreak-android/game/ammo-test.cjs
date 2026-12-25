@@ -1,6 +1,6 @@
 // Run with node game/ammo-test.cjs. Fresh rolls, split loot and repeated recovery.
 const assert=require('node:assert/strict');
-const {equipFixture}=require('./fixture.cjs');
+const {collectForMech}=require('./fixture.cjs');
 const {Battle}=require('./sim.js');
 const types=['penetration','ricochet'];
 const pos=({x,y})=>({x,y});
@@ -50,7 +50,7 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   b.turn(donor);b.refresh();pickup(b,m,p);b.collectPack(m);
   assert.deepEqual(m.ammo,{[p.ammo]:1});assert.equal(m.gear,1);
 }
-// A synthetic legacy kit contains 13 upgrades. Only the five fresh
+// The mech collects 13 ordinary upgrades. Only the five fresh
 // sets need new ammo rolls, even when the recipient changes repeatedly.
 {
   const b=arena(),centre=b.mechPoint(),expected={};
@@ -61,7 +61,7 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   b.ammoRoll=noRoll;
   const boss=b.spawnMech();
   assert.equal(boss.star,b.wave);assert.equal(boss.gear,0);
-  equipFixture(boss,originals);b.promote(boss,195);
+  collectForMech(b,boss,originals);b.promote(boss,200-boss.star);
   assert.equal(boss.star,200);assert.deepEqual(boss.ammo,expected);
   let rolls=0;b.ammoRoll=()=>++rolls%2 ? .1 : .9;
   boss.protection=0;b.hurtMerc(boss,boss.max*101);
@@ -85,7 +85,8 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
     const stacks={...drop.inherited.ammo};
     assert.ok(types.includes(drop.ammo));add(stacks,drop.ammo);
     assert.deepEqual(stacks,expected);
-    b.turn(carrier);b.refresh();assert.deepEqual(carrier.ammo,{});
+    const level=carrier.star;
+    b.turn(carrier);b.refresh();assert.equal(carrier.star,level);assert.deepEqual(carrier.ammo,{});
     const next=b.spawn(drop,slot);
     const own=b.rollPack({...pos(drop),rank:1,ready:b.time,life:44,weapon:'cryo',ability:'repair',ammo});
     b.packs.push(own);pickup(b,next,own);add(expected,ammo);
@@ -96,4 +97,4 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
     carrier=next;
   }
 }
-console.log('PASS: 72 gear and ammo combinations, exact split, stacked upgrades, synthetic legacy ammo, conversion and three recoveries.');
+console.log('PASS: 72 gear and ammo combinations, exact split, stacked upgrades, mech ammo pickups, conversion and three recoveries.');

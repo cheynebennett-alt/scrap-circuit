@@ -18,7 +18,7 @@ function convert(b,star=0,slot=0){
   b.hurtMerc(u,101*u.max);
   b.turn(u);b.refresh();b.packs=[];
   assert.equal(u.team,'zombie');
-  assert.equal(u.star,Math.ceil(star/2));
+  assert.equal(u.star,star);
   assert.equal(u.hp,u.max);
   assert.equal(u.protection,3);
   return u;
@@ -33,7 +33,7 @@ function pickup(b,u,rank){
 // Keep the attacking rifle or Walker at zero stars. Compare real shots and
 // bites with no weapon variance, armour traits, squad effects or lab boosts.
 function damage(star,shot){
-  const b=arena(),m=b.spawn(at(120),0),z=convert(b,shot?2*star:0);
+  const b=arena(),m=b.spawn(at(120),0),z=convert(b,shot?star:0);
   if(!shot)b.promote(m,star);
   z.protection=0;
   const victim=shot?z:m;
@@ -59,7 +59,7 @@ for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
 // Siphon and Leech each use the HP removed after armour. Multiple bites
 // can land in a single frame, and blocked damage must never be harvested.
 for(const leech of [false,true]){
-  const b=arena(),m=b.spawn(at(120),0),z=convert(b,400);
+  const b=arena(),m=b.spawn(at(120),0),z=convert(b,200);
   b.promote(m,200);z.protection=0;z.cd=0;z.hp-=500;z.lifeSteal=100;
   if(leech)b.mutation='leech';
   const start=z.hp;
@@ -93,7 +93,7 @@ for(const leech of [false,true]){
 // Inherited stars replace the merc's old durability. Essence must use the
 // current total even when the increase crosses the veteran threshold.
 {
-  const b=arena({shell:3}),z=convert(b,5);
+  const b=arena({shell:3}),z=convert(b,3);
   close(z.max,hordeHealth(z.kind,3,3),'Inherited HP and horde armour');
   b.hit(z,1e6,null);
   assert.equal(z.hp,z.max);
@@ -113,7 +113,7 @@ for(const leech of [false,true]){
 
 // Armour and Surge stack on the remaining damage down to 1% of raw.
 for(const star of [4,187,188,200]){
-  const b=arena(),z=convert(b,star*2,2);
+  const b=arena(),z=convert(b,star,2);
   assert.ok(z.damageFactor>0 && z.damageFactor<1);
   z.protection=0;
   const damage=30*(1-rankResistance(z.star))*z.damageFactor;

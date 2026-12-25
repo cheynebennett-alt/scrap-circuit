@@ -12,7 +12,7 @@ function setup(){
 }
 function zombie(b,slot,stars){
   const z=b.spawn({x:200,y:120},slot);
-  b.promote(z,2*stars);b.hurtMerc(z,101*z.max);b.turn(z);
+  b.promote(z,stars);b.hurtMerc(z,101*z.max);b.turn(z);
   z.protection=0;b.packs=[];b.refresh();return z;
 }
 for(const n of [0,1,10,100,187,188,189,200,10000]){

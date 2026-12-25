@@ -29,7 +29,7 @@ function rewards(u,n){
   assert.ok(Math.abs((z.max-z.hp)-11)<1e-7,'Kill does not grant the essence heal');
   assert.equal(b.packs[0].rank,1);assert.equal(m.incubate,5);
   b.hit(m,1000,other);b.turn(m);b.hit(m,1,z);
-  rewards(z,1);rewards(other,0);assert.equal(m.star,100);
+  rewards(z,1);rewards(other,0);assert.equal(m.star,200);
   // Same unit turns only once. Its old merc kill count cannot carry over.
   assert.equal(m.kills,0);assert.equal(b.packs.length,1);
 }
@@ -43,7 +43,7 @@ function rewards(u,n){
   for(const z of targets)b.hit(z,50,shooter);
   rewards(shooter,3);
   b.hurtMerc(shooter,1e7);b.turn(shooter);
-  assert.equal(shooter.star,2);assert.equal(shooter.kills,0);
+  assert.equal(shooter.star,3);assert.equal(shooter.kills,0);
 }
 {
   const {b,merc,zombie}=arena(),z=zombie(160,10),primary=merc(210),a=merc(240),c=merc(275);

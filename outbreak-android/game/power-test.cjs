@@ -1,7 +1,7 @@
 // Exercise actual hits and heals. Fractional inventory alone cannot prove
 // that a share deals its fraction of the mech's stacked, capped effects.
 const assert=require('node:assert/strict');
-const {equipFixture}=require('./fixture.cjs');
+const {collectForMech}=require('./fixture.cjs');
 const {Battle,Field,strength,useGear}=require('./sim.js');
 const close=(a,b,what)=>assert.ok(Math.abs(a-b)<1e-7,what+': got '+a+', expected '+b);
 const pos=({x,y})=>({x,y});
@@ -25,7 +25,7 @@ function encounter(n,ammo,matching=false){
   b.packs=[]; // Ignore the two targets' conversion drops.
   const boss=b.spawnMech();b.refresh();
   assert.equal(boss.star,b.wave);
-  equipFixture(boss,Array.from({length:n},()=>({weapon:'rail',ability:'repair',ammo})));
+  collectForMech(b,boss,Array.from({length:n},()=>({weapon:'rail',ability:'repair',ammo})));
   const bossRank=n===8?203:200;
   b.promote(boss,bossRank-boss.star);
   assert.equal(boss.star,bossRank);
@@ -143,8 +143,8 @@ for(const ammo of ['penetration','ricochet']){
     pickup(m,drops[0]);b.wave=10;
     const later=b.spawnMech();
     assert.equal(later.star,10);assert.equal(later.gear,0);
-    equipFixture(later,[{weapon:'rail',ability:'repair',ammo}]);
-    b.promote(later,195);assert.equal(later.star,205);
+    collectForMech(b,later,[{weapon:'rail',ability:'repair',ammo}]);
+    b.promote(later,205-later.star);assert.equal(later.star,205);
     b.gearRoll=()=>.99;b.ammoRoll=()=>ammo==='penetration'?.99:0;
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
@@ -155,4 +155,4 @@ for(const ammo of ['penetration','ricochet']){
     b.promote(m,395);check(m,10,405);
   }
 }
-console.log('PASS: Synthetic legacy loadouts. One fifth of rail damage, repair and capped ammo per share. Matching fresh gear, two carrier deaths and merging loot from two bosses verified.');
+console.log('PASS: Real mech pickups. One fifth of rail damage, repair and capped ammo per share. Matching fresh gear, two carrier deaths and merging loot from two bosses verified.');

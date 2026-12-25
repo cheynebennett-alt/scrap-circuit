@@ -16,7 +16,7 @@ function group(kind,side,rank){
   b.combatRoll=()=>.5;
   const spawn=(team,x,y,type='rifle',stars=0)=>{
     const unit=b.spawn({x,y},slots[type]);
-    b.promote(unit,team==='zombie'?stars*2:stars);
+    b.promote(unit,stars);
     if(team==='zombie'){convert(b,unit);unit.protection=0}
     assert.equal(unit.star,stars);
     return unit;

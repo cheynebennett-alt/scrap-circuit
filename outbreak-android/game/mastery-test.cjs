@@ -9,7 +9,7 @@ function scene(kind,side,rank){
   b.f=new Field([wall,line,line,line,wall]);b.units=[];b.started=true;
   const make=(team,x,slot=0,level=0)=>{
     const v=b.spawn({x,y:120},slot);
-    b.promote(v,team==='merc'?level:level*2);
+    b.promote(v,level);
     if(team==='zombie'){b.hurtMerc(v,v.max*101);b.turn(v);v.protection=0}
     v.cd=0;v.max=50000;v.hp=v.max;return v;
   };
@@ -118,7 +118,7 @@ for(const side of ['merc','zombie']){
   const {b,u}=scene('scout','merc',14);
   u.masteryCD=[1,2];
   b.hurtMerc(u,u.max*101);b.turn(u);
-  assert.equal(u.team,'zombie');assert.equal(u.star,7);
+  assert.equal(u.team,'zombie');assert.equal(u.star,14);
   assert.deepEqual(u.masteryCD,[0,0]);
   assert.equal(useMasteries(b,u),0);
 }

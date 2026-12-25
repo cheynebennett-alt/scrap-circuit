@@ -134,7 +134,7 @@ function pair(trait,distance) {
   b.started = true;
   b.hurtMerc(u,2*u.hp);
   for (let i=0;i<Math.round(5/STEP);i++) b.step();
-  assert.equal(u.star,19,'Veteran conversion keeps half the rank, rounded up');
+  assert.equal(u.star,37,'Veteran conversion keeps every star');
   checkZombie(u);
   assert.deepEqual(b.packs.map(p=>p.rank),[1],'Veteran gear always gives one star');
 }

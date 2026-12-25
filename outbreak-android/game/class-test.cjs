@@ -71,7 +71,7 @@ assert.deepEqual(rolled,new Set(Object.keys(classGenes)));
 for(const [i,kind] of Object.keys(forms).entries()){
   const b=new Battle(),u=b.units[0];
   b.units=[u];u.kind=kind;
-  b.promote(u,i*2);
+  b.promote(u,i);
   convert(b,u);b.refresh();
   assert.equal(u.star,i);
   for(const rank of [1,1,7,100]){
@@ -83,6 +83,32 @@ for(const [i,kind] of Object.keys(forms).entries()){
     checkRolls(u);
     for(const gene in before)assert.ok(u.genes[gene]>=before[gene],'Roles never reroll earlier traits');
   }
+}
+
+// Follow the real incubation clock. A zombie keeps the exact merc level
+// and receives class-appropriate durability and rolls, never merc gear.
+for(const kind of Object.keys(forms))for(const rank of [0,1,2,7,37,200,10001]){
+  const b=new Battle(0,false,{shell:2},345);
+  const m=b.mercs.find(v=>v.kind===kind&&!v.star);
+  b.units=[m];b.refresh();b.started=true;
+  if(rank){
+    b.promote(m,rank-1);
+    b.packs=[b.rollPack({x:m.x,y:m.y,ready:0,life:44})];
+    b.collectPack(m);assert.equal(m.gear,1);
+  }
+  assert.equal(m.star,rank);
+  b.hurtMerc(m,101*m.max);
+  for(let i=1;i<Math.round(5/STEP);i++)b.step();
+  assert.ok(m.incubate>0);assert.equal(m.team,'merc');assert.equal(m.star,rank);
+  b.step();
+  assert.equal(m.team,'zombie');assert.equal(m.kind,kind);assert.equal(m.star,rank);
+  assert.equal(m.protection,3);assert.equal(m.hp,m.max);
+  assert.equal(m.max,hordeHealth(kind,rank,2));assert.equal(m.scale,1+rank/10);
+  assert.equal(b.peakRank,rank);assert.equal(m.gear,0);
+  for(const key of ['weapons','abilities','ammo','shares','skills','gearCD'])assert.deepEqual(m[key],{});
+  checkRolls(m);
+  const drops=b.packs.filter(p=>!p.used);
+  assert.equal(drops.length,1);assert.equal(drops[0].rank,1);
 }
 
 // Pack and essence pickups must reach the same rank and apply each
