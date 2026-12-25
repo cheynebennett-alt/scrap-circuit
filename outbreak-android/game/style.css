@@ -431,3 +431,55 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .pathRow small{color:#9fb9b4;font-size:10px}
 .pathRow small i{font-size:12px}
 @media(max-width:370px){.evoUnit b{font-size:16px}.evoUnit{gap:5px}.evoPath summary{gap:6px;padding:10px}.evoPath summary strong{font-size:17px}.pathRow{gap:6px;padding:8px}.pathRow b{font-size:16px}}
+
+/* Before and after values stay inside each card's tap area. */
+.evoPanel .content{gap:10px}
+.evoPanel .title{padding-bottom:8px}
+.compareKey{display:flex;gap:6px;align-items:center;color:var(--muted);font:10px DM,monospace;text-transform:uppercase;letter-spacing:.4px}
+.compareKey b{margin-right:auto;font-weight:400;color:#e3f1eb}
+.compareKey em{font-style:normal;color:var(--lime)}
+.evoChoice{align-items:center;row-gap:10px}
+.statSet{display:grid;grid-column:1/-1;width:100%;gap:3px;background:#050f1391;padding:7px 10px;border-radius:3px}
+.evoStat{display:flex;align-items:center;gap:8px;font:13px/1.22 DM,monospace;letter-spacing:0;color:#c4d6d2}
+.statLabel{font:16px/1.08 Bar,sans-serif;letter-spacing:.3px;color:#b7ceca;margin-right:auto}
+.statArrow{font:16px/1 Arial;color:#8baaaa}
+.statNext{color:var(--ink)}
+.evoPanel .evoChoice{padding:12px}
+.evoRank{top:14px}
+@media(max-width:375px),(max-height:690px){
+  .evoPanel .content{gap:7px}.evoChoices{gap:6px}
+  .evoPanel .evoChoice{padding:8px;row-gap:6px}
+  .evoName{font-size:18px}.evoRank{top:11px}
+  .evoDesc{font-size:12px;line-height:1.22;margin-top:2px}
+  .statSet{padding:5px 7px;gap:2px}
+  .evoStat{font-size:12px;gap:5px}.statLabel{font-size:14px}
+  .compareKey{font-size:9px;letter-spacing:0;gap:4px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .evoPanel .evoChoice{display:flex;justify-content:flex-start;align-items:flex-start;gap:7px;padding:10px}
+  .evoPanel .statSet{margin-top:auto;padding:6px}.evoName{font-size:20px}
+  .evoPanel .title{padding:9px 12px 0}.evoPanel .title .over{display:none}
+  .evoPanel .content{padding-top:5px}
+  .evoStat{font-size:11px;gap:4px}
+  .evoRank{top:16px}
+  .statLabel{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:365px){
+  .evoPanel .title{padding-top:6px}
+  .evoPanel h2{font-size:21px}
+  .evoPanel .evoChoice{padding:7px;gap:4px}
+  .evoPanel .content{gap:5px}
+  .evoPanel .statSet{padding:4px}
+  .evoName{font-size:17px}
+  .evoPanel .evoGlyph{height:25px;width:25px}
+  .evoRank{top:11px}
+  .evoStat{font-size:10px;gap:3px}
+  .statLabel{font-size:13px}
+}
+/* Leave room for two three-digit durations, including decimals and units. */
+@media(orientation:landscape) and (max-width:670px) and (max-height:540px){
+  .evoPanel .evoChoice{padding:6px}
+  .evoPanel .statSet{padding:4px}
+  .evoStat{font-size:10px;gap:2px}
+  .statLabel,.statArrow{font-size:12px}
+}

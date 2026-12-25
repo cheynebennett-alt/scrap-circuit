@@ -108,3 +108,4 @@ require('./avoidance-test.cjs');
 require('./incendiary-test.cjs');
 
 require('./choice-test.cjs');
+require('./powers-test.cjs');

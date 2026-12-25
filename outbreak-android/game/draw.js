@@ -1,7 +1,7 @@
 const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
-  arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
+  evoPulse:.46,arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
   signature:.62,chain:.98,mech:1.18,wreck:.85,claw:.23,
@@ -171,7 +171,7 @@ class View{
         e.radius=clamp(e.r||40,31,64);
         e.impact=fieldMask({x:e.tx??e.x,y:e.ty??e.y},e.radius+10,this.b.f);
       }
-      if(e.key==='smash'||e.key==='plague')e.mask=fieldMask(e,e.r+3,this.b.f);
+      if(e.key==='smash'||e.key==='plague'||e.key==='evoPulse')e.mask=fieldMask(e,e.r+3,this.b.f);
       if(e.key==='arc'||(e.key==='packShot'&&e.id==='tesla'))e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
       e.color=e.hacked?hackPink:e.key==='snare'?ICE:e.key==='blast'?'#ff702f':['death','breach','hit','wave','radio'].includes(e.key)?GOLD:GREEN;
@@ -218,6 +218,13 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'evoPulse':{
+          const radius=r*(reduce?1:.2+.8*Math.sin(a*Math.PI*.5));
+          disk(cx,radius,e.color+'18',e.color,2.5);
+          g.setLineDash([4,8]);
+          disk(cx,radius*.82,null,e.color+'ab',2);
+          g.setLineDash([]);break;
+        }
         case 'packShot':{
           const c=e.color||GOLD,start=Math.min(22,l*.42);
           const lead=reduce?l:start+(l-start)*Math.min(1,.36+a*3);
@@ -816,6 +823,16 @@ class View{
         stroke(guardHex,'#0a274a',5);stroke(guardHex,'#73cfff',2.5);g.restore();
       }
       if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.boneHP>0){
+        const r=size*21;
+        disk(u,r,null,'#1a3c50',3.5);
+        g.beginPath();g.arc(u.x,u.y,r,-Math.PI/2,-Math.PI/2+TAU*clamp(u.boneHP/boneMax(u),0,1));
+        g.strokeStyle='#9eeaff';g.lineWidth=2.6;g.stroke();
+      }
+      if(u.toxin&&!u.incubate)for(let j=0;j<3;j++){
+        const rise=reduce?.5:(t*1.2+j/3)%1;
+        disk({x:u.x+(j-1)*8,y:u.y-size*(7+rise*13)},3.3,'#a2ff41','#27402b',1.3);
+      }
       if(u.slow>0)disk(u,20*size,'#81edff55',ICE,3);
       if(u.team==='merc'&&!u.incubate&&u.weak>0){
         g.save();g.translate(u.x-17*size,u.y-4*size+Math.sin(5*t)*1.5);

@@ -1,5 +1,15 @@
 const $=id=>document.getElementById(id);
 const signs={
+ venom:'M8 2h8m-7 0v7L3 19q-1 3 2 3h14q3 0 2-3L15 9V2M7 14h10M10 17h.1m4 2h.1M11 11h.1',
+ bone:'M5 3l7 2 7-2 2 7-3 8-6 4-6-4-3-8zM8 7l1 2-1 2 2-1 4 5-1 2 2-1 2 1-1-2 1-2-2 1-5-5 1-2-2 1z',
+ magnet:'M5 3v10a7 7 0 0014 0V3h-4v10a3 3 0 01-6 0V3zM5 8h4m6 0h4M1 3l1 2m20-2-1 2',
+ dread:'M6 8v5l2 2v5h4v-5l2-2V8L10 5zM8 10h.1m4 0h.1M17 8q4 4 0 8m3-11q6 7 0 14M3 7q-4 5 0 10',
+ gift:'M5 4l5 1 2 6 2-6 5-1-2 8-5 9-5-9zM2 11l4 4m16-4-4 4M12 2v4M10 4h4',
+ link:'M8 4L3 11q-3 8 5 8 5 0 5-5M16 20l5-7q3-8-5-8-5 0-5 5M7 12h10m-3-3 3 3-3 3',
+ pack:'M2 4l6 5-2 4zm20 0-6 5 2 4zM12 2l3 7-3 3-3-3zM4 20l4-6 4 1 4-1 4 6-8-2z',
+ molt:'M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12A8 8 0 016 17l-2-2m0 5v-5h5M12 7l3 5-3 5-3-5z',
+ echo:'M12 9l3 3-3 3-3-3zM6 6q-6 6 0 12m12-12q6 6 0 12M4 3q-8 9 0 18m16-18q8 9 0 18',
+
  crate:'M3 6h18v14H3zM8 6V3h8v3M3 11h6m6 0h6M10 9h4v5h-4zM7 17h10',
  medal:'M4 3h5l3 5 3-5h5l-5 8M4 3l5 8M18 15a6 6 0 1 1-12 0 6 6 0 1 1 12 0M10 15l2-2 2 2-2 2z',
  rail:'M2 18l5-5 4 4-5 5M7 13L18 2l4 4-11 11M13 11l6-6M11 7l6 6',
@@ -94,12 +104,12 @@ const upgrades=[
  ['pulse','surge','Catalyst','Cut Surge by 1s and Bloom by 1.5s per rank.']
 ];
 const groupEffects=[
- ['mist','cloud','Dense mist','Recharge Bloom and increase its radius by 38%.'],
+ ['mist','cloud','Dense mist','Recharge Bloom and expand its radius.'],
  ['leech','feed','Leech','Each bite restores 10% of HP taken, up to 46 HP.'],
- ['rush','run','Stampede','Runners move 27% faster. Other zombies bite 27% faster. Surge recharges immediately.'],
- ['overcharge','arc','Overcharge','Surge recharges and shocks each merc within 132 units of a zombie for 23 damage.'],
- ['rescue','medic','Second wind','Rally recharges and heals up to 26 HP for each zombie within 155 units of the flag.'],
- ['winter','frost','Cold front','Bloom recharges and chills mercs in the cloud. The chill lingers for 1.6 seconds.']
+ ['rush','run','Stampede','Speed up Runners and other zombies’ bites. Recharge Surge.'],
+ ['overcharge','arc','Overcharge','Recharge Surge and shock mercs within 132 of a zombie.'],
+ ['rescue','medic','Second wind','Recharge Rally and heal allies within 155 of the flag.'],
+ ['winter','frost','Cold front','Recharge Bloom. Its chill lingers after mercs leave.']
 ];
 const bonusColors={mist:'#c7ff3a',leech:'#ff85bd',rush:'#ffe94b',overcharge:'#78afff',rescue:'#69efbf',winter:'#81fff7'};
 const bonusMoves={overcharge:'surge',rescue:'rally',winter:'bloom',mist:'bloom'};
@@ -195,7 +205,7 @@ function guide(part='basics'){
     ['Turning teammates','Mercs back away from visible teammates during the five-second turn. They avoid nearby loot until the danger passes and keep firing at active zombies.'],
     ['Scout the gear','Look for a weapon symbol above a coloured ability strip. A small case beside a fighter’s stars means it has extra gear. Tap Mercs to inspect unclaimed packs and armed fighters.'],
     ['Class masteries',masteryBrief],
-    ['Combat stars','Each star adds 10% of base damage, attack rate, class power and size. Health grows with damage and attack rate together. Each class gains a different amount. A 100★ Rifleman has 12,100 HP.'],
+    ['Combat stars','Each star adds 10% of base damage, attack rate, class power and size. Health grows with damage and attack rate together. Each class gains a different amount. Merc training adds health and primary weapon power as the horde evolves. See Mercs for final stats.'],
     ['Top LVL','The side counter shows the highest level among active zombies and regular mercs. Mechs and mercs that are turning are excluded. A dash means nobody is active. Zero means the highest fighter is unranked.'],
     ['Armour','Mercs, zombies and mechs start with 5% armour. Each star adds 10% of that base, or 0.5 percentage points. A 10★ fighter has 10% armour and takes 90 damage from a 100-damage hit before other defences.'],
     ['Why 99%?','Combined damage reduction stops at 99% so even a veteran can fall. At 188★, armour alone reaches the cap. Tap Horde or Mercs for current protection, including active bonuses. Spawn shields are separate and briefly block all damage.'],
@@ -209,6 +219,8 @@ function guide(part='basics'){
     ['Surge & Bloom','For four seconds, Surge cuts damage left after armour by 43%, up to the 99% total limit. Runners move 60% faster and other zombies bite 60% faster. Select Bloom and tap a group to release more gas.'],
     ['Stop the call','Backup enters through all four outer doors at once. Drop the marked caller to zero HP during the three-second countdown to stop the whole wave.'],
     ['Choose your first recruits','Tap Mercs to see what each defender will become. Turn a medic for a Witch that weakens nearby mercs. Turn a grenadier for a Plague Bomber that explodes on death. Fallen zombies leave green pools that heal and mutate the horde.'],
+    ['Upgrade previews','Each choice shows the leading zombie’s current and upgraded stats. Other zombies use their own class and level. Unlimited upgrades give smaller gains after rank four.'],
+    ['Veteran armour','After 100★, extra passive zombie defences have less effect as base armour approaches 99%. Shields absorb damage after armour.'],
     ['Even fights','At equal stars, clear firing lanes favour mercs. Rally behind cover to close the gap, then rush from a corner. Watch out for mercs carrying extra weapons.'],
     ['Veteran size','Larger zombies can bite farther, up to a limit. They still need a clear path to their target. Open Horde or Mercs and tap a fighter to compare sizes. Map figures stop growing at 2× to keep corridors visible. Full-size veterans in Settings shows their full growth without changing bite reach.'],
     ['Class signatures','At 2★ each class gains a signature ability. It triggers automatically on attack when it has a suitable target. At 5★ it gains an elite effect. A signature’s base cooldown is 5s. At 10★ it takes 2.5s. Tap Mercs or Horde to check cooldowns.'],
@@ -221,7 +233,7 @@ function guide(part='basics'){
     html+='<p>Turning keeps the full level and replaces merc skills and gear with zombie traits. Compare base powers and 2★ signatures here. Open <b>Mercs</b> or <b>Traits</b> for 3★ and 7★ masteries and 5★ elite effects.</p>';
     html+=classOrder.map(classCard).join('');
   }else if(part==='mutations'){
-    html+='<p>Zombies earn 1★ per kill and 1★ per essence puddle. The first zombie to reach a new star pauses combat. Pick one of three abilities to lock it in for this run. All zombies unlock it at that star, including those that inherit levels. Repeated picks stack. Class evolution unlocks each form’s second trait. Each class starts with its first trait and gene. Its two genes alternate every two stars. Figures below show base effects before star bonuses.</p><p>'+masteryBrief+'</p>';
+    html+='<p>Zombies earn 1★ per kill and 1★ per essence puddle. The first zombie to reach a new star pauses combat. Pick one of three abilities to lock it in for this run. All zombies unlock it at that star, including those that inherit levels. Repeated picks stack. Uncapped upgrades grow more slowly past rank four. The comparison uses the displayed zombie’s current level. Class evolution unlocks each form’s second trait. Each class starts with its first trait and gene. Its two genes alternate every two stars. Figures below show base effects before star bonuses.</p><p>'+masteryBrief+'</p>';
     html+='<div class="catalogTitle">Evolution choices</div>'+Object.values(evolutionCards).map(([name,glyph,ink,desc,limit])=>intel(glyph,name,ink,desc+(limit?' Up to '+limit+' ranks.':''))).join('');
     html+='<div class="catalogTitle">Class traits</div>'+classOrder.map(kind=>classGuide(kind,false)).join('');
     html+='<div class="catalogTitle">Team combos</div>';
@@ -241,7 +253,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to choose one of three horde bonuses for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v122','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v123','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -256,7 +268,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v122','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v123','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -334,7 +346,7 @@ function armourReadout(u){
 }
 function rankDetails(u){
   const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
-  const raw=(merc?stats[u.kind][1]:bitePower[u.kind]*(1+.15*evo(u,'fangs')))*power;
+  const raw=(merc?stats[u.kind][1]*(u.firePower||1):bitePower[u.kind]*(1+.15*stacks(u,'fangs')))*power;
   const hit=Math.round(raw*10)/10;
   const baseHP=merc?mercHealth(u.kind,0):hordeHealth(u.kind,0,b.tier.shell);
   const boost=showPercent(u.max/baseHP-1);
@@ -347,7 +359,9 @@ function rankDetails(u){
     '<strong>'+factor+'× size</strong>'+
     '<span>+'+boost+' max HP</span>'+
     '<span>'+hit+' '+(merc?'shot':'bite')+' damage</span><span>'+displayRate(power)+' class power</span>'+
-    '<span>'+displayRate(power*(1+.12*evo(u,'fury')))+' '+(merc?'fire':'bite')+' rate</span><span>'+displayRate(power)+' ability recharge</span>'+
+    '<span>'+displayRate(power*(1+.12*stacks(u,'fury')))+' '+(merc?'fire':'bite')+' rate</span><span>'+displayRate(power)+' ability recharge</span>'+
+    (merc&&u.firePower>1?'<span>Training · +'+showPercent(u.firePower-1)+' firepower</span>':'')+
+    (!merc&&u.boneHP>0?'<span>'+displayHP(u.boneHP)+' shield HP</span>':'')+
     (!merc&&u.biteRange?'<span>'+Math.round(u.biteRange)+' bite reach</span>':'')+
     '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
 }
@@ -585,6 +599,7 @@ function inspect(){
     const types=role.mutations.filter(k=>u.traits[k]>0).sort((a,c)=>Number(c===u.lastTrait)-Number(a===u.lastTrait)||u.traits[c]-u.traits[a]);
     const pills=types.map(k=>tag(k,stackLabel(traits[k][0],u.traits[k]),traits[k][1])).join('');
     const picks=Object.keys(u.evolutions||{}).filter(k=>evolutionCards[k]);
+    const barrier=u.boneHP>0?tag('bone','Shield '+displayHP(u.boneHP),'#94deff'):'';
     const choices=picks.map(k=>{
       const [name,glyph,ink]=evolutionCards[k];return tag(glyph,stackLabel(name,evo(u,k)),ink);
     }).join('');
@@ -599,7 +614,7 @@ function inspect(){
     const fire=u.burn>0?tag('cinder','On fire '+secondsLeft(u.burn),'#ff986d'):'';
     const frenzy=u.frenzy>0?tag('howl','Frenzy '+secondsLeft(u.frenzy),'#e5b2ff'):'';
     const snare=u.slow>0?tag('wire','Snared '+secondsLeft(u.slow),ICE):'';
-    html+=unitRow(u,role.form,fire+snare+frenzy+choices+geneTags+pills,info);
+    html+=unitRow(u,role.form,fire+snare+frenzy+barrier+choices+geneTags+pills,info);
   }
   panel('roster','Combat paused · '+units.length+' active','Horde evolution',html+button('close','Resume','attack'));
   portraits(units);
@@ -612,11 +627,58 @@ function cloudText(u){
   const c=deathCloudStats(u),round=n=>Math.round(n*10)/10;
   return 'On death, release gas for '+round(c.life)+'s in a radius of '+round(c.radius)+'. Deals '+round(c.damage)+' damage per tick.';
 }
+// Values describe the passive itself, with concrete examples for the
+// highlighted form at its current level. Never mutate a combatant to preview it.
+function upgradeValues(id,u,n){
+  const v=n+1,number=x=>String(statNumber(x)),percent=x=>number(x)+'%',seconds=x=>number(x)+'s';
+  const pair=(label,fn)=>[label,fn(n),fn(v)];
+  const bonus=(label,each)=>pair(label,k=>percent(k*each));
+  const power=k=>strength(u.star)*k;
+  const cloud=k=>deathCloudStats({...u,evolutions:{...u.evolutions,cloud:k}})||{radius:0,damage:0,life:0};
+  switch(id){
+    case 'leeching':return [bonus('Life steal',10)];
+    case 'speed':return [bonus('Speed bonus',12),pair('Base speed',k=>number(zombieSpeed(u.kind)*(1+.12*k))+'/s')];
+    case 'cloud':return [pair('Per tick',k=>number(cloud(k).damage)),pair('Radius',k=>number(cloud(k).radius)),pair('Duration',k=>seconds(cloud(k).life))];
+    case 'fangs':return [pair('Bite damage',k=>number(power(bitePower[u.kind])*(1+.15*rankWeight(k))))];
+    case 'fury':return [pair('Rate bonus',k=>percent(12*rankWeight(k))),pair('Base bites/s',k=>number(power(1+.12*rankWeight(k))/.68))];
+    case 'hide':return [pair('Hide bonus',k=>percent(100*(1-.92**k))),
+      pair('Armour',k=>percent(100*mitigation({...u,evolutions:{...u.evolutions,hide:k}},b.surge>0)))];
+    case 'mend':return [bonus('HP per sec',1.5)];
+    case 'talons':return [pair('Bite reach',k=>number(u.biteRange+8*(k-n)))];
+    case 'hunger':return [bonus('HP per kill',10)];
+    case 'vitality':return [pair('HP bonus',k=>percent(15*rankWeight(k))),pair('Max HP',k=>displayHP(u.max*(1+.15*rankWeight(k))/(1+.15*rankWeight(n))))];
+    case 'spines':return [pair('Bonus return',k=>number(power(4*k)))];
+    case 'burst':return [pair('Blast bonus',k=>number(power(16*rankWeight(k))))];
+    case 'specialist':return [['Class traits','1','2']];
+    case 'venom':return [pair('Damage/s',k=>number(power(3*k)))];
+    case 'bone':return [bonus('Shield cap',6),pair('Shield HP',k=>displayHP((u.boneHP||0)+.06*u.max*(k-n)))];
+    case 'magnet':return [pair('Pickup range',k=>30+24*k)];
+    case 'dread':return [pair('Shot delay',k=>seconds(.35*k))];
+    case 'gift':return [bonus('Ally HP',10)];
+    case 'link':return [bonus('Bite shared',18)];
+    case 'pack':return [bonus('Bite bonus',12)];
+    case 'molt':return [pair('Cooldown',k=>k?seconds(moltTime(k)):'Off')];
+    case 'echo':return [pair('Area damage',k=>number(power(8*k)))];
+    case 'frostbite':return [pair('Slow per hit',k=>seconds(.4*k))];
+    case 'mist':return [['Bloom radius','71','98']];
+    case 'leech':return [['Team drain','0%','10%']];
+    case 'rush':return [['Rate bonus','0%','27%']];
+    case 'overcharge':return [['Shock damage','0','23']];
+    case 'rescue':return [['Rally heal','0 HP','26 HP']];
+    case 'winter':return [['Lingering chill','0s','1.6s']];
+  }
+}
+function statRows(id,u,n){
+  return '<span class="statSet">'+upgradeValues(id,u,n).map(([label,now,next])=>
+    '<span class="evoStat"><span class="statLabel">'+label+'</span><span class="statNow">'+now+'</span>'+
+    '<span class="statArrow" aria-hidden="true">→</span><span class="statNext">'+next+'</span></span>').join('')+'</span>';
+}
 function showEvolution(){
-  const {type,star,end,left,ids}=b.offer,team=type==='bonus';
+  const {type,star,end,left,ids,unit:u}=b.offer,team=type==='bonus';
   const label=team?'Entire horde':'All zombies at '+star+'★ and up';
   const level=team?'7 conversions':'Star '+star+' / '+end;
   let body='<div class="evoUnit">'+icon(team?'bio':'dna')+'<b>'+label+'</b><span>'+level+'</span></div>';
+  body+='<div class="compareKey"><b>'+(team?'Team bonus':roles[u.kind].form+' · '+u.star+'★')+'</b><span>Current</span> → <em>Upgraded</em></div>';
   body+='<div class="evoChoices">'+ids.map(id=>{
     let name,glyph,color,desc,stamp='New';
     if(team){
@@ -624,11 +686,14 @@ function showEvolution(){
     }else{
       [name,glyph,color,desc]=evolutionCards[id];
       if(b.pathRanks[id])stamp='Rank '+(b.pathRanks[id]+1);
-      if(id==='cloud'&&b.pathRanks[id])desc='Add 20% of base cloud radius, duration and damage.';
+      if(id==='cloud')desc=deathCloudStats(u)?'Boost gas released on death.':'Release gas on death.';
+      if(id==='hide'&&mitigation(u,b.surge>0)>=MAX_ARMOUR)desc='This zombie is capped. Helps allies below 99%.';
+      if(id==='specialist')desc='Unlock each form’s second trait. '+roles[u.kind].form+' gains '+traits[roles[u.kind].mutations[1]][0]+'.';
     }
     return '<button data-a="evolve-'+id+'" class="evoChoice" style="--ink:'+color+'">'+
       '<span class="evoGlyph">'+icon(glyph)+'</span><span class="evoCopy"><span class="evoName">'+name+
-      '</span><span class="evoDesc">'+desc+'</span></span><span class="evoRank">'+stamp+'</span></button>';
+      '</span><span class="evoDesc">'+desc+'</span></span><span class="evoRank">'+stamp+'</span>'+
+      statRows(id,u,b.pathRanks[id]||0)+'</button>';
   }).join('')+'</div>';
   body+='<div class="evoFooter">'+icon('pause')+' Combat paused<span>'+(left>1?left+' picks left':'Pick one to resume')+'</span></div>';
   panel('evolution',team?'Horde bonus':'Horde evolution · This run',team?'Choose a bonus':'Choose an ability',body,false);
@@ -699,12 +764,11 @@ function summary(){
 function launch(i){
   if(i!==6&&i>0&&!data.rank[i-1])return;
   data.stage=i;save();seed=(Date.now()>>>0)%1000000;
-  b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed);
-  b.choicesEnabled=true;
+  b=new Battle(i,innerWidth/innerHeight>=1.3,data.tier,seed,true);
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V122';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V123';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');
