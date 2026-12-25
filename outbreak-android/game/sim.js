@@ -502,6 +502,7 @@ class Battle {
     this.defeatMerc(u);
   }
   defeatMerc(u){
+    if(u.dead||u.incubate||u.team!=='merc')return;
     u.hp=0;
     if(u.boss){
       u.dead=true;this.stats.mechsDestroyed++;this.score+=500;
@@ -510,8 +511,15 @@ class Battle {
       this.event('wreck',u,{rank:u.star,n:drops.length});return;
     }
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
-    this.packs.push(this.rollPack({...pos(u),rank:Math.max(1,Math.ceil((1+u.star)/2)),ready:this.time+1.5,life:44}));
-    this.event('bite',u);this.score+=35;
+    const drop={...pos(u),ready:this.time+SALVAGE_DELAY,life:44};
+    if(u.mechGear){
+      // Recover the carrier's current rank once, even after several shares,
+      // ordinary pickups and promotions. The next mech must leave it alone.
+      this.packs.unshift({...drop,mechPack:true,carrierId:u.id,rank:u.star,...carriedGear(u)});
+    }else{
+      this.packs.push(this.rollPack({...drop,rank:Math.max(1,Math.ceil((1+u.star)/2))}));
+    }
+    this.event('bite',u,u.mechGear?{mechPack:true,rank:u.star}:{});this.score+=35;
   }
   cloud(p,r,life,cold=false,choke=0,damage=gasDamage,residue=false){
     const cloud={...pos(p),damage,residue,radius:r,life,max:life,age:0,cold,choke};
@@ -1534,7 +1542,16 @@ const weaponKeys=Object.keys(packWeapons),abilityKeys=Object.keys(packAbilities)
 const itemPower=copies=>1+.25*(copies-1);
 function clearKit(u){
   u.weapons={};u.abilities={};u.gearCD={};u.masteryCD=[0,0];
-  u.gear=0;u.lastWeapon=u.lastAbility=null;
+  u.gear=0;u.lastWeapon=u.lastAbility=null;u.mechGear=false;
+}
+// The normal pack format awards its displayed pair plus the inherited
+// stacks. Use one existing pair for the icon and copy only the remainder.
+function carriedGear(u){
+  const weapon=u.lastWeapon,ability=u.lastAbility;
+  const weapons={...u.weapons},abilities={...u.abilities};
+  if(--weapons[weapon]===0)delete weapons[weapon];
+  if(--abilities[ability]===0)delete abilities[ability];
+  return {weapon,ability,inherited:{gear:u.gear-1,weapons,abilities}};
 }
 function addCopies(u,map,id,copies){
   map[id]=(map[id]||0)+copies;
@@ -1545,8 +1562,9 @@ function addItem(u,p){
   u.gear++;u.lastWeapon=p.weapon;u.lastAbility=p.ability;
   addCopies(u,u.weapons,p.weapon,1);
   addCopies(u,u.abilities,p.ability,1);
+  if(p.mechPack)u.mechGear=true;
   if(p.mechPack&&p.inherited){
-    // All of the absorbed stars are already included in the wreck's rank.
+    // All stars have already been awarded through the pack's rank.
     u.gear+=p.inherited.gear;
     for(const id in p.inherited.weapons)addCopies(u,u.weapons,id,p.inherited.weapons[id]);
     for(const id in p.inherited.abilities)addCopies(u,u.abilities,id,p.inherited.abilities[id]);
