@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 55); do
-            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51771612974' --jq '.conclusion // "running"')"
+            state="$(gh api 'repos/${{ github.repository }}/actions/runs/51772189200' --jq '.conclusion // "running"')"
             if [ "$state" = success ]; then exit 0; fi
             if [ "$state" != running ]; then echo "$state"; exit 1; fi
             sleep 6
@@ -26,7 +26,7 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           github-token: ${{ github.token }}
-          run-id: 51771612974
+          run-id: 51772189200
           name: outbreak-android
           path: package
       - name: Prepare device checks
@@ -119,14 +119,20 @@ jobs:
           panel(632,'02-merc-ranks',True)
           base=back('02-return')
           pix=base.load()
-          points=[]
+          points=[];gold=[]
           for y in range(323,1515):
               for x in range(68,1015):
                   r,g,b=pix[x,y]
                   if r>235 and 52<g<85 and 10<b<48:points.append((x,y))
+                  if r>227 and 195<g<237 and 45<b<102:gold.append((x,y))
           candidates=[]
           for p in sorted(points[::2],key=lambda p:-sum((p[0]-x)**2+(p[1]-y)**2<115**2 for x,y in points)):
               if all((p[0]-x)**2+(p[1]-y)**2>42**2 for x,y in candidates):candidates.append(p)
+          # Aim 30 pixels below the densest gold star badge to target
+          # the 1-star leader instead of a random unranked cluster.
+          if gold:
+              x,y=max(gold,key=lambda pt:sum(abs(pt[0]-u)<8 and abs(pt[1]-v)<9 for u,v in gold))
+              candidates.insert(0,(x+5,y+30))
           for x,y in candidates[:20]:
               tap(x,y)
               if enabled(shot('03-target',.9)):break
