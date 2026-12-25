@@ -115,12 +115,12 @@ function corridor(){
   b.mechAttack(boss);assert.equal(boss.order,'pursue');assert.equal(boss.loot,null);
 }
 {
-  // A regular merc's reservation stops the mech from actively targeting
-  // that pack. It can still pick up the pack if it walks directly over it.
+  // Both are within range. A merc farther from the pack must not prevent
+  // the mech from targeting it, even if the merc was assigned first.
   const {b,c,pack}=corridor(),p=pack(30),boss=b.spawnMech();boss.protection=0;
   const m=b.spawn({x:c.x+125,y:c.y},0);b.refresh();b.assign();
   assert.equal(m.loot,p);
-  b.mechAttack(boss);assert.equal(boss.order,'pursue');assert.equal(boss.loot,null);
+  b.mechAttack(boss);assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
   for(let n=0;n<6;n++)b.mechAttack(boss);
   assert.ok(p.used);assert.equal(boss.gear,1);
   b.collectPack(m);assert.equal(m.gear,0);

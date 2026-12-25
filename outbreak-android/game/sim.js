@@ -1126,7 +1126,7 @@ class Battle {
   }
   // Reserve each safe drop for one reachable survivor. Reassess ownership as danger moves.
   assign(){
-    for(let m of this.mercs)m.loot=null;
+    for(let m of this.mercs)if(!m.boss)m.loot=null;
     const f=this.f;
     const threatened=(point,r)=>this.nearest(point,this.zeds,(z,d)=>d<r&&f.visible(point,z)).hit;
     for(let p of this.packs){
@@ -1472,7 +1472,7 @@ class Battle {
     const u=this.spawn(this.mechPoint(),2);
     const star=this.wave,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
-      protection:MECH_SHIELD,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
+      protection:MECH_SHIELD,loot:null,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
     this.stats.mechs++;
     this.event('mech',u,{star,n:0,packs:[],rank:0});
     return u;
@@ -1480,20 +1480,22 @@ class Battle {
   mechLoot(u){
     if(!this.packs.length||this.turningNear(u))return null;
     const f=this.f;
+    // Compare routes, including detours around walls and through doors.
+    const travel=(v,p,d)=>f.visible(v,p,10)?d:Math.max(d,CELL*f.field(f.cell(p))[f.cell(v)]);
     let best=null,cost=Infinity;
     for(const p of this.packs){
       if(p.mechPack||p.used||p.life<=0||this.time<p.ready)continue;
-      const d=dist(u,p);
-      if(d>MECH_RANGE||d>=cost||this.turningNear(p))continue;
-      // Count a detour through doors or around cover, not just the
-      // straight-line gap to a pack on the other side of a long wall.
-      const route=f.visible(u,p,10)?d:Math.max(d,CELL*f.field(f.cell(u))[f.cell(p)]);
-      if(route>MECH_RANGE||route>=cost)continue;
-      // assign() also reserves packs for distant mercs across the map.
-      // Respect a local ally's claim, but do not wait for a remote one.
-      if(this.mercs.some(m=>m!==u&&!m.dead&&!m.incubate&&m.loot===p&&dist(m,p)<=MECH_RANGE))continue;
+      const d=dist(u,p),current=u.loot===p;
+      if(d>MECH_RANGE||(!current&&d>=cost)||this.turningNear(p))continue;
+      const route=travel(u,p,d);
+      if(route>MECH_RANGE||(!current&&route>=cost))continue;
+      // A distant merc may already be assigned to every pack on the map.
+      // Give the closer collector first chance. Existing claims win ties.
+      if(this.mercs.some(m=>m!==u&&!m.dead&&!m.incubate&&m.loot===p&&travel(m,p,dist(m,p))<=route))continue;
       if(this.gas.some(g=>dist(p,g)<g.radius&&f.visible(g,p)))continue;
       if(this.nearest(p,this.zeds,(z,r)=>r<76&&f.visible(p,z)).hit)continue;
+      // Stick with an eligible destination rather than oscillating.
+      if(current)return p;
       best=p;cost=route;
     }
     return best;
