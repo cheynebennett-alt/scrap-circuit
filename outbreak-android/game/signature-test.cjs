@@ -115,10 +115,10 @@ for(const kind of Object.keys(slots))for(const side of sides){
     assert.equal(u.signatureCD,signatureCooldown(rank),context+' cooldown');
     assert.equal(b.signature(u,target),false,context+' cannot repeat immediately');
     const fx=events(b,'signature');
-    assert.ok(fx.length>0 && fx.every(e=>e.side===side && e.kind===kind && e.elite===(rank>=5)),context+' combat effect');
+    assert.ok(fx.length>0 && fx.every(e=>e.side===side && e.kind===kind && e.elite===(rank>=(side==='merc'?4:5))),context+' combat effect');
     assert.equal(b.stats[side+'Signatures'],1);
-    assert.equal(b.stats.eliteSignatures,Number(rank>=5));
-    checkImpact(fixture,rank>=5);
+    assert.equal(b.stats.eliteSignatures,Number(rank>=(side==='merc'?4:5)));
+    checkImpact(fixture,rank>=(side==='merc'?4:5));
   }
   // The near corner of a pillar blocks the secondary group from both
   // fighters. All units are within ordinary area-of-effect distance.
@@ -160,7 +160,7 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
 // Counting starts at conversion, not when the merc lost its last HP.
 {
   const b=new Battle();
-  b.cool.bloom=5;b.cool.surge=3;b.cool.rally=6;
+  b.cool.wither=5;b.cool.frenzy=3;b.cool.golem=6;
   for(let i=1;i<=6;i++){
     const u=b.units[i-1];
     b.time=(i-1)*4;b.tick=Math.round(b.time/STEP);
@@ -172,9 +172,9 @@ assert.ok(signatureCooldown(10000)>0,'High stars keep a finite cooldown');
     assert.equal(b.chain,i);
     assert.equal(b.bestChain,i);
     assert.equal(b.chainDNA,awards);
-    assert.equal(b.cool.bloom,5-2*awards);
-    assert.equal(b.cool.surge,Math.max(0,3-2*awards));
-    assert.equal(b.cool.rally,6);
+    assert.equal(b.cool.wither,5-2*awards);
+    assert.equal(b.cool.frenzy,Math.max(0,3-2*awards));
+    assert.equal(b.cool.golem,6);
   }
   assert.deepEqual(events(b,'chain').map(e=>e.n),[3,4,5,6]);
   b.tick+=Math.round(4/STEP)+1;b.time=b.tick*STEP;

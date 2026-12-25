@@ -72,7 +72,7 @@ for(const kind of playableKinds){
 }
 for(const [rank,extra] of [[2,0],[3,2],[4,3],[10000,6]]){
  const b=new Battle(0,false,{},12,true);
- const caller=b.mercs.find(u=>u.kind===medic&&!u.star);b.specRoll=()=>.99;b.promote(caller,rank);
+ const caller=b.mercs.find(u=>u.kind===medic&&!u.star);b.specRoll=()=>.41;b.promote(caller,rank);
  assert.equal(mercBackup(caller),extra);
  if(extra===0)for(const u of b.mercs)if(u!==caller&&u.kind===medic)u.incubate=1;
  b.time=b.next;b.reinforcements();assert.equal(b.call.caller,caller);

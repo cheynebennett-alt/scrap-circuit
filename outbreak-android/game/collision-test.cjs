@@ -36,7 +36,7 @@ function move(b,ticks){
     assert.equal(b.tick,tick+1,'Crowd simulation should keep running');
     clear(b);
     b.zeds.forEach((u,j)=>assert.ok(distance(before[j],u)<=31.5*STEP+tolerance,
-      'Crowd motion must respect the Walker speed limit'));
+      'Crowd motion must respect the Brute speed limit'));
   }
 }
 
@@ -61,21 +61,22 @@ function move(b,ticks){
   assert.ok(mech.protection>0);clear(b);
   assert.deepEqual(position(turning),{x:180,y:168});assert.deepEqual(position(mech),centre);
 }
-// Opponents cannot pass through each other during the spawn shield.
+// Opponents in ordinary combat hold a legal melee distance.
 {
-  const {b,unit}=arena(),walker=unit(120,168,true),merc=unit(210);
-  walker.protection=3;move(b,80);
-  assert.ok(distance(walker,merc)<=34,'A zombie must get close enough to bite');
-  walker.protection=0;walker.cd=0;b.step();clear(b);
+  const {b,unit}=arena(),walker=unit(120,168,true),merc=unit(148);
+  walker.cd=0;b.step();clear(b);
   assert.ok(merc.hp<merc.max,'Body contact must still allow melee');
 }
-// Several walkers converge on one point and hold separate positions.
+// Several allies converging on one point hold separate positions.
 {
-  const {b,unit}=arena();unit(1056);
+  const {b,unit}=arena();
   for(const x of [146,182])for(const y of [130,168,206])unit(x,y,true);
   const point={x:286,y:168};
-  assert.ok(b.ability('rally',point));move(b,145);
-  assert.ok(b.zeds.some(z=>distance(z,point)<=29),'Rally should reach its destination');
+  for(let i=0;i<210;i++){
+    for(const z of b.zeds)b.walk(z,point,24);
+    clear(b);
+  }
+  assert.ok(b.zeds.some(z=>distance(z,point)<=29),'The group should reach its destination');
 }
 // Three abreast at a closed, one-tile doorway. All must pass through it.
 {
@@ -121,4 +122,4 @@ for(const door of [false,true]){
   const t=Math.max(0,Math.min(1,((ally.x-start.x)*dx+(ally.y-start.y)*dy)/(dx*dx+dy*dy)));
   assert.ok(distance({x:start.x+t*dx,y:start.y+t*dy},ally)>=28-tolerance,'Dash crossed a teammate');
 }
-console.log('PASS: NPC spacing, turning bodies, mech spawn, melee, rally, doors, pounces and dashes.');
+console.log('PASS: NPC spacing, turning bodies, mech spawn, melee, crowd movement, doors, pounces and dashes.');

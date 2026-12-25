@@ -2,6 +2,7 @@ const TAU=Math.PI*2;
 const hackPink='#ff77dc';
 const reactionLife={
   triage:.7,frostTrap:.58,summon:.85,
+  transfuse:.57,golem:.85,frenzy:.66,wither:.6,virusJump:.62,multishot:.18,
   evoPulse:.46,arc:.32,spring:.36,scrap:.48,medic:.6,ricochet:.22,penetration:.19,dash:.5,frost:.34,
   cinder:.44,howl:.62,steam:.58,block:.34,shatter:.45,overcharge:.56,
   plague:.72,smash:.47,sprint:.38,rend:.33,miasma:.75,entry:1.1,
@@ -137,6 +138,8 @@ class View{
   push(e){
     const shot=e.tx!==undefined;
     if(e.key==='grenade'||e.key==='trap'||e.key==='ignite'||e.key==='hex')return; // State is drawn directly.
+    // Merge successive hits into a single pulse instead of hiding the field.
+    if(e.key==='transfuse'&&this.fx.some(v=>v.key==='transfuse'&&v.life>.31))return;
     // Conversions on a single gas pulse can share a frame. Keep only the
     // latest count so the horde isn't covered in overlapping numbers.
     if(e.key==='chain'){
@@ -170,19 +173,19 @@ class View{
         }
       }
     }
-    if(e.key==='mech'||e.key==='wreck'||e.key==='breach'||e.key==='surge'||e.key==='wave'||e.key==='blast')this.hit=.23;
+    if(e.key==='mech'||e.key==='wreck'||e.key==='breach'||e.key==='golem'||e.key==='wave'||e.key==='blast')this.hit=.23;
     e.life=e.max=reactionLife[e.key]||(e.msg?1:e.key==='flame'?.29:shot?.14:e.key==='gas'?.72:.45);
     if(reactionLife[e.key]){
       const dx=shot?e.tx-e.x:0,dy=shot?e.ty-e.y:0;
       e.length=Math.hypot(dx,dy);e.direction=shot?Math.atan2(dy,dx):e.angle||0;
-      e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature','frostTrap','triage','summon'].includes(e.key);
+      e.floor=['packCast','mastery','mech','wreck','smash','plague','miasma','sprint','entry','signature','frostTrap','triage','summon','transfuse','golem','frenzy'].includes(e.key);
       if(e.key==='signature'){
         // Keep big, multi-target casts compact and clip from the impact,
         // not the caster. Build one occlusion path for the whole effect.
         e.radius=clamp(e.r||40,31,64);
         e.impact=fieldMask({x:e.tx??e.x,y:e.ty??e.y},e.radius+10,this.b.f);
       }
-      if(['smash','plague','evoPulse','frostTrap','triage'].includes(e.key))e.mask=fieldMask(e,e.r+3,this.b.f);
+      if(['smash','plague','evoPulse','frostTrap','triage','transfuse','golem'].includes(e.key))e.mask=fieldMask(e,e.r+3,this.b.f);
       if(e.key==='arc'||(e.key==='packShot'&&e.id==='tesla'))e.bolt=arcBolt(e.length);
     }else if(!shot&&!e.msg){
       e.color=e.hacked?hackPink:e.key==='snare'?ICE:e.key==='blast'?'#ff702f':['death','breach','hit','wave','radio'].includes(e.key)?GOLD:GREEN;
@@ -229,17 +232,35 @@ class View{
       if(e.mask)g.clip(e.mask);
       g.rotate(e.direction);
       switch(e.key){
+        case 'golem':
+        case 'transfuse':
         case 'triage':{
           const d=r*(1-(1-a)**3);
-          disk(cx,r,'#44ffb61c','#70ffce99',1.7);
-          disk(cx,d,null,'#98ffdb',3);
+          const red=e.key!=='triage';
+          disk(cx,r,red?'#ed11400e':'#44ffb61c',red?'#ff617380':'#70ffce99',1.7);
+          disk(cx,d,null,red?'#ff6675':'#98ffdb',3);
           for(let i=0;i<6;i++){
             const x=.72*r*Math.cos(i*TAU/6),y=.72*r*Math.sin(i*TAU/6)+9-20*a;
-            disk({x,y},9,'#0a5045','#44ffb6',1.5);
+            disk({x,y},9,red?'#891733':'#0a5045',red?'#ff929c':'#44ffb6',1.5);
             line(x-5,y,x+5,y,'#edffff',3.5);line(x,y-5,x,y+5,'#edffff',3.5);
           }
           break;
         }
+        case 'wither':
+          disk(cx,48-18*a,null,'#abff34',4);
+          break;
+        case 'virusJump':{
+          const f=reduce?1:Math.min(1,a*1.45);
+          line(0,0,l,0,'#53175bb5',9);
+          g.setLineDash([8,7]);g.lineDashOffset=-a*54;
+          line(0,0,l,0,'#d6ff4d',3);g.setLineDash([]);
+          disk({x:l*f,y:0},7,'#c6ff39','#48104b',2);
+          break;
+        }
+        case 'multishot':
+          line(0,0,l,0,'#ff535977',6);
+          line(a*l,0,Math.min(l,(a+.38)*l),0,'#ffdfaa',3);
+          break;
         case 'frostTrap':{
           const d=r*(reduce?1:Math.min(1,.25+2*a));
           disk(cx,d,'#3bc9ff44','#98fdff',3);
@@ -596,13 +617,14 @@ class View{
             disk({x:s*(4+i*2+a*10),y:-i*4-a*(12+i*4)},(8+i)*(1+.5*a),'#e2fcff98','#ffffff7a',2);
           }
           break;
+        case 'frenzy':
         case 'howl':
         case 'overcharge':{
-          const electric=e.key==='overcharge',radius=r*(reduce?1:.23+.77*(1-(1-a)**2));
-          disk(cx,radius,electric?'#579bff14':'#bc70ff14',electric?'#8fd9ff':'#c291ff',3);
+          const electric=e.key==='overcharge',hot=e.key==='frenzy',radius=r*(reduce?1:.23+.77*(1-(1-a)**2));
+          disk(cx,radius,electric?'#579bff14':hot?'#ff640e26':'#bc70ff14',electric?'#8fd9ff':hot?'#ff9425':'#c291ff',3);
           g.setLineDash([radius*.35,radius*.08]);g.lineDashOffset=radius*a;
-          disk(cx,radius*.83,null,electric?'#dbffff':'#eddaff',2.5);
-          if(!electric)disk(cx,radius*.62,null,'#be87ff',2);
+          disk(cx,radius*.83,null,electric?'#dbffff':hot?'#ffedce':'#eddaff',2.5);
+          if(!electric)disk(cx,radius*.62,null,hot?'#ff6532':'#be87ff',2);
           g.setLineDash([]);
           if(electric)for(let i=0;i<6;i++){
             g.rotate(TAU/6);
@@ -717,7 +739,7 @@ class View{
       }
       const ready=p.ready==null||p.ready<=b.time;
       const y=p.y+(ready?Math.sin(t*3+p.x*.025)*2:0);
-      if(ready)glow(p,27,packWeapons[p.weapon]?.color||GOLD);
+      if(ready)glow(p,25,GOLD);
       else g.globalAlpha=.7;
       drawActor.pack(g,p,p.x,y);
       g.globalAlpha=1;
@@ -792,7 +814,11 @@ class View{
       g.restore();
       label({x:p.x,y:p.y-r-22},'MECH IN '+Math.ceil(until)+'s','#ffb385',22);
     }
-    if(b.mark)ring(b.mark,33,ICE);
+    for(const u of b.zeds)if(u.golem&&!u.dead){
+      const {x,y,path}=witchField(u,b,this.auras,145);
+      g.save();g.translate(x,y);g.fillStyle='#ff345212';g.fill(path);
+      g.setLineDash([12,9]);g.lineDashOffset=-12*t;stroke(path,'#ff748e9f',2.5);g.restore();
+    }
     const grenades=b.grenades||[];
     for(const p of grenades){
       const r=p.radius;
@@ -804,12 +830,21 @@ class View{
       g.beginPath();g.arc(p.x,p.y,r,-TAU/4,TAU*(p.life/p.max-.25));g.strokeStyle='#fff2be';g.lineWidth=4;g.stroke();
     }
     let targets;
-    if(aim){
-      const radius=b.started?b.bloomRadius:b.startRadius;
-      targets=b.valid(aim)?b.covers(aim,radius):[];
+    if(aim&&b.started&&target==='golem'){
+      const p=b.golemPoint(aim);
+      if(p){
+        g.save();g.translate(p.x,p.y);g.clip(fieldMask(p,145,f));
+        ring({x:0,y:0},145,'#ff647b');g.restore();
+        g.save();g.globalAlpha=.76;
+        drawActor(g,{...p,team:'zombie',kind:'rifle',golem:true},t,true);
+        g.restore();
+      }else ring(aim,26,GOLD);
+    }else if(aim){
+      const p=b.started?b.witherTarget(aim):null;
+      targets=b.started?(p?[p]:[]):b.valid(aim)?b.covers(aim,b.startRadius):[];
       const col=targets.some(u=>b.started||b.willTurn(u))?GREEN:GOLD;
-      ring(aim,radius,col);
-      for(let p of targets)disk(p,23*fieldBodyScale(p),b.started||b.willTurn(p)?'#d5ff423b':'#ffab342e');
+      ring(p||aim,p?29*fieldBodyScale(p):b.started?b.witherRadius:b.startRadius,col);
+      for(let v of targets)disk(v,23*fieldBodyScale(v),b.started||b.willTurn(v)?'#d5ff423b':'#ffab342e');
       for(let d of [-1,1]){line(aim.x+4*d,aim.y,aim.x+13*d,aim.y,col,3);line(aim.x,aim.y+4*d,aim.x,aim.y+13*d,col,3)}
     }
     // Ground impacts stay below actors so that bites, HP and aiming remain
@@ -891,11 +926,11 @@ class View{
     }
     // Draw every readiness marker underneath the fighters. In a crowded lane
     // a chevron may disappear, but never another unit's rank or health bar.
-    for(const u of visible)if(!u.boss&&u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
+    for(const u of visible)if(!u.boss&&!u.summoned&&u.star>=2&&!u.incubate&&!u.protection&&!u.dead){
       const zombie=u.team==='zombie',ready=!(u.signatureCD>0);
       const offset=fieldBarY(u)+10;
       g.save();g.translate(u.x,u.y+offset);
-      for(let i=0;i<(u.star>=5?2:1);i++){
+      for(let i=0;i<(u.star>=(zombie?5:4)?2:1);i++){
         stroke(rankChevron,'#081116',6);
         stroke(rankChevron,ready?(zombie?GREEN:GOLD):'#82939a',3);
         g.translate(0,6);
@@ -905,7 +940,7 @@ class View{
     for(const u of visible){
       const size=fieldBodyScale(u);
       if(u.hp>0&&(u.hp<u.max||u.boss))wounded.push(u);
-      if(u.team==='zombie'&&b.surge)glow(u,36*size,'#f1ff4d');
+      if(u.team==='zombie'&&b.frenzy)glow(u,36*size,'#ff512e');
       if(u.order==='salvage'&&u.loot&&!u.loot.used){g.save();g.setLineDash([4,8]);g.lineDashOffset=-20*t;line(u.x,u.y,u.loot.x,u.loot.y,'#ffdd8299',2);g.restore()}
       if(!u.boss&&u.team==='merc'&&!u.incubate&&u.guardCD<=0&&u.specs?.includes('shield')){
         g.save();g.translate(u.x,u.y);g.scale(size,size);
@@ -913,11 +948,30 @@ class View{
       }
       if(u.leap&&!reduce)drawActor(g,u,t,true,b.trueSize);
       else if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.protection>0&&!u.boss){
+        g.save();g.translate(u.x,u.y);g.rotate(u.angle||0);g.scale(size,size);
+        disk({x:0,y:0},18,'#78eeff40');
+        for(const k of [-1,1]){
+          const x=reduce?0:10*Math.sin(t*7+k);
+          line(x-17,k*9,x-7,k*9,'#c9ffff',2.4);
+        }
+        g.restore();
+      }
       if(u.boneHP>0){
         const r=size*21;
         disk(u,r,null,'#1a3c50',3.5);
         g.beginPath();g.arc(u.x,u.y,r,-Math.PI/2,-Math.PI/2+TAU*clamp(u.boneHP/boneMax(u),0,1));
         g.strokeStyle='#9eeaff';g.lineWidth=2.6;g.stroke();
+      }
+      if(u.virus&&!u.incubate){
+        const r=23*size;
+        disk(u,r,'#aaff2514','#371341',6);
+        g.beginPath();g.arc(u.x,u.y,r,-TAU/4,TAU*(clamp(u.virus.life/5,0,1)-.25));
+        g.strokeStyle='#bdff26';g.lineWidth=3;g.stroke();
+        for(let k=0;k<5;k++){
+          const a=t*1.8+k*TAU/5;
+          disk({x:u.x+r*Math.cos(a),y:u.y+r*Math.sin(a)},4,'#ddff54','#441351',1.5);
+        }
       }
       if(u.toxin&&!u.incubate)for(let j=0;j<3;j++){
         const rise=reduce?.5:(t*1.2+j/3)%1;
@@ -933,10 +987,10 @@ class View{
         g.save();g.translate(u.x+15*size,u.y-7*size);
         stroke(iceMark,'#103a58',6);stroke(iceMark,'#acffff',3);g.restore();
       }
-      if(u.team==='zombie'&&u.frenzy>0){
+      if(u.team==='zombie'&&(b.frenzy>0||u.frenzy>0)){
         g.save();g.translate(u.x,u.y);g.rotate(u.angle);
         g.scale(size,size);g.translate(-2*Math.sin(t*9),0);
-        stroke(flank,'#241644',6);stroke(flank,'#d9a0ff',3);g.restore();
+        stroke(flank,'#241644',6);stroke(flank,b.frenzy?'#ffad47':'#d9a0ff',3);g.restore();
       }
     }
     for(let e of this.fx){

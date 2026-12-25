@@ -58,13 +58,12 @@ for(const star of [100,200])for(const i of slots)for(const j of slots){
   for(let t=0;t<1/STEP;t++)b.step();
   assert.ok(!z.dead&&!m.incubate&&m.hp>0&&z.hp>0,star+' stars '+m.kind+' vs '+z.kind);
 }
-// Full-health veterans in open lanes with a five-second rally. The merc can
+// Full-health veterans in open lanes. The merc can
 // shoot first, so a win requires actual survival, not just high bite damage.
 for(const i of slots)for(const j of slots){
   const b=arena(),m=b.spawn({x:560,y:120},1,0,i),z=b.spawn({x:250,y:120},1,0,j);
   b.promote(m,3);b.promote(z,200);infect(b,z);m.cd=0;
   assert.equal(z.star,200);assert.equal(m.star,3);
-  assert.ok(b.ability('rally',z));
   for(let t=0;t<35/STEP&&!z.dead&&!m.incubate;t++)b.step();
   assert.ok(!z.dead&&z.hp>z.max*.5&&m.incubate,m.kind+' vs '+z.kind);
 }

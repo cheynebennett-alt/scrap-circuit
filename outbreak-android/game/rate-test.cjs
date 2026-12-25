@@ -54,7 +54,7 @@ for(const star of [0,1,2,5,10,20,200,10000]){
   gunner.b.refresh();assert.ok(gunner.b.throwGrenade(gunner.m));
   close(gunner.m.grenadeCD,10/speed);
   close(gunner.b.grenades[0].life,4.2);
-  assert.ok(b.ability('rally',z));close(b.cool.rally,6);close(b.mark.life,5);
+  assert.ok(b.ability('frenzy'));close(b.frenzy,4);assert.ok(b.cool.frenzy>4);
 }
 // Preserve progress on a multi-star promotion and keep buff durations separate.
 {

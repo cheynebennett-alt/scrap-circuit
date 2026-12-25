@@ -31,7 +31,7 @@ for(const arriving of [false,true]){
   assert.ok(!b.events.some(e=>e.key==='rifle'));
   if(arriving)assert.ok(m.protection>0);
 }
-// Recover a veteran's equipment after incubation. Even a 200-star carrier
+// Recover a veteran's star after incubation. Even a 200-star carrier
 // leaves only one star for the next survivor.
 {
   const b=arena(),ally=b.spawn(at(280),0,0,'medic');
@@ -41,7 +41,7 @@ for(const arriving of [false,true]){
   b.packs=[];
   const m=b.spawn(at(260),0,0,'medic');b.promote(m,3);
   b.hurtMerc(ally,101*ally.max);b.refresh();
-  const p=b.packs[0];assert.ok(p.mechPack&&p.rank===1);
+  const p=b.packs[0];assert.ok(!p.mechPack&&p.rank===1&&!p.weapon&&!p.ability);
   for(let n=1;n<Math.round(5/STEP);n++){
     b.step();
     assert.ok(!p.used&&m.loot!==p&&ally.incubate>0);
@@ -57,7 +57,7 @@ for(const arriving of [false,true]){
   assert.equal(ally.star,200);assert.equal(ally.gear,0);assert.ok(!ally.mechGear);
   for(let i=0;i<89&&!p.used;i++)b.step();
   assert.ok(p.used&&ally.protection>0);assert.equal(m.star,4);
-  assert.equal(m.gear,1);
+  assert.equal(m.gear,0);assert.equal(m.packsTaken,1);
 }
 // A hacked trap starts incubation after the frame's roster refresh.
 // Other mercs should still react and fire at a live opponent this frame.

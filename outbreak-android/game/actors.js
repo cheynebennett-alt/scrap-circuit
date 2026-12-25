@@ -1,7 +1,7 @@
 // Tactical mode fits a body to two tiles. True size follows the full growth
 // multiplier even when a single sprite would cover the map.
 function fieldBodyScale(u,trueSize=false){
-  const shape=u.boss?1.8:u.summoned?.8:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
+  const shape=u.boss?1.8:u.golem?1.32:u.summoned?.8:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
   const size=u.scale||1;
   return shape*(trueSize?size:Math.min(2,size));
 }
@@ -462,15 +462,9 @@ const drawActor = (() => {
       p('M-7 -5H7V7L4 9H-5L-7 7Z','#f4a434',2.2);
       p('M-5 -3H5V1H-5ZM-4 3H4V5H-4Z',ink);
       p('M-4 -1L0 -4L4 -1',null,1.6,bone);
-    }else if(k==='wire'){
-      d(0,0,9,'#326178',2.2);d(0,0,6,ink);
-      p('M-7 -5L7 5M-7 5L7 -5',null,3,'#83eaff');
-      p('M-9 -2V-8H-4ZM9 2V8H4ZM-9 2V8H-4ZM9 -2V-8H4Z',bone,1);
-      d(0,0,2.8,'#ff9049',1.2);
-    }else if(k==='reflex'){
-      p('M-10 0Q0 -15 10 0Q0 15 -10 0Z','#5cddff',2.1);
-      d(0,0,5,ink);d(0,0,2.9,'#afffff');d(1,-1,1.3,bone);
-      p('M-6 -5L-5 -10L-2 -6ZM2 -6L5 -10L6 -5Z','#a1f5ff',1.4);
+    }else if(k==='multishot'){
+      d(0,0,10,'#75461f',2);
+      p('M-6 3L5 -7M-5 5L8 -1M-7 0L-1 -8',null,2.6,'#ffdf84');
     }else if(k==='shrapnel'){
       p('M-9 -8L-2 -5L1 -11L4 -4L10 -5L6 0L10 5L3 4L1 10L-3 5L-9 7L-6 0Z','#ffac31',2.1);
       p('M-4 -4L0 -2L3 -5L3 0L5 3L1 2L-2 5L-2 1L-6 0Z',bone);
@@ -489,18 +483,10 @@ const drawActor = (() => {
       d(0,0,9,'#83def1',2);d(0,0,6.5,'#153c5b');
       p('M0 -9V-4M0 9V4M-9 0H-4M9 0H4',null,2.4,bone);
       d(0,0,2.6,'#ff754b');
-    }else if(k==='pierce'){
+    }else if(k==='pierce'||k==='penetration'){
       p('M-9 4L0 -5L9 -9L5 0L-4 9Z','#77baf6',2.2);
       p('M-7 4L1 -4L6 -6L-4 6Z',bone);
       p('M-5 0L0 5',null,2.2,ink);
-    }else if(k==='napalm'){
-      p('M-3 9Q-12 7 -7 -4L-4 0Q0 -5 -1 -11Q9 -6 8 3Q8 10 -3 9Z','#ff5225',2.2);
-      p('M-2 8Q-6 5 -3 1L-1 4L2 -4Q8 8 -2 8Z','#ffe174');
-      d(1,5,1.8,bone);
-    }else if(k==='bellows'){
-      p('M-9 -5L-4 -7L7 -9L9 8L-4 6L-9 4Z','#a22f18',2.1);
-      p('M-6 -4L-4 4M-1 -5L1 5M4 -6L6 6',null,2.4,'#ffbb55');
-      p('M-7 -4L5 -7',null,1.6,bone);
     }
   });
   const chevrons=double=>paint('chevron'+double,-9,4,18,12,(_,p)=>{
@@ -743,6 +729,37 @@ const drawActor = (() => {
     }
     g.restore();
   }
+  // The exposed core and obsidian gauntlets move independently.
+  function bloodGolem(g,u,t,walk,fire){
+    unitHalo('blood','#f5104799')(g);
+    g.fillStyle='#030910b2';g.beginPath();g.ellipse(0,10,21,7,0,0,tau);g.fill();
+    g.scale(Math.cos(u.angle||0)<0?-1:1,1);
+    const pulse=Math.max(u.flash||0,Math.sin(t*7)**6);
+    const fist=paint('gauntlet',-10,-12,21,25,(_,p)=>{
+      p('M-8 5L-8 -5L-1 -10L6 -8L9 -1L7 8L1 11L-5 9Z','#5d1231',2.3);
+      p('M-7 -4L-1 -9L5 -7L8 -2L1 3Z','#d43147');
+      p('M-7 -4L-1 -9L3 -8L-3 -5L1 2L4 -2L8 -3L2 5Z','#ff8260');
+      p('M-3 5L-1 9M2 7L3 10',null,1.6);
+    });
+    for(const k of [-1,1]){
+      g.fillStyle=ink;g.fillRect(7*k-5,5+3*walk*k,10,9);
+      fist(g,k*15+fire*(k>0?7:1),k*walk*4-1);
+    }
+    g.translate(fire*3,-Math.abs(walk)*2);
+    paint('basalt',-20,-23,40,39,(_,p)=>{
+      p('M-15 -8L-10 -19L-4 -14L4 -14L12 -19L15 -6L11 7L2 13L-11 8Z','#651732',2.5);
+      p('M-13 -8L-9 -17L-5 -10L-9 -5L0 6L12 -8L13 -2L1 10L-11 3Z','#e53846');
+      p('M-8 -9L-4 -17L4 -18L10 -13L10 -7L5 -3H-4Z','#320e23',1.7);
+      p('M-5 -15L3 -18L9 -13L3 -14L0 -11Z','#b2364e');
+      p('M-6 -11L1 -8V-6H-3ZM4 -8L10 -11L7 -6H4Z','#fff07b');
+    })(g);
+    g.translate(1,4);g.scale(1+.2*pulse,1+.2*pulse);
+    paint('heart',-10,-9,20,18,(_,p,d)=>{
+      d(0,0,8,'#ff2c427b');
+      p('M0 6L-6 0Q-8 -7 0 -4Q8 -7 6 0Z','#fff493',1.8,'#fa183d');
+      d(-3,-2,1.6,'white');
+    })(g);
+  }
   function drawActor(g,u,time,deferOverlay=false,trueSize=false){
     const z=u.team==='zombie', infected=!z && u.incubate>0, kind=u.kind||'rifle', a=u.angle||0;
     const witch=z&&kind==='medic', bomber=z&&kind==='grenadier', scout=kind==='scout';
@@ -751,7 +768,7 @@ const drawActor = (() => {
     const bob=witch?1.9*Math.sin(phase*.22)+1:u.moving?1.7*Math.abs(walk):Math.sin(phase*.27)*.52;
     const fire=u.firing||0, thrust=fire*(z?5:-2), dx=Math.cos(a),dy=Math.sin(a);
     const size=fieldBodyScale(u,trueSize);
-    const look=z&&graft(u), layers=u.boss?null:make(kind,z,look?.main),tr=z&&u.traits;
+    const look=z&&!u.golem&&graft(u), layers=u.boss||u.golem?null:make(kind,z,look?.main),tr=z&&u.traits;
     const role=typeof roles==='undefined'?null:roles[kind], mutations=role?.mutations;
     // Composite oversized actors once at a fixed resolution. Opacity can
     // then be applied to the whole body without making its layers show
@@ -771,7 +788,7 @@ const drawActor = (() => {
     else{g.translate(u.x,u.y);g.scale(size,size)}
     if(u.boss){
       drawMech(g,u,time);
-    }else{
+    }else if(u.golem){bloodGolem(g,u,time,walk,fire)}else{
     if(!u.airHeight){
       g.fillStyle='#020b10ab';g.beginPath();g.ellipse(1,9,17,10,0,0,tau);g.fill();
     }
@@ -846,8 +863,8 @@ const drawActor = (() => {
     if(!z&&!behind){g.save();g.rotate(a);g.scale(1,side);layers.arm(g,0,9);g.restore()}
     if(!z&&!infected&&u.specs?.length){
       let slot=0;
-      for(const k of role?.specs||u.specs){
-        if(!u.specs.includes(k))continue;
+      for(const k of u.specs){
+        if(slot>=3)break;
         g.save();g.translate(slot===2?0:slot?side*14:-side*14,slot===2?12:3);slot++;g.scale(.73,.73);
         specialty(k)(g);
         const n=u.skills?.[k]||1;
@@ -916,6 +933,13 @@ const drawActor = (() => {
     fallback:'M-8 -2H-2V-6H3V-2H8V3H3V7H-2V3H-8Z'
   };
   drawActor.pack=(g,p,x,y,small=false)=>{
+    if(!p.mechPack&&!small){
+      paint('starbox',-18,-17,36,34,(_,path)=>{
+        path('M-15 -8L-10 -13H10L15 -8V8L10 13H-10L-15 8Z','#261e16',2.8);
+        path('M-14 8V-7L-9 -12H9L14 -7V8L10 12H-10Z',null,2.4,'#ffb23d');
+        path('M0 -10L3 -3H10L5 2L6 9L0 5L-6 9L-5 2L-10 -3H-3Z','#ffe77d');
+      })(g,x,y);return;
+    }
     const gun=p.weapon||p.lastWeapon,ability=p.ability||p.lastAbility;
     const shot=packWeapons[gun]?.color||'#fff3cb',cast=packAbilities[ability]?.color||'#fdb750';
     const mark=gun==='cryo'?'cryo':weaponMarks[gun]?gun:'fallback';

@@ -20,7 +20,7 @@ class SoundTrack {
     this.throttle = { ui:.05, rifle:.095, heavy:.17, sniper:.25, flame:.34, gas:.4,
       grenade:.32, blast:.23, ignite:.36, trap:.28, snare:.21,
       death:.14, pickup:.11, turn:.19, bite:.12, breach:.2, radio:.8, wave:.8, ready:.6,
-      surge:.4, rally:.24, win:1.2, loss:1.2, upgrade:.25, ...skills };
+      frenzy:.4, golem:.24, wither:.3, virusJump:.5, win:1.2, loss:1.2, upgrade:.25, ...skills };
   }
   configure({music,fx} = {}) {
     if (typeof music === 'boolean') this.music = music;
@@ -557,10 +557,17 @@ class SoundTrack {
         tone(.13,.91,.144,165,104,.05,2.3,2,.66);
         hiss(.03,.75,.36,810,1.1,.07,2.4);
         break;
-      case 'rally':
-        tone(0,.19,.16,300,732,.01,2.9); chime(.072,587,.117);
+      case 'golem':
+        hiss(0,.4,.28,803);
+        tone(.01,.6,.31,152,42,.01,3,1.7,1.4);
+        tone(.2,.44,.25,129,44);
         break;
-      case 'surge':
+      case 'wither':
+      case 'virusJump':
+        hiss(0,.3,.19,2840,1.9);
+        tone(.04,.29,.11,556,88,.04,3,2.3,1.1);
+        break;
+      case 'frenzy':
         tone(0,.5,.135,78,292,.038,1.65,2,.71);
         hiss(0,.52,.45,1180,.67,.14,1.8);
         tone(.31,.37,.19,161,61);

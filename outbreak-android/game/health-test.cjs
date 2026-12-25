@@ -118,21 +118,15 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,'Expected '+b+', got '+a);
   b.hurtMerc(m,1000);
   assert.equal(m.incubate,left,'Further damage must not reset the countdown');
   assert.equal(m.hp,0);
-  assert.equal(b.packs.length,previous+1,'Drop gear only once');
+  assert.equal(b.packs.length,previous+1,'Drop a star only once');
 }
 
-for(const source of ['bloom','brute']){
+{
   const b=fixture(basic,heavy), [m,z]=b.mercs;
   b.started=true;
-  if(source==='bloom'){
-    b.cool.bloom=0;
-    assert.ok(b.ability('bloom',m));
-  }else{
-    b.hurtMerc(z,101*z.hp);
-    b.turn(z);z.protection=0; // Exercise bites and death gas after protection.
-    b.refresh();
-    b.hit(z,1e6,null);
-  }
+  b.hurtMerc(z,101*z.hp);
+  b.turn(z);z.protection=0;
+  b.refresh();b.hit(z,1e6,null);
   // Hold position here to measure all pulses. A free merc can escape a death cloud.
   b.retreat=()=>{};
   assert.equal(b.gas.length,1);
@@ -166,8 +160,7 @@ for(const source of ['bloom','brute']){
   const b=fixture(basic), m=b.mercs[0];
   b.started=true;
 
-  b.cool.bloom=0;
-  assert.ok(b.ability('bloom',m));
+  b.cloud(m,60,2);
   const factor=1-mitigation(m),pulse=b.gas[0].damage*factor;
   b.hurtMerc(m,(m.max-4*pulse)/factor);
   advance(b,ticks(.6));
@@ -180,7 +173,7 @@ for(const source of ['bloom','brute']){
   assert.ok(Math.abs(m.incubate-2)<1e-6);
   assert.equal(b.packs.length,1);
 }
-console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Bloom, Brute gas, gear drops and five-second conversion.');
+console.log('PASS: merc HP, timed opening gas, cover, bite cooldown, Brute gas, star drops and five-second conversion.');
 
 // Brutes always leave a cloud. Other classes need the shared Death cloud
 // upgrade. Measure the slope against a zero-star sample in the same build.

@@ -85,10 +85,10 @@ function pick(b,z,star,id){
   checkPath(b);
 }
 function frozen(b){
-  const state=()=>JSON.stringify([b.tick,b.time,b.units,b.cool,b.packs,b.pools,b.mark,b.offer,b.evolutionPath,b.events,b.done]);
+  const state=()=>JSON.stringify([b.tick,b.time,b.units,b.cool,b.packs,b.pools,b.frenzy,b.offer,b.evolutionPath,b.events,b.done]);
   const before=state();
-  assert.equal(b.ability('surge'),false);
-  assert.equal(b.ability('rally',{x:500,y:120}),false);
+  assert.equal(b.ability('frenzy'),false);
+  assert.equal(b.ability('golem',{x:500,y:120}),false);
   for(let i=0;i<120;i++)b.step();
   assert.equal(state(),before,'The simulation changed while awaiting a choice');
 }
@@ -324,9 +324,9 @@ function frozen(b){
     const b=arena(),z=convert(b,1,200,'scout');
     pick(b,z,1,id);
     const rng=[b.r(),b.combatRoll(),b.gearRoll(),b.ammoRoll(),b.specRoll()];
-    const x=z.x;b.mark={x:720,y:z.y,life:4};b.zombie(z);
+    const x=z.x;const prey=b.spawn({x:720,y:z.y},1);b.refresh();b.zombie(z);
     const distance=z.x-x;
-    b.mark=null;z.protection=z.cd=0;
+    prey.dead=true;z.protection=z.cd=0;
     const m=b.spawn({x:z.x+18,y:z.y},0);b.refresh();
     z.hp=z.max/2;const hp=z.hp;
     b.zombie(z);assert.ok(m.hp<m.max);

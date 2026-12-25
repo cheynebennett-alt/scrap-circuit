@@ -1,6 +1,6 @@
 // Exercise both endpoints of a kill, including hazards with a separate owner.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,trainedHealth,strength,roles}=require('./sim.js');
+const {Battle,Field,STEP,trainedHealth,strength,roles,mercOptions}=require('./sim.js');
 const point=x=>({x,y:120});
 function arena(shared=false){
   const b=new Battle(0,false,{},733,shared);
@@ -37,8 +37,8 @@ const killMessages=b=>b.events.filter(e=>e.key==='promote'&&e.msg.startsWith('KI
   assert.ok(Math.abs(m.max-m.hp-17)<1e-7,'Existing wounds are preserved');
   assert.equal(m.scale,strength(256));
   assert.ok(Math.abs(m.cd-.7*strength(3)/strength(256))<1e-8);
-  assert.equal(Object.values(m.skills).reduce((n,c)=>n+c,0),256);
-  assert.ok(Object.keys(m.skills).every(id=>roles[m.kind].specs.includes(id)));
+  assert.equal(Object.values(m.skills).reduce((n,c)=>n+c,0),9);
+  assert.ok(Object.keys(m.skills).every(id=>mercOptions(m.kind).includes(id)));
   assert.deepEqual(b.pools.map(p=>p.rank),[1]);
   b.hurtMerc(m,m.max*201);assert.equal(b.packs.at(-1).rank,1);b.turn(m);
   rewards(m,0,256);assert.deepEqual(m.skills,{});
@@ -70,7 +70,7 @@ const killMessages=b=>b.events.filter(e=>e.key==='promote'&&e.msg.startsWith('KI
   b.hazards();b.hazards();rewards(shooter,3,19);
   assert.deepEqual(killMessages(b),['KILL +1★','KILL +5★','KILL +13★']);
   assert.deepEqual(b.pools.map(p=>p.rank),[1,1,1]);
-  assert.equal(Object.values(shooter.skills).reduce((n,c)=>n+c,0),19);
+  assert.equal(Object.values(shooter.skills).reduce((n,c)=>n+c,0),5);
   for(const z of targets)b.hit(z,50,shooter);
   rewards(shooter,3,19);
   b.hurtMerc(shooter,1e7);b.turn(shooter);

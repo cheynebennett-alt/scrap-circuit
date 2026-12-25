@@ -1,6 +1,6 @@
 // Run with node game/relay-test.cjs. Exercise conversions and real mech loot.
 const assert=require('node:assert/strict');
-const {Battle,STEP}=require('./sim.js');
+const {Battle,STEP,evolutionCount,mercOptions}=require('./sim.js');
 const spot=({x,y})=>({x,y});
 const floor=b=>b.packs.filter(p=>!p.used&&p.life>0);
 function arena(){
@@ -20,21 +20,19 @@ function defeat(b,m){
   const [p]=floor(b);
   assert.deepEqual(spot(p),spot(m));
   assert.equal(p.rank,1);
+  for(const k of ['weapon','ability','ammo','mechPack','inherited','carrierId'])assert.ok(!(k in p));
   assert.equal(p.ready,b.time+1.5);assert.equal(p.life,44);
   return p;
 }
-// An ordinary merc still rolls a fresh pair, worth one star at any rank.
+// No gear roll, even for an elite veteran.
 for(const star of [0,200]){
   const b=arena(),m=b.spawn(b.mechPoint(),0);
   if(star){grant(b,m,'cryo','repair');b.promote(m,star-1)}
   assert.equal(m.star,star);
-  b.gearRoll=()=>0;
-  const p=defeat(b,m);
-  assert.ok(!p.mechPack);
-  assert.equal(p.weapon,'rail');assert.equal(p.ability,'pulse');
+  b.gearRoll=b.ammoRoll=()=>assert.fail('Merc death rolled gear');
+  defeat(b,m);
 }
-// A mech grants one fresh set per share. Do not mint another pair
-// when that is the only gear on the carrier.
+// The first carrier can use the wreck kit. Its successor earns one star.
 {
   const b=arena(),boss=b.spawnMech();boss.protection=0;
   b.hurtMerc(boss,boss.max*101);
@@ -45,12 +43,11 @@ for(const star of [0,200]){
   b.time=p.ready;b.collectPack(next);
   assert.ok(!p.used&&m.incubate>0);
   b.turn(m);b.refresh();b.collectPack(next);
-  assert.ok(p.mechPack);assert.equal(next.star,1);assert.equal(next.gear,1);
-  assert.deepEqual(next.weapons,{[share.weapon]:1});
-  assert.deepEqual(next.abilities,{[share.ability]:1});
+  assert.equal(next.star,1);assert.equal(next.gear,0);
+  assert.deepEqual([next.weapons,next.abilities,next.ammo],[{},{},{}]);
 }
-// A veteran takes one or five shares plus gear on either side of the
-// wreck pickup. Cargo survives each handoff, but only one star transfers.
+// A veteran takes one or five wreck kits plus ordinary packs before and
+// after. Each death grants a single star and clears the whole inventory.
 for(const shares of [1,5]){
   const b=arena(),c=b.mechPoint();
   let m=b.spawn(c,0);
@@ -66,7 +63,7 @@ for(const shares of [1,5]){
   assert.equal(ordinary.length,10);assert.deepEqual(floor(b),ordinary);
   b.time=ordinary[0].ready;
   for(const pack of ordinary){b.collectPack(m);assert.ok(pack.used)}
-  assert.equal(m.gear,11);assert.equal(boss.gear,0);
+  assert.equal(m.gear,0);assert.equal(m.packsTaken,11);assert.equal(boss.gear,0);
   b.promote(boss,195);
   b.gearRoll=()=>0;
   b.hurtMerc(boss,boss.max*101);
@@ -80,49 +77,34 @@ for(const shares of [1,5]){
   // Set aside any unrelated shares to isolate the carrier's own drop.
   b.packs=[];
   grant(b,m,'tesla','haste');
-  assert.equal(m.star,200);assert.equal(m.gear,12+shares);
-  assert.deepEqual(m.weapons,{laser:1,rail:5+shares,cryo:5,tesla:1});
-  assert.deepEqual(m.abilities,{siphon:1,pulse:5+shares,repair:5,haste:1});
-  b.gearRoll=()=>assert.fail('A recovered loadout must not reroll');
+  assert.equal(m.star,200);assert.equal(m.gear,shares);assert.equal(m.packsTaken,12+shares);
+  assert.deepEqual(m.weapons,{rail:shares});
+  assert.deepEqual(m.abilities,{pulse:shares});
+  assert.equal(m.upgrades.length,evolutionCount(200));
+  assert.ok(m.upgrades.every(k=>mercOptions(m.kind).includes(k)));
+  b.gearRoll=b.ammoRoll=()=>assert.fail('An ordinary pack rolled gear');
   for(const slot of [2,7,4]){
     if(slot===7)b.promote(m,2); // Later promotions must not increase the pickup reward.
-    m.gearCD.rail=m.gearCD.pulse=5;
-    const {star,gear}=m,weapons={...m.weapons},abilities={...m.abilities};
-    const p=defeat(b,m);
-    assert.ok(p.mechPack);
-    assert.equal(p.inherited.gear,gear-1);
-    assert.ok(weapons[p.weapon]&&abilities[p.ability]);
+    if(m.gear)m.gearCD.rail=m.gearCD.pulse=5;
+    const star=m.star,p=defeat(b,m);
     b.turn(m);b.refresh();
     assert.equal(m.team,'zombie');assert.equal(m.star,star);
     assert.equal(m.mechGear,false);assert.deepEqual(m.gearCD,{});
-    assert.equal(m.gear,0);assert.deepEqual(m.weapons,{});assert.deepEqual(m.abilities,{});
+    assert.deepEqual(m.upgrades,[]);assert.deepEqual(m.skills,{});
+    assert.equal(m.gear,0);assert.deepEqual([m.weapons,m.abilities,m.ammo],[{},{},{}]);
     const next=b.spawn(p,slot),other=b.spawn(p,1);
-    // The next carrier already holds another copy of one of the pairs.
     grant(b,next,'laser','siphon');
-    next.gearCD.laser=2;next.gearCD.siphon=3;
     b.time=p.ready-STEP;b.collectPack(next);assert.ok(!p.used);
     b.time=p.ready;m.protection=0;m.cd=10;b.stance='feed';b.zombie(m);b.collectPack(m);
     assert.equal(m.star,star);assert.equal(m.gear,0);assert.ok(!p.used);
-    b.wave+=5;
-    const later=b.spawnMech();
-    assert.equal(later.star,b.wave);assert.equal(later.gear,0);
-    later.protection=0;Object.assign(later,spot(p));b.collectPack(later);
-    assert.ok(!p.used);assert.equal(floor(b)[0],p);
     const before=b.recovered;
-    // Mech arrival separates the test actors. Restore the intended pickup
-    // location after probing each ineligible carrier.
-    Object.assign(next,spot(p));
     b.collectPack(next);b.collectPack(other);b.collectPack(next);
     assert.ok(p.used);assert.equal(b.recovered,before+1);
     assert.equal(other.star,0);assert.equal(other.gear,0);
-    assert.equal(next.star,2);assert.equal(next.gear,gear+1);
-    const ratio=11/12;
-    assert.ok(Math.abs(next.gearCD.laser-2*ratio)<1e-8);
-    assert.ok(Math.abs(next.gearCD.siphon-3*ratio)<1e-8);
-    assert.equal(next.gearCD.rail,0);assert.equal(next.gearCD.pulse,0);
-    weapons.laser++;abilities.siphon++;
-    assert.deepEqual(next.weapons,weapons);assert.deepEqual(next.abilities,abilities);
+    assert.equal(next.star,2);assert.equal(next.gear,0);assert.equal(next.packsTaken,2);
+    assert.equal(next.upgrades.length,2);assert.ok(next.upgrades.every(k=>mercOptions(next.kind).includes(k)));
+    assert.deepEqual([next.weapons,next.abilities,next.ammo],[{},{},{}]);
     m=next;
   }
 }
-console.log('PASS: 200★ carriers keep their rank on conversion and drop 1★. All gear survives three transfers. Ordinary drops, conversion, delays and exclusive pickup verified.');
+console.log('PASS: 200★ Mercs retain their level on conversion and drop exactly 1★. No inherited gear. Delays, pickup competition and three generations verified.');

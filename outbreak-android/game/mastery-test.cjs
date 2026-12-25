@@ -32,7 +32,7 @@ const names=new Set();
 assert.deepEqual(Object.keys(masteries).sort(),Object.keys(roles).sort());
 for(const kind of Object.keys(roles))for(const side of ['merc','zombie']){
   const list=masteries[kind][side];
-  assert.deepEqual(list.map(x=>x.star),[3,7]);
+  assert.deepEqual(list.map(x=>x.star),side==='merc'?[4,8]:[3,7]);
   for(const [i,skill] of list.entries()){
     assert.ok(skill.name&&skill.desc&&skill.seconds>0);names.add(skill.name);
     const locked=scene(kind,side,skill.star-1);
@@ -75,7 +75,7 @@ for(const kind of Object.keys(roles))for(const side of ['merc','zombie']){
 assert.equal(names.size,12);
 // Trigger as part of the regular simulation, then add stars mid-recharge.
 for(const side of ['merc','zombie']){
-  const {b,u}=scene('heavy',side,7);
+  const {b,u}=scene('heavy',side,8);
   // The isolated target fixture uses inflated HP. Remove its artificial
   // wound so a real promotion never carries it into a smaller HP pool.
   u.hp=u.max;
@@ -87,12 +87,12 @@ for(const side of ['merc','zombie']){
   else for(let n=1;n<=3;n++){
     b.pools.push({x:u.x,y:u.y,ready:0,rank:3,life:8});
     b.zombie(u);
-    assert.equal(u.star,7+n);
+    assert.equal(u.star,8+n);
   }
-  assert.equal(u.star,10);
+  assert.equal(u.star,11);
   b.step();
   assert.equal(b.stats.masteries,2);
-  for(let i=0;i<2;i++)close(u.masteryCD[i],timers[i]*1.7/2-STEP);
+  for(let i=0;i<2;i++)close(u.masteryCD[i],timers[i]*1.8/2.1-STEP);
 }
 // Conversion discards both cooldowns and switches the two unlocked powers.
 {

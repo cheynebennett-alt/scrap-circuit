@@ -1,5 +1,5 @@
 // No frameworks or network dependencies. Run with node game/test.cjs.
-const assert=require('node:assert/strict'), {Battle,STEP}=require('./sim.js');
+const assert=require('node:assert/strict'), {Battle,STEP,phasesThrough,bodyGap}=require('./sim.js');
 let connected=0;
 for(let seed=0;seed<40;seed++)for(let i=0;i<7;i++)for(let landscape of [false,true]){
   const b=new Battle(i,landscape,{},seed),f=b.f;
@@ -14,7 +14,7 @@ function best(b,r){
  let tile,score=0;
  for(const p of b.f.floor){
   const inRange=b.covers(p,r);
-  // Prefer a cluster that will actually seed the horde. Bloom can target any unprotected merc.
+  // Prefer a cluster that will actually seed the horde.
   const count=b.started?inRange.length:inRange.filter(u=>b.willTurn(u)).length;
   const value=count*100+inRange.length;
   if(count && value>score){tile=p;score=value}
@@ -27,11 +27,11 @@ function best(b,r){
  frame(b,1000);assert.equal(b.time,0);assert.equal(b.wave,0);
  assert.equal(b.deploy({x:0,y:0}),false);
  assert.ok(b.deploy(first));assert.equal(b.turning.length,0);assert.equal(b.mercs.length,16);
- assert.ok(!b.deploy(first));assert.ok(!b.ability('surge'));
+ assert.ok(!b.deploy(first));assert.ok(!b.ability('frenzy'));
  frame(b,Math.round(5/STEP));assert.equal(b.converted,0);
  for(let i=0;i<Math.round(10/STEP)&&!b.converted;i++)frame(b,1);
- assert.ok(b.zeds.length);assert.ok(b.ability('surge'));assert.ok(!b.ability('surge'));
- assert.ok(b.ability('rally',first));frame(b,151);assert.equal(b.mark,null);
+ assert.ok(b.zeds.length);assert.ok(b.ability('frenzy'));assert.ok(!b.ability('frenzy'));
+ assert.ok(b.ability('golem',first));frame(b,151);assert.equal(b.frenzy,0);
 }
 {
  const b=new Battle();b.units=b.units.slice(0,1);b.refresh();
@@ -62,8 +62,12 @@ for(const active of [false,true]){
   assert.ok(b.deploy(p));
   for(let i=0;i<30*70&&!b.done;i++){
    if(i%30===0&&(active||n%2)&&b.mercs.length){
-     if(!b.cool.bloom&&b.mercs.some(m=>!m.protection))b.ability('bloom',best(b,b.bloomRadius));
-     b.ability('surge');
+     if(!b.cool.wither){
+       const m=b.mercs.filter(u=>b.willTurn(u)&&!u.virus).sort((a,c)=>c.star-a.star)[0];
+       if(m)b.ability('wither',m);
+     }
+     if(!b.cool.golem&&b.zeds.length)b.ability('golem',b.zeds[0]);
+     b.ability('frenzy');
    }
    while(b.offer)assert.ok(b.chooseEvolution(b.offer.ids[(n+b.evolutionPath.length)%3]));
    frame(b,1);assert.ok(b.units.length<=72);
@@ -71,7 +75,7 @@ for(const active of [false,true]){
      assert.ok(b.f.clear(u.x,u.y,9.99),'Unit inside wall');
      for(let k=0;k<j;k++){
        const v=b.units[k];
-       assert.ok(Math.hypot(u.x-v.x,u.y-v.y)+1e-5>=(u.boss?19:14)+(v.boss?19:14));
+       if(!phasesThrough(u,v))assert.ok(Math.hypot(u.x-v.x,u.y-v.y)+1e-5>=bodyGap(u,v));
      }
    }
   }
@@ -83,8 +87,10 @@ for(const active of [false,true]){
  console.log('PASS',count,active?'active campaigns':'mixed battles',JSON.stringify(totals));
  if(active)assert.ok(totals.wins,'Live horde must be able to win without lab upgrades');
 }
-console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, Rally and Surge.');
+console.log('PASS',connected,'layouts, gas, incubation, pack retrieval through door, repeat waves, radio interruption, Blood Golem, Wither and Frenzy.');
 
+require('./commands-test.cjs');
+require('./phasing-test.cjs');
 require('./witch-test.cjs');
 require('./rewards-test.cjs');
 require('./collision-test.cjs');

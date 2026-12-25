@@ -1,6 +1,6 @@
 // Run with node game/random-test.cjs. Use a clear corridor and one solid pillar.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,roles,specialties,playableKinds}=require('./sim.js');
+const {Battle,Field,STEP,roles,specialties,playableKinds,mercOptions}=require('./sim.js');
 function arena(mercs,zeds,mutations=[]){
   const b=new Battle();
   b.f=new Field([
@@ -17,7 +17,7 @@ function arena(mercs,zeds,mutations=[]){
   [...mercs,...zeds].forEach(([x,y],i)=>{
     const u=b.units[i];
     assert.ok(b.f.clear(x,y));
-    Object.assign(u,{x,y,kind:'scout',star:0,hp:100,max:100,cd:0,specs:[],skills:{}});
+    Object.assign(u,{x,y,kind:'scout',star:0,hp:100,max:100,cd:0,specs:[],skills:{},upgrades:[]});
     if(i>=mercs.length){
       const trait=mutations[i-mercs.length]||'swift';
       u.kind=Object.keys(roles).find(k=>roles[k].mutations.includes(trait));
@@ -44,17 +44,20 @@ function checkSkills(m){
   assert.equal(m.specs.length,keys.length,'Repeated rolls stack in the same slot');
   assert.deepEqual(new Set(m.specs),new Set(keys));
   for(const key of keys){
-    assert.ok(roles[m.kind].specs.includes(key),m.kind+' rolled '+key);
+    assert.ok(mercOptions(m.kind).includes(key),m.kind+' rolled '+key);
     assert.ok(Number.isSafeInteger(m.skills[key]) && m.skills[key]>0);
   }
-  assert.equal(Object.values(m.skills).reduce((sum,n)=>sum+n,0),m.star,'One specialty per star');
+  const count=m.star===0?0:1+Math.floor(Math.log2(m.star));
+  assert.equal(Object.values(m.skills).reduce((sum,n)=>sum+n,0),count,'One specialty per doubling');
+  assert.equal(m.upgrades.length,count);
+  for(const k of keys)assert.equal(m.upgrades.filter(id=>id===k).length,m.skills[k]);
 }
 function ranks(seed){
   const b=new Battle(5,false,{},seed);
   for(const u of b.mercs)checkSkills(u);
   const picks=[];
   for(const kind of Object.keys(roles)){
-    const m=b.mercs.find(u=>u.kind===kind);
+    const m=b.mercs.find(u=>u.kind===kind&&!u.star);
     const old={...m.skills};
     b.promote(m,1);
     checkSkills(m);
@@ -68,35 +71,38 @@ function ranks(seed){
   return picks;
 }
 const firstSkills=new Set();
-for(let i=1;i<=32;i++){
+for(let i=1;i<=64;i++){
   const seed=i*7823;
   const picks=ranks(seed);
   assert.deepEqual(picks,ranks(seed));
   for(const key of picks)firstSkills.add(key);
 }
-assert.deepEqual(firstSkills,new Set(playableKinds.flatMap(k=>roles[k].specs)));
-assert.equal(firstSkills.size,9);for(const key of firstSkills)assert.ok(specialties[key]);
+assert.deepEqual(firstSkills,new Set(playableKinds.flatMap(k=>mercOptions(k))));
+assert.equal(firstSkills.size,12);for(const key of firstSkills)assert.ok(specialties[key]);
 for(const [kind,role] of Object.entries(roles)){
   const b=new Battle();
-  const m=b.mercs.find(u=>u.kind===kind&&!u.star),[one,two,three]=role.specs;
+  const m=b.mercs.find(u=>u.kind===kind&&!u.star),options=mercOptions(kind);
+  const one=options[0],two=options[1],last=options.at(-1);
   b.specRoll=()=>0;
-  b.promote(m,5);
+  b.promote(m,5);checkSkills(m);
   assert.deepEqual(m.specs,[one]);
-  assert.equal(m.skills[one],5);
-  b.specRoll=()=>.5;
-  b.packs.push({x:m.x,y:m.y,rank:10000,ready:0,life:6});
-  b.collectPack(m);
-  b.collectPack(m);
-  assert.equal(m.star,6);
-  assert.equal(m.skills[two],1,'One pickup rolls one specialty, regardless of donor rank');
-  b.specRoll=()=>.99;b.promote(m,9999);
+  assert.equal(m.skills[one],3);
+  b.specRoll=()=>1.5/options.length;
+  for(let star=6;star<=8;star++){
+    b.packs.push({x:m.x,y:m.y,rank:10000,ready:0,life:6});
+    b.collectPack(m);b.collectPack(m);
+    assert.equal(m.star,star);
+    assert.equal(m.skills[two]||0,star===8?1:0);
+    assert.equal(m.gear,0);checkSkills(m);
+  }
+  b.specRoll=()=>.99;b.promote(m,9997);
   checkSkills(m);
-  assert.equal(m.skills[one],5);
+  assert.equal(m.skills[one],3);
   assert.equal(m.skills[two],1);
-  assert.equal(m.skills[three],9999,'A large promotion rolls every star once');
+  assert.equal(m.skills[last],10,'Catch up all milestones from 16 to 8192');
   b.hurtMerc(m,101*m.hp);
   b.turn(m);
-  assert.deepEqual(m.specs,[]);
+  assert.deepEqual(m.specs,[]);assert.deepEqual(m.upgrades,[]);
   assert.deepEqual(Object.keys(m.skills),[],'All defender skills disappear on conversion');
   assert.equal(m.star,10005);
   assert.equal(Object.values(m.traits).reduce((sum,n)=>sum+n,0),10006);
@@ -114,7 +120,7 @@ for(const [kind,role] of Object.entries(roles)){
 // Select a real specialty using the same promotion path as a recovered pack.
 function train(m,b,key){
   m.kind=Object.keys(roles).find(k=>roles[k].specs.includes(key));
-  const pool=roles[m.kind].specs;
+  const pool=mercOptions(m.kind);
   b.specRoll=()=>(pool.indexOf(key)+.5)/pool.length;
   b.promote(m,1);
   checkSkills(m);
@@ -235,21 +241,21 @@ for(const bonus of ['winter','rescue','overcharge']){
   assert.equal(b.mutation,bonus);
   const far=b.mercs[1],other=b.zeds[1];
   if(bonus==='winter'){
-    b.cool.bloom=0;
-    assert.ok(b.ability('bloom',m));
+    b.cool.wither=0;
+    assert.ok(b.ability('wither',{x:m.x,y:m.y}));
     for(let i=0;i<6;i++)b.step();
     assert.ok(m.chill>0 && !far.chill);
   }else if(bonus==='rescue'){
     z.hp=other.hp=25;
-    assert.ok(b.ability('rally',z));
+    assert.ok(b.ability('golem',{x:93,y:302}));
     assert.ok(z.hp>25 && z.hp<=z.max && other.hp===25);
   }else{
     Object.assign(other,{x:145,y:234});
-    assert.ok(b.ability('surge'));
+    assert.ok(b.ability('frenzy'));
     assert.ok(m.hp>0 && m.hp<100);
     assert.equal(far.hp,100);
     assert.equal(b.events.filter(e=>e.key==='overcharge').length,1,'Only one shock per merc');
     has(b,'overcharge');
   }
 }
-console.log('PASS: class-locked random promotions, leap paths, frost, Steam, grenades, Medic healing, Scout shots and horde bonuses.');
+console.log('PASS: random milestone promotions, leap paths, frost, Steam, grenades, Medic healing, Scout shots and horde bonuses.');

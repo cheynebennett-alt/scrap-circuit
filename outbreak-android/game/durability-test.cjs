@@ -69,7 +69,7 @@ for(const leech of [false,true]){
   close(z.hp-start,(m.max-m.hp)*(leech ? .2 : .1),'Bite recovery');
 }
 // A wounded merc receives the max HP increase straight away, even for a
-// promotion earned by kills rather than gear. No hidden healing of old wounds.
+// promotion earned by kills and star pickups. No hidden healing of old wounds.
 {
   const b=arena(),m=b.spawn(at(120),1);
   b.hurtMerc(m,35);
@@ -112,7 +112,7 @@ for(const leech of [false,true]){
   close(z.max-z.hp,Math.max(0,wound-42),'Max HP increase plus essence healing');
 }
 
-// Armour and Surge stack on the remaining damage down to 1% of raw.
+// Frenzy affects movement and attacks. Protection still depends on armour alone.
 for(const star of [4,187,188,200]){
   const b=arena(),z=convert(b,star,2);
   assert.ok(z.damageFactor>0 && z.damageFactor<1);
@@ -122,10 +122,10 @@ for(const star of [4,187,188,200]){
   const damage=30*(1-base)*z.damageFactor;
   b.hit(z,30,null);
   close(z.max-z.hp,Math.max(.3,damage),'Brute armour');
-  assert.ok(b.ability('surge'));
+  assert.ok(b.ability('frenzy'));
   const hp=z.hp;
   b.hit(z,30,null);
-  close(hp-z.hp,Math.max(.3,damage*.57),'Brute armour during Surge');
+  close(hp-z.hp,Math.max(.3,damage),'Brute armour during Frenzy');
 }
 
 // Even a single high-ranked target is valid. Neither a ward nor 99% armour

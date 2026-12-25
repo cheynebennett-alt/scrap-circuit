@@ -44,7 +44,7 @@ for(const kind of Object.keys(forms))for(const rank of [0,1,2,7,37,200,10001]){
   if(rank){
     b.promote(m,rank-1);
     b.packs=[b.rollPack({x:m.x,y:m.y,ready:0,life:44})];
-    b.collectPack(m);assert.equal(m.gear,1);
+    b.collectPack(m);assert.equal(m.gear,0);assert.equal(m.packsTaken,1);
   }
   assert.equal(m.star,rank);
   b.hurtMerc(m,101*m.max);
@@ -93,7 +93,7 @@ const seenClasses=new Set();
 for(const wide of [false,true])for(let stage=0;stage<7;stage++)for(const seed of [33,5001,27183]){
   const b=new Battle(stage,wide,{},seed),f=b.f;
   const officer=b.mercs.find(u=>u.kind==='medic'&&!u.star);
-  b.specRoll=()=>.99;b.promote(officer,6);
+  b.specRoll=()=>.41;b.promote(officer,6);
   b.time=b.next;b.reinforcements();
   const {entries,amount,caller,arrival,bonus}=b.call;
   assert.equal(caller,officer);

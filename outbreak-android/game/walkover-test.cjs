@@ -19,7 +19,7 @@ function corridor(){
 }
 {
   const {b,z,c,pack,step}=corridor();
-  const wreck=pack(40,0,{mechPack:true}),relay=pack(40,0,{mechPack:true,carrierId:999});
+  const wreck=pack(40,0,{mechPack:true}),relay=pack(40,0,{mechPack:true,sourceId:999});
   const side=pack(48,24,{ready:12}),far=pack(-300),delayed=pack(28,0,{ready:9});
   const first=pack(47),second=pack(47,0,{weapon:'laser',ability:'repair',ammo:'ricochet'});
   const third=pack(91,0,{ready:8});
@@ -29,25 +29,21 @@ function corridor(){
   step(23);assert.equal(boss.protection,0);assert.equal(boss.order,'salvage');assert.equal(boss.loot,first);
   assert.equal(boss.x,c.x+23);assert.equal(boss.gear,0,'Outside the pickup radius');
   step(1);assert.ok(first.used);assert.ok(!second.used);assert.equal(boss.star,6);
-  step(1);assert.ok(second.used);assert.equal(boss.star,7);assert.equal(boss.gear,2);
+  step(1);assert.ok(second.used);assert.equal(boss.star,7);assert.equal(boss.packsTaken,2);assert.equal(boss.gear,0);
   step(65);assert.ok(b.time<8);assert.ok(!third.used);
   step(1);assert.equal(b.time,8);assert.ok(third.used);assert.equal(boss.star,8);
   assert.equal(boss.max,440*1.8);assert.equal(boss.hp,boss.max);
-  assert.deepEqual(boss.weapons,{rail:2,laser:1});
-  assert.deepEqual(boss.abilities,{pulse:2,repair:1});
-  assert.deepEqual(boss.ammo,{penetration:2,ricochet:1});
+  assert.deepEqual([boss.weapons,boss.abilities,boss.ammo],[{},{},{}]);
   step(35);assert.ok(b.time>9);
   assert.deepEqual(b.packs,[wreck,relay,side,far,delayed]);
   assert.equal(b.stats.packsConsumed,3);assert.equal(b.recovered,0);
-  assert.equal(boss.gear,3);assert.equal(boss.star,8);
+  assert.equal(boss.packsTaken,3);assert.equal(boss.gear,0);assert.equal(boss.star,8);
   b.hit(boss,1e8,z);
   const drops=b.packs.filter(p=>p.sourceId===boss.id);
   assert.equal(drops.length,5);
   for(const p of drops){
     assert.equal(p.rank,1);assert.equal(p.sourceRank,8);
-    assert.deepEqual(p.inherited.weapons,{rail:.4,laser:.2});
-    assert.equal(p.inherited.shares.rail.power,.25);
-    assert.equal(p.inherited.shares.repair.power,.2);
+    assert.ok(!p.inherited&&p.weapon&&p.ability&&p.ammo);
   }
 }
 {
@@ -71,7 +67,7 @@ function corridor(){
   const turning=b.spawn({x:c.x+20,y:c.y+50},0);b.hurtMerc(turning,1e6);
   b.mechAttack(boss);assert.ok(!item.used,'Respect nearby turning bodies');
   b.turn(turning);b.refresh();b.mechAttack(boss);
-  assert.ok(item.used);assert.equal(boss.gear,1);
+  assert.ok(item.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);
 }
 {
   // A pack behind the mech wins over a distant zombie. An enemy entering
@@ -86,7 +82,7 @@ function corridor(){
   assert.equal(boss.x,c.x-12);assert.ok(!near.used);
   const hp=z.hp;boss.cd=0;b.mechAttack(boss);assert.ok(z.hp<hp);
   z.x=c.x+900;
-  step(45);assert.ok(near.used);assert.equal(boss.gear,1);assert.ok(!far.used);
+  step(45);assert.ok(near.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);assert.ok(!far.used);
   step(1);assert.equal(boss.loot,far);
   far.life=.001;step(1);
   assert.equal(boss.loot,null);assert.equal(boss.order,'pursue');assert.ok(!far.used);
@@ -107,7 +103,7 @@ function corridor(){
   assert.equal(ally.loot,claimed);assert.equal(boss.gear,0);
   b.time=8;b.mechAttack(boss);assert.equal(boss.loot,delayed);
   for(let n=0;n<25;n++)b.mechAttack(boss);
-  assert.ok(delayed.used);assert.equal(boss.gear,1);
+  assert.ok(delayed.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);
   assert.ok(!gas.used&&!outside.used&&!claimed.used);
   // A pack guarded by an enemy outside the mech's own firing radius
   // is unsafe. Resume normal pursuit instead.
@@ -122,7 +118,7 @@ function corridor(){
   assert.equal(m.loot,p);
   b.mechAttack(boss);assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
   for(let n=0;n<6;n++)b.mechAttack(boss);
-  assert.ok(p.used);assert.equal(boss.gear,1);
+  assert.ok(p.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);
   b.collectPack(m);assert.equal(m.gear,0);
 }
 {
@@ -132,7 +128,7 @@ function corridor(){
   const m=b.spawn({x:c.x+620,y:c.y},0);b.refresh();b.assign();
   assert.equal(m.loot,p);step(1);
   assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
-  step(44);assert.ok(p.used);assert.equal(boss.gear,1);assert.equal(m.gear,0);
+  step(44);assert.ok(p.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);assert.equal(m.gear,0);
 }
 for(const route of ['door','short','long','sealed']){
   const {b,z}=corridor();
@@ -158,9 +154,9 @@ for(const route of ['door','short','long','sealed']){
       assert.equal(b.breaches,1);assert.equal(boss.order,'fire');
       assert.ok(!target.used);assert.ok(z.hp<z.max);
     }else{
-      assert.ok(target.used);assert.equal(boss.gear,1);
+      assert.ok(target.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);
       assert.ok(b.f.visible(boss,target),'Cannot pick up through a wall');
     }
   }
 }
-console.log('PASS: active mech salvage, cannon priority, pursuit, door and wall routes, timers, safety, reservations and one-star gear shares.');
+console.log('PASS: active mech salvage, cannon priority, pursuit, door and wall routes, timers, safety, reservations and one-star pickups.');

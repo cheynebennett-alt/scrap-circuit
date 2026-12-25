@@ -42,22 +42,28 @@ for(const [kind,base] of Object.entries(speeds)){
   assert.equal(m.order,'pursue');
   b.stance='feed';b.pools.push({...point(240),life:10,rank:1,ready:0});
   close(travel(b,z),-speed,kind+' seeking essence');
-  assert.ok(b.ability('rally',point(1512)));
-  close(travel(b,z),speed,kind+' following rally');
+  b.stance='hunt';b.pools=[];
+  close(travel(b,z),speed,kind+' returning to the hunt');
+  z.x=108;m.x=1730;m.advance=0;
+  assert.ok(b.ability('frenzy'));
+  close(travel(b,z),speed*1.6,kind+' Frenzy boost');
+  assert.ok(b.frenzy>2.9&&b.frenzy<3.1);
+  for(let n=0;n<90;n++)b.step();
+  assert.ok(b.frenzy<1e-8);
+  close(travel(b,z),speed,kind+' normal movement after Frenzy');
 
   // Use the maximum lab upgrade and combine every former horde speed boost.
   const {b:boosted,z:veteran,m:target}=arena(kind,4,100);
   boosted.converted=7;boosted.mutate('rush');
-  assert.ok(boosted.ability('surge'));
+  assert.ok(boosted.ability('frenzy'));
   veteran.frenzy=2.25;veteran.springCD=99; // Test foot speed separately from airborne travel.
   const protectedSpeed=travel(boosted,veteran);
   veteran.protection=0;
   const activeSpeed=travel(boosted,veteran);
   close(activeSpeed,protectedSpeed,kind+' boosts before and after protection');
-  if(kind==='scout')assert.ok(activeSpeed>speed,'Leaper retains speed boosts');
-  else close(activeSpeed,speed,kind+' with stacked boosts and 100 stars');
+  assert.ok(activeSpeed>=speed*1.6-1e-7,kind+' receives Frenzy movement');
 
-  // Other forms gain bite rate instead. Keep the same rank and combat roll.
+  // All forms gain attack speed too. Keep the same rank and all other boosts.
   const biteInterval=()=>{
     boosted.combatRoll=()=>.5;
     target.x=veteran.x+20;target.hp=target.max=10000;
@@ -66,11 +72,9 @@ for(const [kind,base] of Object.entries(speeds)){
     return veteran.cd;
   };
   const fast=biteInterval();
-  boosted.tier.pace=boosted.surge=veteran.frenzy=0;
-  boosted.mutation=null;
+  boosted.frenzy=0;
   const normal=biteInterval();
-  if(kind==='scout')close(fast,normal,'Leaper boost only affects movement');
-  else assert.ok(fast<normal,kind+' gains bite rate');
+  close(fast,normal/1.6,kind+' Frenzy attack rate');
 
   const trapped=arena(kind);
   trapped.z.protection=0;
@@ -107,4 +111,4 @@ for(const snared of [false,true]){
   b.step();
   assert.ok(b.stats.pounces===1 && z.x-before>50,'Leaper can pounce');
 }
-console.log('PASS: Brutes and Witches move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and rally verified.');
+console.log('PASS: Brutes and Witches move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and Frenzy verified.');

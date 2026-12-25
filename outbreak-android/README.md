@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug126` | 0.126-debug · 126 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.126 · 126 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug127` | 0.127-debug · 127 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.127 · 127 | Unsigned unless a private upload key is supplied |
 
-The v126 preview has its own package and saves so v96 through v125 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v127 preview has its own package and saves so v96 through v126 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Classes and movement
 
@@ -17,7 +17,7 @@ The v126 preview has its own package and saves so v96 through v125 can remain in
 | Scout | Fast movement, long-range sniper rifle and frost traps | Leaper | Fast bites and movement, sprint, leap over terrain and units |
 | Medic | First aid, group healing and reinforcement calls | Witch | Summons Thralls and turns dropped essence into necrotic pools |
 
-Ground units block one another. Normal combatants have a radius of 14 and Siege Mechs use 19. Large artwork can extend beyond those limits. Leapers reserve a legal landing point beside their target and jump across the intervening space. Snares prevent takeoff. Ranks never change the footprint size.
+Ground units block one another. Reinforcements and freshly turned zombies can pass through enemies for the three seconds of their entry shield. Allies and terrain stay solid. Opponents separate when the shield ends. Normal combatants have a radius of 14. Siege Mechs and Blood Golems use 19. Large artwork can extend beyond those limits. Leapers reserve a legal landing point beside their target and jump across the intervening space. Snares prevent takeoff. Ranks never change the footprint size.
 
 The Gunner drops a grenade with a 1.6-second fuse when incubation begins. A grenade that was already in flight still explodes. A Brute releases gas on death, with 74 base radius, 2.6 seconds of duration and 4 damage per pulse before armour. Each star adds 10% of the base to all three values. Death cloud upgrades amplify the Brute’s own gas.
 
@@ -51,13 +51,21 @@ Most abilities have four ranks. Unlimited upgrades grant smaller gains after the
 
 Open Horde → Shared upgrades to review each locked milestone. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
 
+## Horde commands
+
+- **Blood Golem** summons a single guardian on clear floor at the leading zombie’s rank. When it loses health, each wounded zombie within 145 units and in sight recovers that much HP, up to full health. Armour and overkill reduce the amount available. The Golem gives no stars or essence. The cooldown lasts 22 seconds.
+- **Frenzy** raises movement and bite speed by 60% for four seconds across the horde. The base cooldown lasts 15 seconds.
+- **Wither** targets one eligible Merc. The first dose deals 100% of maximum HP over five seconds, bypassing armour. Promotions and healing cannot save the first host. If the host dies during the infection, the nearest eligible Merc gets a fresh five-second dose at 80% of the previous strength. The first jumps deal 80%, 64% and 51.2% of the new host’s maximum HP. A survivor ends the chain. The base cooldown lasts 22 seconds.
+
 ## Stars and gear
 
-A merc earns the fallen zombie's current level on a kill, with a minimum of one star and an exception for Thralls. A zombie or Siege Mech earns one star for its own kills. Any pack or essence pickup grants one star. Each merc star rolls one of three specialties from that class. All three pairs have signatures at two stars with an elite tier at five, and masteries at three and seven. When a merc turns it keeps its level and switches to the zombie form's abilities.
+A Merc earns the fallen zombie’s current level on a kill, with a minimum of one star. Thralls and Blood Golems award no kill stars. A zombie or Siege Mech earns one star for its own kills. Every Merc drop awards exactly one star, even if the Merc had collected Mech gear. Essence grants one star.
 
-Heavy Gunners and Brutes start at 14% base mitigation. Other fighters start at 5%. Each star adds 10% of the default value up to 99% total mitigation. Only the opening infection pulses bypass normal resistance for a full-health conversion. Damage and attack rate grow with stars, while health accounts for their combined effect. Packs add weapons, abilities and ammo that work alongside class abilities.
+Each Merc automatically rolls one upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling thereafter. A single large gain grants a roll for every milestone crossed. Each roll selects one of three class specialities or ricochet, penetration or multishot. Each Merc builds an individual loadout. When a Merc turns it keeps its level and switches to the zombie form’s abilities.
 
-## Lockdown in v126
+Heavy Gunners and Brutes start at 14% base mitigation. Other fighters start at 5%. Each star adds 10% of the default value up to 99% total mitigation. The opening infection and Wither bypass armour. Damage and attack rate grow with stars, while health accounts for their combined effect. To balance the less frequent upgrades, Merc primary weapons gain up to 6.5% extra damage by 3★.
+
+## Lockdown in v127
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -65,13 +73,11 @@ Every fifth completed Lockdown call adds a Siege Mech in the centre. Its startin
 
 The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. It gains one star per kill. Destroying it grants 500 points.
 
-When no zombie is in its clear 240-unit firing range, the mech seeks a safe ordinary pack within the same travel range. When a merc has already targeted the pack, the mech defers if the merc’s route is as short or shorter. The boss bar shows “Seeking pack”. If a zombie comes into the firing lane, the mech immediately stops scavenging to fight. It can still equip an ordinary pack it walks over while pursuing a distant zombie. The same pickup range, line of sight, timers and turning-merc safety checks apply to mechs and regular mercs. Each pack gives the mech one star plus its weapon, ability and ammo upgrade. Tap the boss meter to inspect its current gear.
+When no zombie is in its clear 240-unit firing range, the mech seeks a safe ordinary pack within the same travel range. When a merc has already targeted the pack, the mech defers if the merc’s route is as short or shorter. The boss bar shows “Seeking pack”. If a zombie comes into the firing lane, the mech immediately stops scavenging to fight. It can still collect an ordinary pack it walks over while pursuing a distant zombie. The same pickup range, line of sight, timers and turning-merc safety checks apply to mechs and regular mercs. Each ordinary pack gives the Mech one star.
 
-The wreck scatters five new gold packs across reachable floor tiles. Each pack grants one star, a random weapon, ability and ammo upgrade plus one fifth of every item effect the mech collected. The share uses the stacked effect after ammo caps, before the recipient’s rank multiplier. A living merc can claim one starting 1.5 seconds after destruction. Unclaimed packs expire after 44 seconds. Zombies and mechs cannot collect them. The mech cannot turn into a zombie.
+The wreck scatters five new gold packs across reachable floor tiles. Each pack grants one star, a random weapon, an ability and an ammo upgrade. A living Merc can claim one starting 1.5 seconds after destruction. Unclaimed packs expire after 44 seconds. Zombies and Mechs cannot collect them. The Mech cannot turn into a zombie.
 
-A merc who picks up any mech pack carries its gear until defeat. At zero HP that merc drops a single gold pack at their position. It grants one star and contains every collected weapon, ability and ammo stack. The next merc adds everything to their own loadout and keeps their own class skills. For example, a 3★ survivor who claims a 200★ carrier’s gear becomes 4★. This can repeat across multiple carriers without losing gear or rolling extra pairs. Regular mercs who never picked up mech loot retain the standard drop rule.
-
-The recovered pack unlocks after 1.5 seconds and expires after 44 seconds. Mercs now wait while a teammate is turning nearby. Only mercs can claim it. The Mercs panel marks carriers with “Mech gear” and lists every recovered stack under unclaimed packs. The zombie retains the exact level of the former merc and starts without gear. Run `node game/relay-test.cjs` to check repeated pickups and conversion.
+Gold gear works alongside a Merc’s class and milestone powers until defeat. When the carrier falls, the gear is lost and an ordinary one-star pack drops. Mercs wait while a teammate is turning nearby.
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 

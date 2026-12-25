@@ -47,8 +47,8 @@ for(const n of [0,1,10,100,187,188,189,200,10000]){
 {
   const b=setup(),z=zombie(b,2,187);
   assert.ok(z.traits.shell&&z.genes.plate);
-  close(mitigation(z,true),.99);
-  b.surge=4;
+  close(mitigation(z),.99);
+  b.frenzy=4;
   const hp=z.hp;b.hit(z,100,null);close(hp-z.hp,1);
   b.hit(z,100,null,true);close(hp-z.hp,2);
 }
@@ -69,4 +69,4 @@ for(const n of [0,1,10,100,187,188,189,200,10000]){
   for(let i=0;i<6;i++)b.gasStep();
   close(hp-boss.hp,2);
 }
-console.log('PASS: combined 99% cap on bites, shots, gas, wards, plate, Surge and mechs. Spawn immunity remains separate.');
+console.log('PASS: combined 99% cap on bites, shots, gas, wards, plate, Frenzy and mechs. Spawn immunity remains separate.');

@@ -7,7 +7,7 @@ function arena(stars,bandolier=false){
   const b=new Battle(0,false,{},91);
   const wall='#'.repeat(54),row='#'+'.'.repeat(52)+'#';
   b.f=new Field([wall,row,row,row,row,row,wall]);b.units=[];b.started=true;
-  b.specRoll=()=>bandolier ? .9 : .5;
+  b.specRoll=()=>bandolier ? .4 : .2;
   const m=b.spawn({x:90,y:120},0);
   b.promote(m,stars);
   function leaper(x){
@@ -26,7 +26,7 @@ function arena(stars,bandolier=false){
 }
 for(const stars of [0,1,3,6,7,10,50,200])for(const bandolier of [false,true]){
   const {b,m,a,c,g,leaper}=arena(stars,bandolier);
-  const scale=1+stars/10,bonus=stars/(stars+2);
+  const scale=1+stars/10,rolls=stars?1+Math.floor(Math.log2(stars)):0,bonus=rolls/(rolls+2);
   close(g.radius,(86+(bandolier?20*bonus:0))*scale);
   close(g.damage,(39+(bandolier?0:24*bonus))*scale);
   const justOutside=leaper(g.x+g.radius+.1);

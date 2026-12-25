@@ -20,7 +20,7 @@ function enemy(b,x,y=120){
   return z;
 }
 function give(b,u,weapon,ability,rank=1){
-  const p={...at(u.x,u.y),ready:0,rank,weapon,ability,life:40};
+  const p={...at(u.x,u.y),ready:0,rank,weapon,ability,life:40,mechPack:true};
   const before=u.star;
   b.packs.push(p);b.collectPack(u);assert.equal(p.used,true);
   b.collectPack(u);assert.equal(u.star,before+1);
@@ -30,41 +30,41 @@ function give(b,u,weapon,ability,rank=1){
 {
   const b=court(),c=court(),pairs=new Set();
   for(let i=0;i<1000;i++){
-    const p=b.rollPack({});
+    const p=b.rollPack({mechPack:true});
     pairs.add(p.weapon+'-'+p.ability);
-    assert.deepEqual(p,c.rollPack({}));
+    assert.deepEqual(p,c.rollPack({mechPack:true}));
     assert.deepEqual({...p},b.rollPack(p));
   }
   assert.equal(pairs.size,36);
   const u=b.spawn(at(180),1),m=b.spawn(at(180),0);
   b.hurtMerc(u,200);const p=b.packs[0];
-  assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
+  assert.ok(!p.weapon&&!p.ability&&!p.ammo);
   b.collectPack(m);assert.equal(m.gear,0);
   b.time=p.ready;b.collectPack(m);assert.equal(m.gear,0);
   assert.ok(!p.used && u.incubate>0,'Wait while the pack is beside a turning merc');
-  b.turn(u);b.refresh();b.collectPack(m);assert.equal(m.gear,1);
-  assert.equal(m.weapons[p.weapon],1);assert.equal(m.abilities[p.ability],1);
+  b.turn(u);b.refresh();b.collectPack(m);assert.equal(m.gear,0);
+  assert.equal(m.packsTaken,1);assert.equal(m.star,1);
 }
 for(const weapon of weapons)for(const ability of powers){
   const b=court(),m=b.spawn(at(180),0),ally=b.spawn(at(144,142),0);
   const z=enemy(b,242),z2=enemy(b,268);
-  b.refresh();b.packs=[];b.promote(m,6);give(b,m,weapon,ability,7);
-  assert.equal(m.star,7);assert.equal(m.gear,1);
+  b.refresh();b.packs=[];b.promote(m,7);give(b,m,weapon,ability);
+  assert.equal(m.star,8);assert.equal(m.gear,1);
   m.hp-=50;m.cd=0;ally.cd=12;ally.signatureCD=11;
   b.events=[];b.step();
   for(const key of ['heavy','signature','packShot','packCast','mastery'])
     assert.ok(b.events.some(e=>e.key===key),weapon+' + '+ability+' missing '+key);
   assert.equal(b.stats.packShots,1);assert.equal(b.stats.packCasts,1);
   assert.equal(b.stats.masteries,2);assert.ok(m.masteryCD.every(t=>t>0));
-  close(m.gearCD[ability],packAbilities[ability].seconds/1.7);
-  close(m.gearCD[weapon],packWeapons[weapon].seconds/1.7-(ability==='haste'?.3*1.7:0));
+  close(m.gearCD[ability],packAbilities[ability].seconds/1.8);
+  close(m.gearCD[weapon],packWeapons[weapon].seconds/1.8-(ability==='haste'?.3*1.8:0));
   assert.ok(z.hp<z.max&&z2.hp<z2.max);
   if(ability==='barrier')assert.ok(m.ward>0&&mitigation(m)>.5);
   if(ability==='repair'||ability==='siphon')assert.ok(m.hp>m.max-50);
   if(weapon==='cryo')assert.ok(z.slow>0);
   const cd=m.gearCD[weapon];give(b,m,weapon,ability);
   assert.equal(m.weapons[weapon],2);assert.equal(m.abilities[ability],2);
-  close(m.gearCD[weapon],cd*1.7/1.8);
+  close(m.gearCD[weapon],cd*1.8/1.9);
   const finalRank=m.star;
   b.hurtMerc(m,m.max*101);b.turn(m);assert.equal(m.star,finalRank);
   assert.equal(m.gear,0);assert.deepEqual(m.weapons,{});assert.deepEqual(m.abilities,{});
@@ -99,34 +99,33 @@ for(const weapon of weapons)for(const ability of powers){
   assert.equal(b.stats.packShots,0);assert.equal(b.stats.packCasts,0);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
 
-  // A merc can still collect all original weapons and abilities directly.
+  // Legacy fields on ordinary packs cannot grant equipment.
   const m=b.spawn(centre,0);b.refresh();
   for(const p of b.packs){b.collectPack(m);assert.ok(p.used)}
-  assert.equal(m.star,6);assert.equal(m.gear,6);
+  assert.equal(m.star,6);assert.equal(m.gear,0);assert.equal(m.packsTaken,6);
   m.hp-=100;useGear(b,m);
-  assert.equal(b.stats.packShots,6);assert.equal(b.stats.packCasts,6);
-  const expectedWeapons={...m.weapons},expectedAbilities={...m.abilities};
-  const clocks={...m.gearCD};
+  assert.equal(b.stats.packShots,0);assert.equal(b.stats.packCasts,0);
+  assert.deepEqual([m.weapons,m.abilities,m.ammo],[{},{},{}]);
+  const expectedWeapons={},expectedAbilities={};
   b.hurtMerc(boss,boss.max*101);
   const wreck=b.packs.filter(p=>p.mechPack);
   assert.equal(wreck.length,5);
   for(const p of wreck){
-    assert.equal(p.inherited.gear,0);assert.equal(p.rank,1);
+    assert.equal(p.inherited,undefined);assert.equal(p.rank,1);
     assert.ok(p.mechPack);b.time=p.ready;
     m.x=p.x;m.y=p.y;b.collectPack(m);
     assert.ok(p.used);
-    expectedWeapons[p.weapon]++;expectedAbilities[p.ability]++;
+    expectedWeapons[p.weapon]=(expectedWeapons[p.weapon]||0)+1;
+    expectedAbilities[p.ability]=(expectedAbilities[p.ability]||0)+1;
   }
-  assert.equal(m.star,11);assert.equal(m.gear,11);
+  assert.equal(m.star,11);assert.equal(m.gear,5);assert.equal(m.packsTaken,11);
   assert.deepEqual(m.weapons,expectedWeapons);
   assert.deepEqual(m.abilities,expectedAbilities);
-  for(const id of Object.keys(clocks)){
-    close(m.gearCD[id],clocks[id]*1.6/2.1);m.gearCD[id]=0;
-  }
   m.ward=0;
   Object.assign(m,centre);
   b.events=[];m.hp-=100;useGear(b,m);
-  assert.equal(b.stats.packShots,12);assert.equal(b.stats.packCasts,12);
+  assert.equal(b.stats.packShots,Object.keys(expectedWeapons).length);
+  assert.equal(b.stats.packCasts,Object.keys(expectedAbilities).length);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,0);
 }
 console.log('PASS: all 36 equipment pairs alongside primary fire, signature and two class masteries. Stacks, cover, conversion, mech shield, untouched packs and all 12 merc items verified.');

@@ -8,10 +8,10 @@ function arena(mods,gun='cryo',seed=71){
   const wall='#'.repeat(20),floor='#'+'.'.repeat(18)+'#';
   b.units=[];b.started=true;b.next=Infinity;
   b.f=new Field([wall,floor,floor,floor,floor,floor,wall]);
-  b.combatRoll=()=>.5;b.specRoll=()=>.99;
+  b.combatRoll=()=>.5;b.specRoll=()=>.4; // Only Dash, to measure ammo independently.
   const m=b.spawn(at(90),0,0,'scout');
   for(const ammo of mods){
-    b.packs=[b.rollPack({...at(90),ammo,weapon:gun,ability:'repair',rank:1,ready:0,life:44})];
+    b.packs=[b.rollPack({...at(90),mechPack:true,ammo,weapon:gun,ability:'repair',rank:1,ready:0,life:44})];
     b.collectPack(m);
   }
   m.cd=0;m.signatureCD=10;b.packs=[];b.events=[];
@@ -78,18 +78,30 @@ for(const gun of Object.keys(packWeapons)){
 // Scout's piercing perk and ricochet ammo each resolve exactly once per shot.
 {
   const {b,m,foe}=arena(['ricochet']);
-  b.specRoll=()=>.5;b.promote(m,1);assert.equal(m.skills.pierce,1);
+  b.specRoll=()=>.2;b.promote(m,1);assert.equal(m.skills.pierce,1);
   const first=foe(200),next=foe(260);b.merc(m);
   assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*(.55+.4));
   b.merc(m);assert.equal(b.stats.ricochets,1);
   m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,2);
   close(lost(next),lost(first)*(.55+.4));
 }
-// Both cannons fire at wave strength. Nearby ammo stays available to a merc.
+// An independently earned rank perk can extend a normal shot without ammo.
+for(const perk of ['multishot','penetration','ricochet']){
+  const {b,m,foe}=arena([]);
+  const opts=require('./sim.js').mercOptions('scout');
+  b.specRoll=()=>(opts.indexOf(perk)+.5)/opts.length;
+  b.packs=[b.rollPack({...at(90),life:44,ready:0})];b.collectPack(m);
+  assert.deepEqual(m.upgrades,[perk]);assert.deepEqual(m.ammo,{});
+  const front=foe(202),back=foe(245),extra=foe(315);
+  b.merc(m);
+  close(lost(back),lost(front)*(perk==='penetration'?.5:.4));close(lost(extra),0);
+  assert.equal(b.events.filter(e=>e.key===perk).length,1);
+}
+// Both cannons fire at wave strength. Nearby gold ammo stays available to a merc.
 for(const ammo of ['penetration','ricochet']){
   const {b,m,foe}=arena([]);
   const front=foe(200),back=foe(240);
-  const pack=b.rollPack({...at(90),ammo,rank:1,life:44,ready:0});
+  const pack=b.rollPack({...at(90),mechPack:true,ammo,rank:1,life:44,ready:0});
   b.wave=5;b.packs=[pack];
   const boss=b.spawnMech();Object.assign(boss,at(90));
   b.mechAttack(boss);close(lost(front),0);close(lost(back),0);
@@ -103,8 +115,7 @@ for(const ammo of ['penetration','ricochet']){
   assert.equal(b.stats.penetrations+b.stats.ricochets,1);
   assert.ok(lost(back)>0);
 }
-// A moving mech picks up ammunition on the way to a distant target.
-// Apply the bonus once per shell in the first volley after pickup.
+// Ordinary packs boost the mech's rank. Legacy ammo fields are ignored.
 for(const ammo of ['penetration','ricochet']){
   const {b,foe}=arena([]);
   const front=foe(390),back=foe(440);
@@ -113,11 +124,11 @@ for(const ammo of ['penetration','ricochet']){
   const boss=b.spawnMech();Object.assign(boss,at(90));boss.protection=0;
   b.refresh();
   for(let i=0;i<120&&lost(front)===0;i++)b.mechAttack(boss);
-  assert.ok(pack.used);assert.equal(boss.ammo[ammo],1);
+  assert.ok(pack.used);assert.deepEqual(boss.ammo,{});assert.equal(boss.gear,0);
   assert.equal(boss.star,6);assert.equal(b.stats.packsConsumed,1);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
   close(lost(front),2*12*1.6*.95);
-  close(lost(back),lost(front)*(ammo==='penetration'?.5:.4));
-  assert.equal(b.stats.penetrations+b.stats.ricochets,2);
+  close(lost(back),0);
+  assert.equal(b.stats.penetrations+b.stats.ricochets,0);
 }
-console.log('PASS: penetration, ricochet, combined shots, walls, closed doors, shields, stacks, class perks, all six pack weapons and mech cannons.');
+console.log('PASS: multishot, penetration, ricochet, combined shots, walls, closed doors, shields, stacks, class perks, all six pack weapons and mech cannons.');

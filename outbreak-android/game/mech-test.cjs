@@ -48,8 +48,8 @@ for(const wide of [false,true]){
   const c=b.mechPoint(),ally=b.spawn(b.f.floor[0],1);
   const pack=(i,ready=0)=>b.rollPack({...b.f.floor[i],ready,life:40});
   const assigned=pack(0),delayed=pack(51,999),underfoot=Object.assign(pack(1),c);
-  const salvagePack={...pack(8),mechPack:true,sourceId:10};
-  const recovered={...pack(10),mechPack:true,carrierId:21};
+  const salvagePack=b.rollPack({...pack(8),mechPack:true,sourceId:10});
+  const recovered=b.rollPack({...pack(10),mechPack:true,sourceId:11});
   b.packs=[assigned,delayed,underfoot,salvagePack,recovered];
   assigned.collector=ally.id;ally.loot=assigned;
   const essence={...b.f.floor[22],ready:0,rank:1,life:32};
@@ -69,8 +69,8 @@ for(const wide of [false,true]){
   // The original collector still gets the exact pack that was assigned.
   const rank=ally.star;b.collectPack(ally);
   assert.ok(assigned.used);assert.equal(ally.star,rank+1);
-  assert.equal(ally.weapons[assigned.weapon],1);assert.equal(ally.abilities[assigned.ability],1);
-  assert.equal(ally.ammo[assigned.ammo],1);
+  assert.equal(ally.gear,0);assert.equal(ally.packsTaken,1);
+  assert.deepEqual([ally.weapons,ally.abilities,ally.ammo],[{},{},{}]);
   Object.assign(ally,{x:delayed.x,y:delayed.y});b.collectPack(ally);
   assert.ok(!delayed.used);assert.equal(ally.star,rank+1);
   const z=b.spawn({x:c.x+64,y:c.y},0,0,'scout');
@@ -101,7 +101,7 @@ for(const wide of [false,true]){
   assert.deepEqual(salvage.map(p=>p.rank),[1,1,1,1,1]);
   assert.ok(salvage.every(p=>p.sourceRank===mech.star));
   assert.ok(salvage.every(p=>p.weapon&&p.ability&&p.ammo));
-  assert.ok(salvage.every(p=>p.inherited.gear===0));
+  assert.ok(salvage.every(p=>!p.inherited));
   assert.equal(b.packs.find(p=>!p.mechPack),underfoot);
   assert.equal(b.events.filter(e=>e.key==='wreck').length,1);
 }

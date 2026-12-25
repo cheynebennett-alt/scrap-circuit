@@ -39,7 +39,7 @@ function turn(b,u){
 }
 
 // A real call through all four doors. The timer includes the entry animation,
-// and finding a gear pack cannot restart or cancel protection.
+// and finding a star pack cannot restart or cancel protection.
 {
   const b=new Battle(),initial=b.units.length;
   b.started=true;b.next=0;b.cloud({x:-500,y:-500},1,30);
@@ -52,7 +52,7 @@ function turn(b,u){
   b.packs.push({x:m.x,y:m.y,life:10,ready:0,rank:3});
   b.cloud(target,18,4,true,1);
   ticks(b,89);
-  assert.equal(m.gear,1);assert.equal(m.star,1);
+  assert.equal(m.gear,0);assert.equal(m.packsTaken,1);assert.equal(m.star,1);
   assert.ok(arrivals.every(u=>!u.entry&&u.protection>0&&u.hp===u.max));
   b.hurtMerc(m,1e6);
   assert.ok(!m.incubate && !target.chill && target.slow<=0);
@@ -91,7 +91,7 @@ function turn(b,u){
   Object.assign(z,at(386));Object.assign(ally,at(425));
   b.grenades=[];m.grenadeCD=100;
   const fresh=turn(b,b.spawn(at(122),4)),r=b.spawn(at(144),0,1);
-  b.refresh();b.mutation='overcharge';b.ability('surge');
+  b.refresh();b.mutation='overcharge';b.ability('frenzy');
   assert.ok(!b.stats.arcs && m.hp===m.max);
   Object.assign(z,at(170),{cd:0});
   m.cd=0;b.merc(m);
@@ -101,7 +101,8 @@ function turn(b,u){
   assert.ok(m.hp<m.max && r.hp===r.max,'Biter ignores a nearer protected merc');
   r.star=4;r.build=r.cd=0;r.kind='scout';b.merc(r);
   assert.ok(!r.firing && !b.stats.traps && !b.stats.ignited);
-  b.cool.surge=0;b.ability('surge');
+  b.cool.frenzy=0;assert.ok(!b.ability('frenzy'),'No recasting while active');
+  b.frenzy=0;assert.ok(b.ability('frenzy'));
   assert.ok(b.stats.arcs===1 && r.hp===r.max);
   Object.assign(z,at(278));Object.assign(ally,at(310));
   Object.assign(r,at(130),{kind:'heavy',cd:0});

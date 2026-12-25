@@ -6,11 +6,10 @@ const wall='#'.repeat(33),lane='#'+'.'.repeat(31)+'#';
 const pos=({x,y})=>({x,y});
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' expected '+b);
 function checkScatter(b,boss){
-  const drops=b.packs.filter(p=>p.mechPack);
+  const drops=b.packs.filter(p=>p.mechPack&&!p.used);
   const count=5;
   assert.equal(drops.length,count);
   assert.deepEqual(drops.map(p=>p.rank),[1,1,1,1,1]);
-  close(drops.reduce((sum,p)=>sum+p.inherited.gear,0),boss.gear);
   const costs=b.f.field(b.f.cell(boss));
   const cells=new Set();
   for(const p of drops){
@@ -21,15 +20,9 @@ function checkScatter(b,boss){
     assert.ok(costs[cell]<9999,'Reachable through open ground or breakable doors');
     assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
     assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
-    const kit=p.inherited;
-    close(kit.gear,boss.gear/count);
+    assert.ok(!p.inherited&&['penetration','ricochet'].includes(p.ammo));
     assert.equal(p.shareCount,count);assert.equal(p.shareIndex,drops.indexOf(p)+1);
     assert.equal(p.sourceRank,boss.star);assert.equal(p.sourceId,boss.id);
-    for(const key of ['weapons','abilities','ammo']){
-      assert.notEqual(kit[key],boss[key]);
-      close(Object.values(kit[key]).reduce((a,n)=>a+n,0),kit.gear);
-      for(const [id,copies] of Object.entries(boss[key]))close(kit[key][id],copies/count);
-    }
   }
   return drops;
 }
@@ -37,7 +30,7 @@ function guard(b,p,protectedSpawn=false){
   const z=b.spawn(p,0,0,'medic');
   b.hurtMerc(z,z.max*101);b.turn(z);
   assert.equal(z.team,'zombie');z.summonCD=z.poolCD=100; // Isolate movement and ordinary essence pickup.
-  // Remove ordinary conversion gear, keeping other drops untouched.
+  // Remove the ordinary conversion pack, keeping other drops untouched.
   assert.ok(!b.packs.pop().mechPack);
   if(!protectedSpawn)z.protection=0;
   return z;
@@ -69,7 +62,6 @@ function wreck(roll){
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
   const drops=checkScatter(b,boss),p=drops[0];
-  assert.ok(drops.every(p=>p.inherited.gear===0));
   assert.equal(b.packs.pop(),original); // Isolate the wreck for the AI cases.
   assert.equal(original.ready,100);assert.equal(original.life,44);
   assert.ok(!original.used);
@@ -77,10 +69,10 @@ function wreck(roll){
   return {b,p,drops,at};
 }
 function checkLoadout(u,p){
-  const {weapons,abilities,gear}=p.inherited;
-  assert.equal(u.gear,1+gear);
-  assert.deepEqual(u.weapons,{...weapons,[p.weapon]:(weapons[p.weapon]||0)+1});
-  assert.deepEqual(u.abilities,{...abilities,[p.ability]:(abilities[p.ability]||0)+1});
+  assert.equal(u.gear,1);
+  assert.deepEqual(u.weapons,{[p.weapon]:1});
+  assert.deepEqual(u.abilities,{[p.ability]:1});
+  assert.deepEqual(u.ammo,{[p.ammo]:1});
 }
 // Every pack rolls both items on destruction, before a collector is chosen.
 {
@@ -122,7 +114,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   for(const drop of drops){Object.assign(second,pos(drop));b.collectPack(second)}
   assert.deepEqual(b.packs,[...drops,ordinary]);assert.ok(b.packs.every(d=>!d.used));
   Object.assign(second,pos(ordinary));b.collectPack(second);b.collectPack(second);
-  assert.ok(ordinary.used);assert.equal(second.star,11);assert.equal(second.gear,1);
+  assert.ok(ordinary.used);assert.equal(second.star,11);assert.equal(second.gear,0);assert.equal(second.packsTaken,1);
   assert.equal(b.stats.packsConsumed,1);assert.equal(b.recovered,0);
   assert.ok(drops.every(d=>!d.used));
   const survivor=b.spawn(p,0);
@@ -162,36 +154,31 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(far.gear,0);
   b.step();assert.ok(!b.packs.includes(p));
 }
-// A veteran keeps its already charging weapons. Inherited copies stack
-// with existing equipment and the new pairs, without adding stars twice.
+// Fresh wreck duplicates strengthen a veteran's existing kit without
+// resetting cooldowns. The mech's own ordinary pickups add no equipment.
 {
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
   const c=b.mechPoint(),m=b.spawn(c,0);
   const drop=(weapon,ability,rank=1)=>({...c,weapon,ability,rank,ready:0,life:44});
-  b.promote(m,2);b.packs=[drop('rail','pulse',3)];b.collectPack(m);
+  b.promote(m,2);b.packs=[{...drop('rail','pulse'),mechPack:true}];b.collectPack(m);
   assert.equal(m.star,3);
   m.gearCD.rail=2;m.gearCD.pulse=3;
   const boss=b.spawnMech();boss.protection=0;
   collectForMech(b,boss,[drop('rail','repair'),drop('rail','pulse'),drop('cryo','repair')]);
-  assert.equal(boss.star,8);assert.equal(boss.gear,3);
-  boss.gearCD.cryo=1;boss.gearCD.repair=4;
+  assert.equal(boss.star,8);assert.equal(boss.gear,0);assert.equal(boss.packsTaken,3);
   b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
   b.hurtMerc(boss,boss.max*101);
   const drops=checkScatter(b,boss);
-  for(const {inherited:kit} of drops){
-    assert.deepEqual(kit.weapons,{rail:.4,cryo:.2});
-    assert.deepEqual(kit.abilities,{pulse:.2,repair:.4});
-  }
   for(const p of drops){
     Object.assign(m,pos(p));b.time=p.ready;b.collectPack(m);b.collectPack(m);
     assert.ok(p.used);
   }
-  assert.equal(b.recovered,6);assert.equal(m.star,8);assert.equal(m.gear,9);
+  assert.equal(b.recovered,6);assert.equal(m.star,8);assert.equal(m.gear,6);
   assert.equal(m.kind,'heavy');assert.ok(!m.boss);
-  assert.deepEqual(m.weapons,{rail:8,cryo:1});
-  assert.deepEqual(m.abilities,{pulse:7,repair:2});
+  assert.deepEqual(m.weapons,{rail:6});
+  assert.deepEqual(m.abilities,{pulse:6});
   close(m.gearCD.rail,2*(1.3/1.8));close(m.gearCD.pulse,3*(1.3/1.8));
-  assert.equal(m.gearCD.cryo,0);assert.equal(m.gearCD.repair,0);
+  assert.equal(m.gearCD.cryo,undefined);assert.equal(m.gearCD.repair,undefined);
 }
 // An ordinary mech scatters five independently collectible one-star packs.
 {
@@ -227,4 +214,4 @@ for(const wide of [false,true]){
   }
   assert.ok(patterns.size>1,'Scatter varies between runs');
 }
-console.log('PASS: five fresh 1★ drops, retained floor packs, collected gear shares, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+console.log('PASS: five fresh 1★ drops, retained floor packs, stacked wreck kits, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
