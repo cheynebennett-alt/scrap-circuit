@@ -1,6 +1,6 @@
 // Run with node game/class-test.cjs. Use real conversions and wave calls.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,roles,classGenes,specialties,traits}=require('./sim.js');
+const {Battle,Field,STEP,mercHealth,hordeHealth,roles,classGenes,specialties,traits}=require('./sim.js');
 const forms={rifle:'Walker',heavy:'Brute',scout:'Runner',grenadier:'Plague Bomber',
   medic:'Witch',sniper:'Stalker',flame:'Carrier'};
 const total=map=>Object.values(map).reduce((sum,n)=>sum+n,0);
@@ -84,8 +84,8 @@ for(const [i,kind] of Object.keys(forms).entries()){
   }
 }
 
-// A pack and an essence pool of the same rank should give corresponding
-// classes the same proportional health growth, including at veteran ranks.
+// Pack and essence pickups must reach the same rank and apply each
+// class's full HP curve, even after the armour cap.
 for(const kind of Object.keys(forms)){
   const b=new Battle(),m=b.mercs.find(u=>u.kind===kind&&!u.star);
   const z=b.spawn(b.f.floor[0],0);
@@ -101,8 +101,11 @@ for(const kind of Object.keys(forms)){
     b.collectPack(m);b.zombie(z);
     assert.equal(m.star,z.star);
     assert.ok(m.max>before[0] && z.max>before[1]);
-    const delta=Math.abs(m.max/mercBase-z.max/zombieBase);
-    assert.ok(delta<.02,kind+' health scaling diverged at '+m.star+' stars');
+    assert.equal(m.max,mercHealth(kind,m.star));
+    assert.equal(z.max,hordeHealth(kind,z.star));
+    for(const [unit,base] of [[m,mercBase],[z,zombieBase]]){
+      assert.ok(unit.max>base*(1+unit.star/10),kind+' missing HP for attack rate');
+    }
     checkRolls(z);
   }
 }

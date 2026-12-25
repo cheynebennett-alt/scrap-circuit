@@ -37,7 +37,8 @@ const zombieSpeed=kind=>kind==='scout'?RUNNER_SPEED:stats[kind][3]*SHAMBLE_RATIO
 // Always derive the multiplier from the current total. Never compound a
 // multiplier on promotion or rescale an already scaled hit on a bounce.
 const strength=star=>1+star/10;
-const healthFactor=strength;
+// Damage per hit and attack frequency each scale with strength.
+const healthFactor=star=>strength(star)**2;
 // Area, mobility and status effects also use the rank multiplier. Keep
 // practical limits on reach and crowd control so cover and Rally still work.
 // HP, damage and healing have no rank cap.
@@ -72,8 +73,33 @@ function grenadeStats(u,baseRadius=86+genePower(u.skills.fuse,20),baseDamage=39+
 // a ten-star fighter takes half the time between attacks and skill uses.
 const interval=(u,seconds)=>seconds/strength(u.star);
 const mercBaseHP={rifle:100,heavy:124,sniper:94,flame:110,scout:96,grenadier:100,medic:95};
-const mercHealth=(kind,star)=>mercBaseHP[kind]*healthFactor(star);
-const hordeHealth=(kind,star,shell)=>stats[kind][4]*healthFactor(star)*(1+.13*shell);
+// The unranked horde needs extra HP to cross a firing lane. Squaring that
+// entire advantage would overwhelm ranged fighters once bite reach grows.
+// Weight the extra damage-per-second term by class, keeping starting HP.
+// The second value is the growth weight at the armour cap. Plate and
+// Bulwark have less effect as both sides approach 99% mitigation.
+const mercGrowth={rifle:[100,100],heavy:[126,143.5],scout:[103,105],grenadier:[98,97.5],
+  medic:[93,93],sniper:[105,105.5],flame:[116,116]};
+const zombieGrowth={rifle:[24,23.03],heavy:[21,38.89],scout:[70,68.4],grenadier:[69,69.2],
+  medic:[31,22],sniper:[47,45.95],flame:[42,41.62]};
+const armourCapStar=Math.round((MAX_ARMOUR/BASE_ARMOUR-1)*10);
+function scaledHealth(base,weights,star,form){
+  const rank=Math.min(star,armourCapStar),s=strength(rank);
+  const [early,late]=weights;
+  // Brutes benefit from two passive armour rolls. Witches recover health
+  // even in long fights, so phase in their late growth more gradually.
+  const initial=form==='heavy'?early-.10*Math.min(rank,165):early;
+  const transition=form==='medic'?132:form==='heavy'?175:150;
+  const weight=initial+(late-initial)*Math.max(0,(rank-transition)/(armourCapStar-transition));
+  // Runners close the distance more quickly than shamblers.
+  const approachBonus=form==='scout'?6:25;
+  const approach=form?(20+approachBonus*Math.min(1,rank/20))*rank/(rank+4):0;
+  const hp=base*s+weight*(healthFactor(rank)-s)+approach;
+  // Once armour caps, preserve the same HP-to-DPS ratio indefinitely.
+  return star===rank?hp:hp*(healthFactor(star)/healthFactor(rank));
+}
+const mercHealth=(kind,star)=>scaledHealth(mercBaseHP[kind],mercGrowth[kind],star);
+const hordeHealth=(kind,star,shell=0)=>scaledHealth(stats[kind][4],zombieGrowth[kind],star,kind)*(1+.13*shell);
 const mercBackup=m=>m?.kind==='rifle'&&m.skills.command&&m.star>=3?Math.min(6,m.star-1):0;
 const specialties={
   ricochet:['Ricochet','#ffd061','Shots bounce to a second nearby zombie. Extra ranks shorten the wait.'],
@@ -214,7 +240,7 @@ const traits = {
   shell:   ['Carapace','#63eaff','Reduces incoming damage.'],
   swift:   ['Adrenaline','#ffe94b','Moves faster while hunting and rallying.'],
   reach:   ['Talons','#ff923f','Bites from farther away with a clear line of sight.'],
-  siphon:  ['Siphon','#ff65aa','Recovers health with each bite.'],
+  siphon:  ['Siphon','#ff65aa','Recovers up to 10% of the HP removed by a bite.'],
   regen:   ['Regrowth','#60ffbb','Heals continuously during combat.'],
   rupture: ['Rupture','#c68cff','Expands the Carrier’s gas cloud on death.'],
   arc:     ['Volt','#78afff','Bites arc to two more mercs. Striking a chilled target shatters ice for extra damage.'],
@@ -1150,13 +1176,16 @@ class Battle {
           prey.guardCD=interval(prey,recharge(6,prey.skills.shield));guard=armour(prey.star,.5);
           this.stats.blocks++;this.event('block',prey,{r:32});
         }
+        const beforeBite=prey.hp;
         this.hurtMerc(prey,damage,guard);
+        // Exclude blocked damage, overkill and any follow-up class effects.
+        const drainLimit=.1*(beforeBite-prey.hp);
         this.classStrike(u,prey);
         this.specialBite(u,prey);
         this.signature(u,prey);
         if(enemy.d>55)this.event('claw',u,{tx:prey.x,ty:prey.y});
         else if(!prey.incubate&&!prey.dead)this.event('hit',prey);
-        u.hp=Math.min(u.max,u.hp+u.lifeSteal+(this.mutation==='leech'?46:0));
+        u.hp=Math.min(u.max,u.hp+Math.min(u.lifeSteal,drainLimit)+(this.mutation==='leech'?Math.min(46,drainLimit):0));
         // Non-Runners channel the same bonuses into bite rate.
         u.cd+=interval(u,.68)*(.90+.2*this.combatRoll())/(runner?1:boost);
       }
@@ -1795,4 +1824,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

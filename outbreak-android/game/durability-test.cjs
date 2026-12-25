@@ -1,6 +1,6 @@
 // Exercise real promotions, conversions, pickups and damage paths.
 const assert=require('node:assert/strict');
-const {Battle,Field,healthFactor,rankResistance}=require('./sim.js');
+const {Battle,Field,mercHealth,hordeHealth,healthFactor,rankResistance}=require('./sim.js');
 const close=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-8,
   label+' expected '+expected+', got '+actual);
 const at=x=>({x,y:120});
@@ -56,6 +56,17 @@ for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
   close(damage(star,false),bite*(1-resist),'Bite at '+star+' stars');
 }
 
+// Siphon and Leech each use the HP removed after armour. Multiple bites
+// can land in a single frame, and blocked damage must never be harvested.
+for(const leech of [false,true]){
+  const b=arena(),m=b.spawn(at(120),0),z=convert(b,400);
+  b.promote(m,200);z.protection=0;z.cd=0;z.hp-=500;z.lifeSteal=100;
+  if(leech)b.mutation='leech';
+  const start=z.hp;
+  b.zombie(z);
+  assert.ok(m.hp<m.max&&m.hp>0);
+  close(z.hp-start,(m.max-m.hp)*(leech ? .2 : .1),'Bite recovery');
+}
 // A wounded merc receives the max HP increase straight away, even for a
 // promotion earned by kills rather than gear. No hidden healing of old wounds.
 {
@@ -80,20 +91,20 @@ for(const star of [1,2,5,6,20,100,187,188,189,200,10000]){
 // Inherited stars replace the merc's old durability. Essence must use the
 // current total even when the increase crosses the veteran threshold.
 {
-  const b=arena({shell:3}),base=convert(b).max,z=convert(b,5);
-  close(z.max,base*healthFactor(3),'Inherited HP and horde armour');
+  const b=arena({shell:3}),z=convert(b,5);
+  close(z.max,hordeHealth(z.kind,3,3),'Inherited HP and horde armour');
   b.hit(z,1e6,null);
   assert.equal(z.hp,z.max);
   pickup(b,z,3);
   assert.equal(z.star,6);
   assert.equal(z.protection,3);
-  close(z.hp,base*healthFactor(6),'Protected essence pickup');
+  close(z.hp,hordeHealth(z.kind,6,3),'Protected essence pickup');
   z.protection=0;
   b.hit(z,100,null,true);
   close(z.max-z.hp,100*(1-rankResistance(6)),'Periodic damage after conversion');
   const wound=z.max-z.hp;
   pickup(b,z,1);
-  close(z.max,base*healthFactor(7),'Repeated essence pickup');
+  close(z.max,hordeHealth(z.kind,7,3),'Repeated essence pickup');
   close(z.max-z.hp,Math.max(0,wound-42),'Max HP increase plus essence healing');
 }
 
@@ -140,9 +151,8 @@ for(const slot of [0,1,2,4,7,10,13])for(const stars of [0,5,188,200,10000]){
   assert.equal(leader.incubate,5);
   const wave=arena(),m=wave.spawn(at(120),0,6);
   wave.refresh();
-  const sameClass=new Battle().mercs.find(u=>u.kind===m.kind&&!u.star);
   assert.ok(m.star>0);
-  close(m.hp,sameClass.max*healthFactor(m.star),'Reinforcement HP');
+  close(m.hp,mercHealth(m.kind,m.star),'Reinforcement HP');
   wave.cloud(m,30,4);
   for(let i=0;i<89;i++)wave.step();
   assert.equal(m.hp,m.max);

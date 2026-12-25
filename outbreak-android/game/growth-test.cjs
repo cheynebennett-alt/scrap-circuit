@@ -1,6 +1,6 @@
 // Rank scaling must survive promotions, conversions, gear and essence.
 const assert=require('node:assert/strict');
-const {Battle,Field,STEP,healthFactor,rankResistance}=require('./sim.js');
+const {Battle,Field,STEP,mercHealth,hordeHealth,healthFactor,rankResistance}=require('./sim.js');
 const slots=[0,2,1,7,4,10,13];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,'Expected '+b+', got '+a);
 const line='#'+'.'.repeat(15)+'#',wall='#'.repeat(line.length);
@@ -15,25 +15,48 @@ function infect(b,z){
   b.packs=[];b.refresh();
   assert.equal(z.team,'zombie');
 }
-for(let n=1;n<=10000;n++)close(healthFactor(n)-healthFactor(n-1),.1);
+for(let n=1;n<=10000;n++)close(healthFactor(n),(1+n/10)**2);
+close(mercHealth('rifle',0),100);
+close(mercHealth('rifle',100),12100);
+close(mercHealth('rifle',200),44100);
+close(hordeHealth('rifle',0),159);
 for(const slot of slots){
   const b=arena(),m=b.spawn({x:90,y:120},slot),z=b.spawn({x:690,y:120},slot);
   const baseM=m.max;
   infect(b,z);const baseZ=z.max;
+  for(const hp of [mercHealth,hordeHealth]){
+    let prev=hp(m.kind,0);
+    for(let n=1;n<=10000;n++){
+      const current=hp(m.kind,n);
+      assert.ok(current>prev,m.kind+' HP at '+n+' stars');
+      if(n>188)close(current/healthFactor(n),prev/healthFactor(n-1));
+      prev=current;
+    }
+  }
   m.hp-=12;z.protection=3;
   for(const rank of [1,2,3,5,6,9,10,50,199,200,201,10000]){
     const p={x:m.x,y:m.y,rank:rank-m.star,ready:0,life:10};
     b.packs.push(p);b.collectPack(m);
     b.pools.push({...p,used:false,x:z.x,y:z.y});b.zombie(z);
     assert.equal(m.star,rank);assert.equal(z.star,rank);
-    close(m.max,baseM*(1+rank/10));close(z.max,baseZ*(1+rank/10));
+    close(m.max,mercHealth(m.kind,rank));close(z.max,hordeHealth(z.kind,rank));
+    assert.ok(m.max>baseM*(1+rank/10)&&z.max>baseZ*(1+rank/10));
     close(m.hp,m.max-12);close(z.hp,z.max);
     for(const u of [m,z])close(u.scale,1+rank/10);
     // A bite's base damage is independent of the number of class rolls.
     close(b.classBite(z,m,10),10+rank);
   }
   infect(b,m);
-  assert.equal(m.star,5000);close(m.scale,501);close(m.hp,501*baseZ);
+  assert.equal(m.star,5000);close(m.scale,501);close(m.hp,hordeHealth(m.kind,5000));
+}
+// A full-health veteran survives the opening second of equal-level melee.
+// Real attacks, including all class rolls, run on the normal game clock.
+for(const star of [100,200])for(const i of slots)for(const j of slots){
+  const b=arena(),m=b.spawn({x:380,y:120},i),z=b.spawn({x:356,y:120},j);
+  b.promote(m,star);b.promote(z,star*2);infect(b,z);
+  m.cd=z.cd=0;
+  for(let t=0;t<1/STEP;t++)b.step();
+  assert.ok(!z.dead&&!m.incubate&&m.hp>0&&z.hp>0,star+' stars '+m.kind+' vs '+z.kind);
 }
 // Full-health veterans in open lanes with a five-second rally. The merc can
 // shoot first, so a win requires actual survival, not just high bite damage.
@@ -72,4 +95,4 @@ for(const n of [0,1,3,5,6,20,200,1000]){
   b.combatRoll=()=>.5;b.merc(m);
   close(z.max-z.hp,21.4*(1+n/10)*(1-rankResistance(200)));
 }
-console.log('PASS: +10% base growth per star, all 49 veteran matchups, delayed fire and hacked grenades.');
+console.log('PASS: HP compensates for damage and rate, 98 close veteran fights, 49 recruit matchups, fire and grenades.');

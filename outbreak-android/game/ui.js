@@ -95,7 +95,7 @@ const upgrades=[
 ];
 const groupEffects=[
  ['mist','cloud','Dense mist','Bloom recharged and its radius grew by 38%.'],
- ['leech','feed','Leech','Every bite restores 46 health to the attacker.'],
+ ['leech','feed','Leech','Each bite restores 10% of HP taken, up to 46 HP.'],
  ['rush','run','Stampede','Runners move 27% faster. Other zombies bite 27% faster. Surge recharges immediately.'],
  ['overcharge','arc','Overcharge','Surge recharges and shocks each merc within 132 units of a zombie for 23 damage.'],
  ['rescue','medic','Second wind','Rally recharges and heals up to 26 HP for each zombie within 155 units of the flag.'],
@@ -189,7 +189,7 @@ function guide(part='basics'){
     ['Gold packs',gearBrief],
     ['Scout the gear','Look for a weapon symbol above a coloured ability strip. A small case beside a fighter’s stars means it has extra gear. Tap Mercs to inspect unclaimed packs and armed fighters.'],
     ['Class masteries',masteryBrief],
-    ['Combat stars','Each star adds 10% of base HP, damage, class power and size. Mercs and zombies gain current and maximum HP immediately. Movement and crowd control have limits.'],
+    ['Combat stars','Each star adds 10% of base damage, attack rate, class power and size. Health grows with damage and attack rate together. Each class gains a different amount. A 100★ Rifleman has 12,100 HP.'],
     ['Top LVL','The side counter shows the highest level among active zombies and regular mercs. Mechs and mercs that are turning are excluded. A dash means nobody is active. Zero means the highest fighter is unranked.'],
     ['Armour','Mercs, zombies and mechs start with 5% armour. Each star adds 10% of that base, or 0.5 percentage points. A 10★ fighter has 10% armour and takes 90 damage from a 100-damage hit before other defences.'],
     ['Why 99%?','Combined damage reduction stops at 99% so even a veteran can fall. At 188★, armour alone reaches the cap. Tap Horde or Mercs for current protection, including active bonuses. Spawn shields are separate and briefly block all damage.'],
@@ -234,7 +234,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to unlock a random horde bonus for the rest of the run. It applies to the whole team, while each zombie still evolves within its class. Tap Horde to see the active bonus.</p>';
     html+=groupEffects.map(([key,k,name,desc])=>intel(k,name,bonusColors[key],desc)).join('');
   }
-  panel('guide','Outbreak Protocol / v113','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v114','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -249,7 +249,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v113','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v114','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -327,7 +327,8 @@ function rankDetails(u){
   const merc=u.team==='merc',power=strength(u.star),size=u.scale||power;
   const raw=(merc?stats[u.kind][1]:bitePower[u.kind])*power;
   const hit=Math.round(raw*10)/10;
-  const boost=showPercent(healthFactor(u.star)-1);
+  const baseHP=merc?mercHealth(u.kind,0):hordeHealth(u.kind,0,b.tier.shell);
+  const boost=showPercent(u.max/baseHP-1);
   const factor=Math.round(size*10)/10;
   // Use the same pose for both sizes. Keep the comparison proportional
   // even when a very large sprite would obscure the tactical map.
@@ -621,7 +622,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V113';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V114';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['rally','rally','Rally'],['surge','surge','Surge'],['bloom','bio','Bloom']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');

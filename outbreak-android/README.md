@@ -4,12 +4,12 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug113` | 0.113-debug · 113 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.113 · 113 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug114` | 0.114-debug · 114 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.114 · 114 | Unsigned unless a private upload key is supplied |
 
-The v113 preview has its own package and saves so v96 through v112 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v114 preview has its own package and saves so v96 through v113 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
-## Equipment and class masteries in v113
+## Equipment and class masteries in v114
 
 Each gold pack rolls a weapon and an ability on drop, using a seeded random stream that is independent of combat and class rolls. Open Mercs during a fight to inspect unclaimed packs and their approximate locations, or tap a fighter to check equipped gear. A collector gets the stars and both items. Distinct items each have a recharge timer alongside the main weapon and class abilities. Each duplicate adds another 25% of the item's base power without restarting the timer. A Siege Mech equips all pairs it absorbs. A merc loses the entire loadout on conversion. The horde still collects essence.
 
@@ -17,7 +17,7 @@ Each merc class and zombie form unlocks one group tactic at 3★ and a second at
 
 Run `node game/gear-test.cjs` to verify all 36 pairings and simultaneous attacks. Run `node game/mastery-test.cjs` for every unlock, cooldown, protection and cover check.
 
-## Lockdown in v113
+## Lockdown in v114
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 
@@ -25,19 +25,25 @@ Every fifth completed Lockdown call adds a Siege Mech in the centre. It starts w
 
 In both campaign and Lockdown, Top LVL shows the highest current level on each side. The display excludes Siege Mechs, casualties and mercs that are turning. A dash means no active fighter, and zero means an unranked fighter leads that side. The panel lets taps reach the arena beneath it.
 
-## Death clouds in v113
+## Death clouds in v114
 
 Each star adds 10% of the base cloud radius, pulse damage and lifetime. Carriers start at 2.6 seconds with 5 damage per pulse. Plague Bombers start at 2 seconds with 2 damage per pulse. Fallout and Rupture modify their respective base values before the star multiplier. A 10★ Carrier leaves a 5.2-second cloud. A 10★ Plague Bomber without Fallout leaves a 4-second cloud.
 
-## Veteran growth in v113
+## Veteran growth in v114
 
-Both teams gain 10% of base HP, damage, class power and size per star. The multiplier is 1 + stars / 10, including after 5★. A 3★ unit gets 1.3× and a 200★ unit gets 21×. Level-ups give the extra HP immediately. A 200★ Walker without lab armour has 3,339 HP. A 200★ Runner has 1,795.5 HP.
+Each star adds 10% of base damage, attack frequency, class power and size. If S = 1 + stars / 10, the combined damage output scales with S². A Rifleman starts at 100 HP, reaches 12,100 HP at 100★ and 44,100 HP at 200★. A promotion grants the additional HP immediately.
+
+For normal fighters, HP equals the class base times S plus a class weight times (S² − S). Zombies also receive a small bonus for crossing open ground. Different weights account for melee reach, fire rates, defensive traits and regeneration. The weights change as armour approaches its limit. At and above 188★ the HP-to-S² ratio stays fixed for each class. Lab armour applies to the resulting zombie HP. The Siege Mech keeps its separate boss rule.
+
+Bite healing is based on the actual HP removed after armour. Siphon and Leech can each recover at most 10% of that loss, subject to their individual limits. Blocked damage and overkill cannot fuel extra healing.
+
+Equal-level duels can still go either way based on class, equipment, cover and range. Combat takes much longer once both fighters have 99% armour. The opening infection cloud retains its guaranteed first pulse.
 
 Rank multiplies ability damage, healing and support effects. Fire retains its original damage when it spreads. A stolen grenade uses the saboteur’s rank instead of multiplying two ranks. Defensive fractions, combat range, movement and control durations have limits so attacks cannot heal enemies, controls remain usable and the map stays playable. The three-second spawn shield and five-second turn time are unchanged.
 
 Tap a fighter in Horde or Mercs to compare size and stats. Map sprites grow to twice their unranked size by default. Settings → Full-size veterans shows uncapped growth with a small marker to locate giants. Both views use the same movement, collision, combat and pathfinding rules.
 
-Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-recruit regressions. The new checks are part of the standard test run.
+Run `node game/growth-test.cjs` for health, size, ability and veteran-versus-recruit regressions. The standard tests cover all 49 class combinations at 100★ and 200★ in close combat. Run `node game/duel-test.cjs --veterans` for 980 complete duels per veteran rank across four layouts and five starting distances. Mutual knockouts give half a point to each side.
 
 ## Class signatures and chains
 
@@ -61,7 +67,7 @@ Pathfinding now distinguishes visible local threats from opponents behind walls.
 
 ## Class evolution and reinforcements
 
-In v113, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
+In v114, each non-Runner zombie moves at 75% of the normal speed of its former merc class. This includes Rally, hunting, collecting essence, protection and crowd movement. Snares reduce speed further. The Runner keeps its sprint and can evolve Pounce. Fast twitch, Stampede, Surge and Howl increase movement speed for Runners and bite rate for other zombies.
 
 Mercs fall back in short bursts against slower attackers and keep retreating from Runners. The six slower forms have extra base HP to survive the longer approach. Grenades have a 4.2-second fuse. Rally behind cover or outside the marked radius. The blast ignites survivors. Each star adds 10% of the base blast radius, impact damage, burn damage, burn duration and spread range. The burn deals 3 damage per half second for 3 seconds at base rank.
 
@@ -73,7 +79,7 @@ When a merc turns, it loses all merc skills and inherits half its stars rounded 
 
 After aiming the opening cloud, select Mercs to preview which defenders will turn. The Classes tab in the Field Guide lists all seven pairs. The Mercs and Traits tabs show their individual upgrades.
 
-Every star adds current and maximum HP to both mercs and zombies. Each star adds 10% of the unit’s base HP and damage, with the same gain at every rank. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
+Every star adds current and maximum HP to both mercs and zombies. Health gains account for the combined increases in damage and attack rate. Mercs keep their existing wounds. Zombies also receive the normal essence heal of 42 HP per star, up to the new maximum.
 
 Armour on both teams and on the Siege Mech starts at 5%. Each star adds 10% of this default, or 0.5 percentage points. At 10★, ordinary armour blocks 10% of incoming damage. At 100★ it blocks 55%, and at 188★ it reaches 99%. Armour traits, conditional defences and the 43% Surge bonus combine multiplicatively, with one 99% limit on their combined reduction. The timed spawn shields keep their full immunity. The opening cloud lasts four seconds. Every 0.2 seconds, each unprotected merc exposed to a pulse loses 100% of maximum HP through armour and wards. Walls and closed doors block the cloud. Incubation still takes five seconds. Bloom and clouds left by dying zombies use normal damage rules. Rank changes are reflected in the roster. Run `node game/armour-test.cjs` to check the damage floor and shield behaviour.
 

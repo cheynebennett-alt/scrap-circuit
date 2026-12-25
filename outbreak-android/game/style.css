@@ -185,7 +185,7 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .unitRow .grow{min-width:0}
 .vitals,.unitRow small.health,.rankResist{display:flex;align-items:center}
 .vitals{gap:3px 7px;flex-wrap:wrap}
-.unitRow small.health{gap:6px;letter-spacing:.2px;white-space:nowrap}
+.unitRow small.health{gap:6px;letter-spacing:.2px;white-space:normal;flex-wrap:wrap}
 .rankResist{gap:3px;color:#ffd676}
 .unitRow .rankResist{font-size:11px;letter-spacing:0;white-space:nowrap}
 .rankBonus{display:grid;grid-template-columns:minmax(0,45%) minmax(0,1fr);align-items:center;gap:10px;padding:3px 0 5px;--team:var(--lime)}

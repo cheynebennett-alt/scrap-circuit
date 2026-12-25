@@ -15,7 +15,9 @@ function arena(kind,pace=0,star=0){
   assert.equal(m.kind,kind);assert.equal(z.kind,kind);
   b.evolution=()=>.99; // Pounce, not passive Adrenaline, for the Runner.
   b.promote(z,star*2);
-  b.hurtMerc(z,1e6);b.turn(z);b.refresh();b.packs=[];
+  // Prepare the same zombie rank even at the 99% armour cap.
+  b.hurtMerc(z,101*z.max);b.turn(z);b.refresh();b.packs=[];
+  assert.equal(z.team,'zombie');
   assert.equal(z.star,star);
   assert.equal(z.protection,3);
   return {b,m,z};

@@ -22,7 +22,7 @@ function duel(a,c,star,i){
  const m=b.spawn({x:72,y:72},slot[a]),z=b.spawn({x:72,y:72},slot[c]);
  assert.equal(m.kind,classes[a]);assert.equal(z.kind,classes[c]);
  assert.ok(!m.star&&!z.star,'Choose test stage 0-3, all fighters must start at 0');
- b.units=[m,z];b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,2*z.hp);b.turn(z);
+ b.units=[m,z];b.promote(m,star);b.promote(z,star*2);b.hurtMerc(z,101*z.hp);b.turn(z);
  assert.equal(z.star,m.star);assert.equal(z.star,star);
  b.events=[];b.packs=[];b.refresh();b.started=true;z.protection=0;
  const k=i%4,D=i%5,flip=(i+Math.floor(i/20))%2===0?1:-1;
@@ -41,7 +41,7 @@ function duel(a,c,star,i){
  for(const u of b.units){
    assert.ok(b.f.clear(u.x,u.y));u.cd=R()*.36;u.build=R()*5;
  }
- const maxFrames=Math.ceil(25/STEP);
+ const maxFrames=Math.ceil((star>=188?480:star>=50?150:25)/STEP);
  for(let n=0;n<maxFrames;n++){
    b.step(); b.events.length=0;
    if(m.incubate||m.hp<=0)return z.dead?'D':'Z';
@@ -84,3 +84,21 @@ const overall=mean(grid.map(mean));
 balanced(overall,.035,'All 49 matchups');
 assert.ok(results.D < rounds*stars.length*49*.2,'Too many mutual knockouts');
 console.log('PASS: 4,900 equal-star duels at ranks 0, 1, 4, 8 and 20. Merc points',pct(overall),results);
+
+// Optional longer runs retain every terrain, distance, trait and weapon.
+// node game/duel-test.cjs --veterans
+if(process.argv.includes('--veterans')){
+  for(const rank of [50,100,150,175,188,200]){
+    const tally={M:0,Z:0,D:0};
+    for(let a=0;a<classes.length;a++)for(let c=0;c<classes.length;c++){
+      for(let i=0;i<rounds;i++){
+        const outcome=duel(a,c,rank,i);
+        assert.notEqual(outcome,'?','Unresolved '+rank+'★ '+classes[a]+' vs '+classes[c]);
+        tally[outcome]++;
+      }
+    }
+    const score=(tally.M+tally.D/2)/(rounds*classes.length**2);
+    console.log(rank+'★ veteran duels. Merc points',pct(score),tally);
+    balanced(score,.07,rank+' stars');
+  }
+}
