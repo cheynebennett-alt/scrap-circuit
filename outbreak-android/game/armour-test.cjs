@@ -56,10 +56,10 @@ for(const n of [0,1,10,100,187,188,189,200,10000]){
   const b=setup();b.wave=5;
   b.packs=[{x:100,y:120,rank:195,life:1,ready:30}];
   const pending=b.packs[0];
-  const boss=b.spawnMech();assert.equal(boss.star,5);
-  assert.equal(b.packs[0],pending);assert.equal(pending.rank,195);
-  close(mitigation(boss),.075);
-  b.promote(boss,195);const hp=boss.hp;b.refresh();
+  const boss=b.spawnMech();assert.equal(boss.star,6);
+  assert.equal(b.packs.length,0);assert.ok(pending.used);assert.equal(pending.rank,195);
+  close(mitigation(boss),.08);
+  b.promote(boss,194);const hp=boss.hp;b.refresh();
   assert.equal(boss.star,200);close(mitigation(boss),.99);
   b.hurtMerc(boss,100);close(boss.hp,hp);
   boss.protection=0;

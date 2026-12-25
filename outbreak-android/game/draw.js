@@ -54,6 +54,58 @@ const guardHex=new Path2D('M-20 -11L0 -21L20 -11V10L0 21L-20 10Z');
 const salvageCase=new Path2D('M-25 -12L-16 -21H16L25 -12V13L18 20H-18L-25 13Z');
 const salvageHelm=new Path2D('M-11 -5L-7 -9H7L11 -5V5H7L4 9H-4L-7 5H-11ZM-7 -3L-4 2H4L7 -3L0 -1Z');
 const salvageStar=new Path2D('M0 -10L3 -3L10 -3L5 2L6 9L0 5L-6 9L-5 2L-10 -3L-3 -3Z');
+// Reuse artwork, never the position or state of a drop. These six small
+// tiles are shared by every pickup for the entire run.
+const pickupTiles=[];
+function pickupTile(frame){
+  if(pickupTiles[frame])return pickupTiles[frame];
+  const tile=document.createElement('canvas'),pool=frame<4;
+  tile.width=tile.height=112;
+  const g=tile.getContext('2d');
+  g.translate(56,56);g.scale(2,2);
+  const glow=g.createRadialGradient(0,0,1,0,0,28),color=pool?GREEN:GOLD;
+  glow.addColorStop(0,color+'c0');glow.addColorStop(1,color+'00');
+  g.fillStyle=glow;g.fillRect(-28,-28,56,56);
+  if(pool){
+    const dot=(x,y,r,c)=>{
+      g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=c;g.fill();
+    };
+    for(let k=0;k<6;k++){
+      const a=k*TAU/6;
+      dot(Math.sin(a)*9,Math.cos(a)*8,7+Math.cos(k+frame*TAU/4)*1.7,'#93e12787');
+    }
+    dot(0,0,7,'#48642e');dot(0,0,6,'#d6f65f');dot(-1,-1,2,'#ffffff');
+  }else if(frame===4)drawActor.pack(g,{},0,0);
+  else{
+    g.lineJoin='round';g.lineWidth=4;g.strokeStyle='#882f0c';g.stroke(salvageStar);
+    g.fillStyle='#fff5ae';g.fill(salvageStar);
+  }
+  return pickupTiles[frame]=tile;
+}
+// Stagger the pull from the actual pickup coordinates. Draw the curved
+// wakes in one batch. Large collections still only use one effect slot.
+function pullPacks(g,e,age,reduce){
+  const count=e.packs.length,busy=count>36;
+  const tile=pickupTile(busy||reduce?5:4);
+  const span=reduce?32:busy?Math.max(17,36*Math.sqrt(64/Math.max(64,count))):56;
+  g.beginPath();
+  for(let i=0;i<count;i++){
+    const p=e.packs[i],dx=p.x-e.x,dy=p.y-e.y;
+    const tick=reduce?0:clamp((age-(i*7%11)*.019)/.63,0,1);
+    if(tick>=1)continue;
+    const k=tick*tick,arc=.6*k*(1-k);
+    const x=dx*(1-k)-dy*arc,y=dy*(1-k)+dx*arc;
+    const size=span*(1-.58*k);
+    g.drawImage(tile,x-size/2,y-size/2,size,size);
+    if(tick<=0)continue;
+    const tail=Math.max(0,tick-(busy?.09:.16))**2,bend=.6*tail*(1-tail);
+    g.moveTo(dx*(1-tail)-dy*bend,dy*(1-tail)+dx*bend);
+    const q=(tail+k)/2,w=.6*(q-tail*k);
+    g.quadraticCurveTo(dx*(1-q)-dy*w,dy*(1-q)+dx*w,x,y);
+  }
+  g.lineWidth=busy?2:8;g.strokeStyle=count>140?'#ffbb4c36':busy?'#ffbb4c86':'#f478244b';g.stroke();
+  if(!busy){g.lineWidth=2.8;g.strokeStyle='#ffe991d9';g.stroke()}
+}
 const spawnShield=new Path2D('M0 -11L10 -8V0Q10 7 0 12Q-10 7 -10 0V-8Z');
 // Prefer the lower right edge of the ring. At a busy entry choose an
 // unobstructed side, keeping the last choice until the group shifts.
@@ -222,7 +274,11 @@ class View{
       e.dots=Array.from({length:e.key==='gas'?36:10},()=>[Math.random()*TAU,20+Math.random()*(e.r||50),2+Math.random()*4]);
     }
     this.fx.push(e);
-    if(this.fx.length>140)this.fx.shift();
+    if(this.fx.length>140){
+      // A burst of shots must not cut off an incoming mech's collection.
+      const first=this.fx.findIndex(v=>v.key!=='mech'&&v.key!=='wreck');
+      this.fx.splice(Math.max(0,first),1);
+    }
   }
   draw(dt,aim,target,reduce){
     const g=this.ctx,b=this.b,scale=this.dpr*this.s,f=b.f;
@@ -596,16 +652,32 @@ class View{
           break;
         }
         case 'mech':{
+          const pulling=e.packs?.length;
+          if(pulling){
+            pullPacks(g,e,age,reduce);
+            const ring=84+55*(1-(a*2%1));
+            disk(cx,ring,null,'#ffc15e88',3);
+          }
           const radius=70+72*(1-(1-a)**3);
           disk(cx,radius,'#ff5c1915','#ff7940',4);
           for(let i=0;i<8;i++){
             g.rotate(TAU/8);
-            line(radius-14,-9,radius,0,'#ffce74',4);
-            line(radius,0,radius-14,9,'#ffce74',4);
+            const tip=pulling?radius-14:radius,back=pulling?radius:radius-14;
+            line(back,-9,tip,0,'#ffce74',4);
+            line(tip,0,back,9,'#ffce74',4);
           }
+          if(pulling)label({x:0,y:-108},'+'+(e.n??pulling)+'★  ABSORBED','#ffe798',24);
           break;
         }
         case 'wreck':{
+          // The five launch flares follow the actual scatter directions,
+          // including sites near a wall or at the edge of the arena.
+          if(e.packs?.length)for(const p of e.packs){
+            const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;
+            const reach=Math.min(d,147)*(1-(1-a)**3),k=reach/d;
+            line(0,0,dx*k,dy*k,'#ff8d2e77',10*(1-a));
+            line(0,0,dx*k,dy*k,'#fff6c6',3);
+          }
           // Fling out the broken plates separately from the bright core.
           const k=1-(1-a)**3;
           disk(cx,38+72*k,'#e3471822','#ff6538',4);
@@ -897,15 +969,27 @@ class View{
       }
       g.restore();
     }
-    for(let p of b.pools){
-      if(p.used)continue;
-      glow(p,27,GREEN);
-      for(let k=0;k<6;k++){
-        const a=k*TAU/6;
-        disk({x:p.x+Math.sin(a)*9,y:p.y+Math.cos(a)*8},7+Math.cos(k+t*2)*2,'#93e12787');
-      }
-      disk(p,6,'#d6f65f','#48642e');disk(p,2,'#ffffff');
+    // Permanent pickups are painted until spent. Culling uses the current
+    // viewport, never the age or lifetime of an item.
+    const left=-ox/scale-32,right=(this.cv.width-ox)/scale+32;
+    const top=-oy/scale-32,bottom=(this.cv.height-oy)/scale+32;
+    const onScreen=p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom;
+    const pulse=Math.floor(t*4),densePools=b.pools.length>96,densePacks=b.packs.length>96;
+    // A crowded kill zone can contain many drops at exactly the same
+    // pixel. Paint each occupied point once per type, without changing
+    // the tracked drops, their availability, or the collection animation.
+    const painted=densePools||densePacks?new Set():null;
+    const stacked=p=>{
+      const key=Math.floor(p.y)*f.W+Math.floor(p.x);
+      if(painted.has(key))return true;
+      painted.add(key);return false;
+    };
+    for(const p of b.pools)if(!p.used&&onScreen(p)&&!(densePools&&stacked(p))){
+      const tile=pickupTile((pulse+Math.floor(p.x/24))&3);
+      const d=densePools?18:28;
+      g.drawImage(tile,p.x-d,p.y-d,2*d,2*d);
     }
+    if(painted)painted.clear();
     const salvage=[],airborne=[];
     for(const p of b.packs)if(!p.used){
       if(p.mechPack){
@@ -915,15 +999,16 @@ class View{
           const k=clamp((b.time-launch.time)/launch.duration,0,1);
           disk(p,23+9*(1-k),'#fcbc2619','#ffd264aa',2);
           disk({x:launch.x+(p.x-launch.x)*k,y:launch.y+(p.y-launch.y)*k},13,'#0609048f');
-        }else salvage.push(p);
+        }else if(onScreen(p))salvage.push(p);
         continue;
       }
+      if(!onScreen(p)||densePacks&&stacked(p))continue;
       const ready=p.ready==null||p.ready<=b.time;
-      const y=p.y+(ready?Math.sin(t*3+p.x*.025)*2:0);
-      if(ready)glow(p,25,GOLD);
-      else g.globalAlpha=.7;
-      drawActor.pack(g,p,p.x,y);
-      g.globalAlpha=1;
+      if(ready){
+        const d=densePacks?21:28;
+        g.drawImage(pickupTile(4),p.x-d,p.y-d+(densePacks?0:Math.sin(t*3+p.x*.025)*2),2*d,2*d);
+      }
+      else drawActor.pack(g,p,p.x,p.y);
     }
     for(const p of b.traps){
       if(p.life<=0)continue;
@@ -1101,9 +1186,10 @@ class View{
     visible.push(...leapers);
     // A gold rim separates mech loot from ordinary gear. The original
     // weapon glyph and ability stripe still identify the fresh pair.
+    const compact=salvage.length>12;
     for(const p of salvage){
       const ready=p.ready==null||p.ready<=b.time;
-      if(ready)glow(p,49+3*Math.sin(t*4),'#ffbf26');
+      if(ready&&!compact)glow(p,49+3*Math.sin(t*4),'#ffbf26');
       else if(!reduce&&p.launch){
         const age=b.time-p.launch.time-p.launch.duration;
         if(age>=0&&age<.3){
@@ -1114,7 +1200,6 @@ class View{
       g.save();g.translate(p.x,p.y);
       g.fillStyle='#201706';g.fill(salvageCase);
       stroke(salvageCase,'#0d1214',8);stroke(salvageCase,ready?'#ffe16d':'#e6a733',4);
-      if(!ready)g.globalAlpha=.74;
       drawActor.pack(g,p,0,1);
       g.restore();
     }
@@ -1292,7 +1377,7 @@ class View{
       if(e.x<left||e.x>right||e.y<top||e.y>bottom)continue;
       g.font=height+'px Bar, sans-serif';
       const w=Math.min((right-left)*.46,Math.ceil(g.measureText(msg).width*.5)+12);
-      const x=clamp(e.x,left+w+4,right-w-4),rise=66+(reduce?0:16*(1-e.life/e.max));
+      const x=clamp(e.x,left+w+4,right-w-4),rise=(e.mechCollector?108:66)+(reduce?0:16*(1-e.life/e.max));
       let y=e.y-rise;
       const busy=()=>y<top+17||y>bottom-17||notices.some(n=>Math.abs(n.x-x)<w+n.w+4&&Math.abs(n.y-y)<32);
       if(busy()){y=e.y+rise;if(busy())continue}
@@ -1407,6 +1492,17 @@ class View{
       occupied.push({x:u.x,y,h:u.boss?10:8,w});
       drawActor.rank(g,u,y);
     }
+    // Keep the star value attached to the moving case and use the same
+    // compact badge on crowded maps, avoiding pairwise label placement.
+    const goldValue=(x,y,amount)=>{
+      const text=String(amount),w=14+text.length*5;
+      g.save();g.translate(x,y);
+      g.fillStyle='#181406';g.fillRect(-w,-11,w*2,22);
+      g.strokeStyle='#ffcf38';g.lineWidth=2;g.strokeRect(-w,-11,w*2,22);
+      g.translate(-w+11,0);g.fillStyle='#ffcf38';g.fill(salvageStar);
+      g.font='bold 17px sans-serif';g.textAlign='left';g.textBaseline='middle';
+      g.fillStyle='#fffbd9';g.fillText(text,11,1);g.restore();
+    };
     // Project short ballistic arcs above the fighters. Positions used
     // for pathfinding and collection never move during the animation.
     for(const p of airborne){
@@ -1420,9 +1516,11 @@ class View{
       g.save();g.translate(x,y(k));g.rotate((dx<0?-1:1)*TAU*k);
       g.fillStyle='#201706';g.fill(salvageCase);stroke(salvageCase,'#ffe16d',4);
       drawActor.pack(g,p,0,1);g.restore();
+      goldValue(x,y(k)-26,p.rank);
     }
     // Show each share's exact star count separately from the fighter badges.
     for(const p of salvage){
+      if(compact){goldValue(p.x,p.y-21,p.rank);continue}
       const value=String(p.rank),h=14;
       g.save();g.font='bold 20px sans-serif';
       const w=29+Math.ceil(g.measureText(value).width/2),x=clamp(p.x,w+5,f.W-w-5);

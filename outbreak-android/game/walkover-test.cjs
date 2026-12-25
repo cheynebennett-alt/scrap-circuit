@@ -11,7 +11,7 @@ function corridor(){
   b.hurtMerc(z,1e5);b.turn(z);z.protection=0;
   b.packs=[];b.refresh();
   function pack(dx,dy=0,props={}){
-    const p=b.rollPack({x:c.x+dx,y:c.y+dy,ready:0,life:44,weapon:'rail',ability:'pulse',ammo:'penetration',...props});
+    const p=b.rollPack({x:c.x+dx,y:c.y+dy,ready:0,life:Infinity,weapon:'rail',ability:'pulse',ammo:'penetration',...props});
     b.packs.push(p);return p;
   }
   const step=n=>{for(let j=0;j<n;j++){b.step();b.events.length=0}};
@@ -20,11 +20,13 @@ function corridor(){
 {
   const {b,z,c,pack,step}=corridor();
   const wreck=pack(40,0,{mechPack:true}),relay=pack(40,0,{mechPack:true,sourceId:999});
+  const before=structuredClone(b.packs),boss=b.spawnMech();
+  assert.deepEqual(b.packs,before);assert.equal(boss.loot,null);
+  // New ordinary drops after the automatic sweep still need to be reached.
   const side=pack(48,24,{ready:12}),far=pack(-300),delayed=pack(28,0,{ready:9});
   const first=pack(47),second=pack(47,0,{weapon:'laser',ability:'repair',ammo:'ricochet'});
   const third=pack(91,0,{ready:8});
-  const before=structuredClone(b.packs),boss=b.spawnMech();b.refresh();b.assign();
-  assert.deepEqual(b.packs,before);assert.equal(boss.loot,null);
+  b.refresh();b.assign();
   step(149);assert.equal(boss.star,5);assert.equal(boss.x,c.x);assert.equal(boss.gear,0);
   step(23);assert.equal(boss.protection,0);assert.equal(boss.order,'salvage');assert.equal(boss.loot,first);
   assert.equal(boss.x,c.x+23);assert.equal(boss.gear,0,'Outside the pickup radius');
@@ -41,16 +43,18 @@ function corridor(){
   b.hit(boss,1e8,z);
   const drops=b.packs.filter(p=>p.sourceId===boss.id);
   assert.equal(drops.length,5);
+  assert.deepEqual(drops.map(p=>p.rank),[2,2,2,1,1]);
+  assert.equal(drops.reduce((sum,p)=>sum+p.rank,0),boss.star);
   for(const p of drops){
-    assert.equal(p.rank,1);assert.equal(p.sourceRank,8);
+    assert.equal(p.life,Infinity);assert.equal(p.sourceRank,8);
     assert.ok(!p.inherited&&p.weapon&&p.ability&&p.ammo);
   }
 }
 {
-  // A ready pack under the landing tile must wait until the mech has
+  // A pack dropped on the landing tile after arrival waits until the Mech has
   // finished booting and has no target in sight, even if a shot is cooling.
   const {b,c,z,pack,step}=corridor();
-  const drop=pack(0),boss=b.spawnMech();
+  const boss=b.spawnMech(),drop=pack(0);
   b.refresh();step(149);assert.ok(!drop.used);
   z.x=c.x+170;step(1);
   assert.equal(boss.order,'fire');assert.ok(!drop.used);
@@ -73,7 +77,7 @@ function corridor(){
   // A pack behind the mech wins over a distant zombie. An enemy entering
   // cannon range interrupts salvage immediately, even during reload.
   const {b,c,z,pack,step}=corridor();
-  const far=pack(-190),near=pack(-80),boss=b.spawnMech();
+  const boss=b.spawnMech(),far=pack(-190),near=pack(-80);
   boss.protection=0;b.refresh();step(12);
   assert.equal(boss.order,'salvage');assert.equal(boss.loot,near);
   assert.equal(boss.x,c.x-12);
@@ -84,8 +88,11 @@ function corridor(){
   z.x=c.x+900;
   step(45);assert.ok(near.used);assert.equal(boss.packsTaken,1);assert.equal(boss.gear,0);assert.ok(!far.used);
   step(1);assert.equal(boss.loot,far);
-  far.life=.001;step(1);
-  assert.equal(boss.loot,null);assert.equal(boss.order,'pursue');assert.ok(!far.used);
+  // A regular Merc gets there first. The Mech must discard the stale goal.
+  const ally=b.spawn(far,1);b.collectPack(ally,far);
+  assert.equal(far.life,Infinity);assert.ok(far.used);assert.equal(ally.star,1);
+  step(1);
+  assert.equal(boss.loot,null);assert.equal(boss.order,'pursue');assert.ok(!b.packs.includes(far));
 }
 {
   // No living target is required. Never pursue gas, locked wrecks,
@@ -113,7 +120,7 @@ function corridor(){
 {
   // Both are within range. A merc farther from the pack must not prevent
   // the mech from targeting it, even if the merc was assigned first.
-  const {b,c,pack}=corridor(),p=pack(30),boss=b.spawnMech();boss.protection=0;
+  const {b,c,pack}=corridor(),boss=b.spawnMech(),p=pack(30);boss.protection=0;
   const m=b.spawn({x:c.x+125,y:c.y},0);b.refresh();b.assign();
   assert.equal(m.loot,p);
   b.mechAttack(boss);assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
@@ -124,7 +131,7 @@ function corridor(){
 {
   // A distant ally can receive a map-wide reservation in assign().
   // The nearby mech must still seek the pack and get there first.
-  const {b,c,pack,step}=corridor(),p=pack(-65),boss=b.spawnMech();boss.protection=0;
+  const {b,c,pack,step}=corridor(),boss=b.spawnMech(),p=pack(-65);boss.protection=0;
   const m=b.spawn({x:c.x+620,y:c.y},0);b.refresh();b.assign();
   assert.equal(m.loot,p);step(1);
   assert.equal(boss.order,'salvage');assert.equal(boss.loot,p);
@@ -139,7 +146,7 @@ for(const route of ['door','short','long','sealed']){
   }
   b.f=new Field(rows);
   const c=b.mechPoint(),boss=b.spawnMech();boss.protection=0;
-  const target=b.rollPack({x:c.x+96,y:c.y,life:44,ready:0});
+  const target=b.rollPack({x:c.x+96,y:c.y,life:Infinity,ready:0});
   b.packs=[target];
   if(route==='door')Object.assign(z,{x:c.x+200,y:c.y});
   else b.units=[boss];

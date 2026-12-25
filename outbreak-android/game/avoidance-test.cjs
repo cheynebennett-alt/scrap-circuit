@@ -36,8 +36,7 @@ for(const arriving of [false,true]){
 {
   const b=arena(),ally=b.spawn(at(280),0,0,'medic');
   const share=b.rollPack({...at(280),ready:0,life:44,rank:200,mechPack:true});
-  b.packs=[share];b.collectPack(ally);assert.equal(ally.star,1);
-  b.promote(ally,199);assert.equal(ally.star,200);
+  b.packs=[share];b.collectPack(ally);assert.equal(ally.star,200);assert.equal(ally.packsTaken,1);
   b.packs=[];
   const m=b.spawn(at(260),0,0,'medic');b.promote(m,3);
   b.hurtMerc(ally,101*ally.max);b.refresh();

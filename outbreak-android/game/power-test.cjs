@@ -70,7 +70,7 @@ function encounter(n,ammo){
   assert.equal(drops.length,5);
   assert.equal(new Set(drops.map(p=>p.x+','+p.y)).size,5);
   for(const [i,p] of drops.entries()){
-    assert.ok(p.mechPack);assert.equal(p.rank,1);
+    assert.ok(p.mechPack);assert.equal(p.rank,40+Number(n===8&&i<3));
     assert.deepEqual([p.sourceId,p.sourceRank,p.shareIndex,p.shareCount],[boss.id,boss.star,i+1,5]);
     assert.deepEqual([p.weapon,p.ability,p.ammo],['rail','repair',ammo]);
     assert.equal(p.inherited,undefined);
@@ -83,7 +83,7 @@ function encounter(n,ammo){
     assert.ok(!p.used,'Zombie took mech salvage');
     const count=b.recovered,before=m.star;
     b.collectPack(m);b.collectPack(m);
-    assert.ok(p.used);assert.equal(b.recovered,count+1);assert.equal(m.star,before+1);
+    assert.ok(p.used);assert.equal(b.recovered,count+1);assert.equal(m.star,before+(p.mechPack?p.rank:1));
   }
   function check(m,copies,rank){
     assert.equal(m.star,rank);
@@ -103,7 +103,7 @@ for(const ammo of ['penetration','ricochet']){
       if(p===drops[0]){
         b.collectPack(m);assert.ok(!p.used,'Picked up before landing');
       }
-      pickup(m,p);check(m,1,1);
+      pickup(m,p);check(m,1,p.rank);
     }
     assert.equal(floor(b).length,0);
   }
@@ -120,12 +120,12 @@ for(const ammo of ['penetration','ricochet']){
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
     assert.equal(other.length,5);assert.equal(floor(b).length,9);
-    pickup(m,other[0]);check(m,2,2);
+    pickup(m,other[0]);check(m,2,81);
+    let total=81,copies=2;
     for(const p of [...drops.slice(1),...other.slice(1)]){
-      pickup(m,p);check(m,m.star,m.star);
+      pickup(m,p);check(m,++copies,total+=p.rank);
     }
-    check(m,10,10);
-    b.promote(m,395);check(m,10,405);
+    check(m,10,405);
     // An ordinary pack cannot improve equipment, even with old save fields.
     const fake={...pos(m),ready:b.time,life:44,rank:99,weapon:'rail',ability:'repair',ammo,inherited:{gear:100}};
     b.packs.push(fake);pickup(m,fake);check(m,10,406);

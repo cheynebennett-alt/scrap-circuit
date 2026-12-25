@@ -3,6 +3,14 @@ const CELL=48, STEP=1/30, GREEN='#c7ff3a', GOLD='#ffb952', ICE='#68eafb';
 const SPAWN_PROTECTION=3;
 const MECH_SHIELD=5, MECH_HP=440, LIVE_LIMIT=72;
 const MECH_DROPS=5, SALVAGE_DELAY=1.5;
+// Split after selecting reachable sites. Even a tiny map must return the
+// complete level. Give each of the first remainder sites one extra star.
+function mechShares(stars,sites=MECH_DROPS){
+  const n=Math.min(stars,sites);
+  if(n<1)return [];
+  const base=Math.floor(stars/n),extra=stars%n;
+  return Array.from({length:n},(_,i)=>base+(i<extra?1:0));
+}
 const MECH_RANGE=240, TAUNT_RADIUS=180;
 // Stable footprints keep melee reach and narrow routes usable at any rank.
 const bodyRadius=u=>u.boss||u.golem?19:14;
@@ -790,7 +798,7 @@ class Battle {
       u.dead=true;this.stats.mechsDestroyed++;this.score+=500;
       const drops=this.mechDrops(u);
       this.packs.unshift(...drops);
-      this.event('wreck',u,{rank:u.star,n:drops.length});return;
+      this.event('wreck',u,{rank:u.star,n:drops.length,packs:drops.map(({x,y,rank})=>({x,y,rank}))});return;
     }
     if(u.kind==='heavy'){
       const fuse=1.6;
@@ -802,7 +810,7 @@ class Battle {
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
     // A bite or hazard can land after refresh(), before the next merc moves.
     this.turning.push(u);
-    const drop={...pos(u),rank:1,ready:this.time+SALVAGE_DELAY,life:44};
+    const drop={...pos(u),rank:1,ready:this.time+SALVAGE_DELAY,life:Infinity};
     this.packs.push(drop);
     this.event('bite',u);this.score+=35;
   }
@@ -1131,7 +1139,7 @@ class Battle {
     if(u.hp>1e-8)return;
     u.hp=0;u.dead=true;if(!u.summoned)this.dead++;this.event('death',u);
     if(u.golem)return;
-    this.pools.push({...pos(u),rank:1,life:32,ready:this.time+.6});
+    this.pools.push({...pos(u),rank:1,life:Infinity,ready:this.time+.6});
     const gift=effect(u,'gift');
     if(gift){
       const r=132*gift;this.event('evoPulse',u,{r,color:'#66f2d5'});
@@ -1865,7 +1873,7 @@ class Battle {
     }
   }
   rollPack(p){
-    p.rank=1;
+    p.rank=p.mechPack&&Number.isSafeInteger(p.rank)&&p.rank>0?p.rank:1;
     if(!p.mechPack){
       for(const key of ['weapon','ability','ammo','inherited','carrierId'])delete p[key];
       return p;
@@ -1888,13 +1896,14 @@ class Battle {
         dist(v,p)<bodyRadius(v)&&dist(v,u)<=bodyGap(u,v)+.01)))continue;
       if(!this.f.visible(u,p)||this.turningNear(p))continue;
       p.used=true;
-      this.promote(u,1);
+      const rank=p.mechPack?this.rollPack(p).rank:1;
+      this.promote(u,rank);
       if(u.boss)this.stats.packsConsumed++;
       else this.recovered++;
       u.packsTaken++;
-      if(p.mechPack)addItem(u,this.rollPack(p));
-      this.event('pickup',u,{color:p.mechPack?GOLD:ICE,r:15,mechPack:!!p.mechPack,rank:1,
-        msg:p.mechPack?'MECH +1★':'+1★'});
+      if(p.mechPack)addItem(u,p);
+      this.event('pickup',u,{color:p.mechPack?GOLD:ICE,r:15,mechCollector:!!u.boss,mechPack:!!p.mechPack,rank,
+        msg:p.mechPack?'MECH +'+rank+'★':'+1★'});
       break;
     }
   }
@@ -2100,23 +2109,36 @@ class Battle {
     return sites;
   }
   mechDrops(u){
-    const sites=this.endless?this.salvageSites(u,MECH_DROPS):[pos(u)];
-    const n=sites.length;
-    return sites.map((p,i)=>this.rollPack({
-      ...pos(p),mechPack:true,life:44,ready:this.time+SALVAGE_DELAY,
+    const sites=this.endless?this.salvageSites(u,Math.min(u.star,MECH_DROPS)):[pos(u)];
+    const shares=mechShares(u.star,sites.length),n=shares.length;
+    return shares.map((rank,i)=>this.rollPack({
+      ...pos(sites[i]),rank,mechPack:true,life:Infinity,ready:this.time+SALVAGE_DELAY,
       launch:n>1?{...pos(u),time:this.time,duration:.85+i*.08}:null,
       sourceId:u.id,sourceRank:u.star,shareIndex:i+1,shareCount:n
     }));
   }
   spawnMech(){
-    // Landing leaves floor loot, pickup timers and merc targets untouched.
+    // Landing is a single map-wide collection. It includes newly dropped
+    // packs before they unlock, but never earlier gold salvage or essence.
+    const packs=[],kept=[];
+    for(const p of this.packs){
+      if(p.used||p.life<=0)continue;
+      if(p.mechPack){kept.push(p);continue}
+      p.used=true;delete p.collector;
+      packs.push({...pos(p),rank:1});
+    }
+    this.packs=kept;
+    for(const m of this.units)if(m.loot?.used)m.loot=null;
     const u=this.spawn(this.mechPoint(),2);
-    const star=this.wave,scale=strength(star);
+    const star=this.wave+packs.length,scale=strength(star);
+    u.landingWave=this.wave;
+    u.packsTaken=u.landingPacks=packs.length;
+    this.stats.packsConsumed+=packs.length;
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,loot:null,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
     this.separate();
     this.stats.mechs++;
-    this.event('mech',u,{star,n:0,packs:[],rank:0});
+    this.event('mech',u,{star,n:packs.length,packs,rank:packs.length});
     return u;
   }
   mechLoot(u){
@@ -2386,7 +2408,10 @@ class Battle {
     this.time=(++this.tick)*STEP;
     if(this.tick>this.chainUntil)this.chain=0;
     for(let k in this.cool)this.cool[k]=Math.max(0,this.cool[k]-STEP);
-    for(let k of ['pools','packs','traps'])this[k]=this[k].filter(a=>!a.used&&(a.life-=STEP)>0);
+    // Only pickups or Witch conversions remove floor loot. Traps, gas
+    // and active necrotic fields keep their own temporary lifetimes.
+    for(const k of ['pools','packs'])if(this[k].some(a=>a.used))this[k]=this[k].filter(a=>!a.used);
+    this.traps=this.traps.filter(a=>!a.used&&(a.life-=STEP)>0);
     for(const trap of this.traps)trap.arm=trap.arm<STEP+1e-6?0:trap.arm-STEP;
     for(let u of this.units){
       // Use an integer count of simulation steps, including at double speed.
@@ -2832,4 +2857,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={TAUNT_RADIUS,swordStats,tentacleStats,effect,abilityWeight,fieldSkills,classCards,grenadeStats,deathCloudStats,shotMods,triageRadius,aidReach,dashReach,mercRange,backupPower,medicStrength,rankAmp,rankWeight,stacks,pullRadius,moltTime,boneMax,travelSpeed,mercOptions,phasesThrough,playableKinds,biteInterval,stats,bodyRadius,bodyGap,evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={mechShares,TAUNT_RADIUS,swordStats,tentacleStats,effect,abilityWeight,fieldSkills,classCards,grenadeStats,deathCloudStats,shotMods,triageRadius,aidReach,dashReach,mercRange,backupPower,medicStrength,rankAmp,rankWeight,stacks,pullRadius,moltTime,boneMax,travelSpeed,mercOptions,phasesThrough,playableKinds,biteInterval,stats,bodyRadius,bodyGap,evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

@@ -128,3 +128,4 @@ require('./rank-test.cjs');
 require('./cqc-test.cjs');
 require('./ai-test.cjs');
 require('./field-test.cjs');
+require('./permanent-test.cjs');

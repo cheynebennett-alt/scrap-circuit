@@ -21,7 +21,7 @@ function defeat(b,m){
   assert.deepEqual(spot(p),spot(m));
   assert.equal(p.rank,1);
   for(const k of ['weapon','ability','ammo','mechPack','inherited','carrierId'])assert.ok(!(k in p));
-  assert.equal(p.ready,b.time+1.5);assert.equal(p.life,44);
+  assert.equal(p.ready,b.time+1.5);assert.equal(p.life,Infinity);
   return p;
 }
 // No gear roll, even for an elite veteran.
@@ -52,24 +52,24 @@ for(const shares of [1,5]){
   const b=arena(),c=b.mechPoint();
   let m=b.spawn(c,0);
   grant(b,m,'laser','siphon');
-  b.promote(m,188-shares);
+  b.promote(m,198-39*shares);
   for(let i=0;i<10;i++)b.packs.push(b.rollPack({
     ...c,rank:1,weapon:i<5?'rail':'cryo',
     ability:i<5?'pulse':'repair',ready:b.time+1,life:44
   }));
   const ordinary=floor(b);
   const boss=b.spawnMech();
-  assert.equal(boss.gear,0);assert.equal(boss.star,5);boss.protection=0;
-  assert.equal(ordinary.length,10);assert.deepEqual(floor(b),ordinary);
+  assert.equal(boss.gear,0);assert.equal(boss.star,15);boss.protection=0;
+  assert.equal(ordinary.length,10);assert.deepEqual(floor(b),[]);assert.equal(boss.packsTaken,10);
   b.time=ordinary[0].ready;
   for(const pack of ordinary){b.collectPack(m);assert.ok(pack.used)}
-  assert.equal(m.gear,0);assert.equal(m.packsTaken,11);assert.equal(boss.gear,0);
-  b.promote(boss,195);
+  assert.equal(m.gear,0);assert.equal(m.packsTaken,1);assert.equal(boss.gear,0);
+  b.promote(boss,195-boss.star);
   b.gearRoll=()=>0;
   b.hurtMerc(boss,boss.max*101);
   const drops=floor(b);
   assert.equal(drops.length,5);
-  assert.ok(drops.every(p=>p.rank===1&&p.sourceRank===200));
+  assert.ok(drops.every(p=>p.rank===39&&p.sourceRank===195));
   for(const p of drops.slice(0,shares)){
     Object.assign(m,spot(p));b.time=p.ready;b.collectPack(m);
     assert.ok(p.used);
@@ -77,7 +77,7 @@ for(const shares of [1,5]){
   // Set aside any unrelated shares to isolate the carrier's own drop.
   b.packs=[];
   grant(b,m,'tesla','haste');
-  assert.equal(m.star,200);assert.equal(m.gear,shares);assert.equal(m.packsTaken,12+shares);
+  assert.equal(m.star,200);assert.equal(m.gear,shares);assert.equal(m.packsTaken,2+shares);
   assert.deepEqual(m.weapons,{rail:shares});
   assert.deepEqual(m.abilities,{pulse:shares});
   assert.equal(m.upgrades.length,evolutionCount(200));

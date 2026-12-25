@@ -9,7 +9,10 @@ function checkScatter(b,boss){
   const drops=b.packs.filter(p=>p.mechPack&&!p.used);
   const count=5;
   assert.equal(drops.length,count);
-  assert.deepEqual(drops.map(p=>p.rank),[1,1,1,1,1]);
+  const allocation=drops.map(p=>p.rank);
+  assert.equal(allocation.reduce((a,c)=>a+c,0),boss.star);
+  assert.ok(allocation.every(n=>Number.isInteger(n)&&n>=1));
+  assert.ok(Math.max(...allocation)-Math.min(...allocation)<=1);
   const costs=b.f.field(b.f.cell(boss));
   const cells=new Set();
   for(const p of drops){
@@ -18,7 +21,7 @@ function checkScatter(b,boss){
     assert.notEqual(cell,b.f.cell(boss));
     assert.ok(b.f.clear(p.x,p.y)&&'.ABC'.includes(b.f.raw[cell]));
     assert.ok(costs[cell]<9999,'Reachable through open ground or breakable doors');
-    assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
+    assert.equal(p.life,Infinity);assert.equal(p.ready,b.time+1.5);
     assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
     assert.ok(!p.inherited&&['penetration','ricochet'].includes(p.ammo));
     assert.equal(p.shareCount,count);assert.equal(p.shareIndex,drops.indexOf(p)+1);
@@ -44,8 +47,8 @@ function wreck(roll){
   const original=b.rollPack({...at(560),rank:4,life:44,ready:100});
   b.packs.push(original);
   const boss=b.spawnMech();boss.protection=0;
-  assert.equal(boss.star,5);assert.equal(boss.gear,0);
-  assert.equal(b.packs[0],original);assert.ok(!original.used);
+  assert.equal(boss.star,6);assert.equal(boss.gear,0);
+  assert.equal(b.packs.length,0);assert.ok(original.used);
   for(const x of [288,480]){
     const victim=guard(b,at(x));
     const before=boss.star;
@@ -53,7 +56,7 @@ function wreck(roll){
     assert.ok(victim.dead);assert.equal(boss.star,before+1);
     b.hit(victim,victim.max*101,boss);assert.equal(boss.star,before+1);
   }
-  assert.equal(boss.kills,2);assert.equal(boss.star,7);
+  assert.equal(boss.kills,2);assert.equal(boss.star,8);
   const prior=b.pools.slice();
   assert.equal(prior.length,2);
   if(roll!==undefined)b.gearRoll=()=>roll;
@@ -62,9 +65,8 @@ function wreck(roll){
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
   const drops=checkScatter(b,boss),p=drops[0];
-  assert.equal(b.packs.pop(),original); // Isolate the wreck for the AI cases.
-  assert.equal(original.ready,100);assert.equal(original.life,44);
-  assert.ok(!original.used);
+  assert.ok(!b.packs.includes(original));
+  assert.deepEqual(drops.map(p=>p.rank),[2,2,2,1,1]);
   b.units=[];b.refresh();b.events=[];
   return {b,p,drops,at};
 }
@@ -103,10 +105,10 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
 {
   const {b,p,drops,at}=wreck();
   const ordinary=b.rollPack({...at(-310),rank:6,ready:p.ready+10,life:44});
-  b.packs.push(ordinary);b.wave=10;b.time=p.ready;
+  b.wave=10;b.time=p.ready;
   const second=b.spawnMech();b.refresh();
   assert.equal(second.star,10);assert.equal(second.gear,0);
-  assert.equal(b.stats.packsConsumed,0);
+  assert.equal(b.stats.packsConsumed,1);assert.deepEqual(b.packs,drops);b.packs.push(ordinary);
   second.protection=0;
   Object.assign(second,pos(ordinary));b.collectPack(second);
   assert.ok(!ordinary.used,'Mech collected before the pack was ready');
@@ -115,15 +117,15 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.deepEqual(b.packs,[...drops,ordinary]);assert.ok(b.packs.every(d=>!d.used));
   Object.assign(second,pos(ordinary));b.collectPack(second);b.collectPack(second);
   assert.ok(ordinary.used);assert.equal(second.star,11);assert.equal(second.gear,0);assert.equal(second.packsTaken,1);
-  assert.equal(b.stats.packsConsumed,1);assert.equal(b.recovered,0);
+  assert.equal(b.stats.packsConsumed,2);assert.equal(b.recovered,0);
   assert.ok(drops.every(d=>!d.used));
   const survivor=b.spawn(p,0);
   b.collectPack(survivor);
   assert.equal(survivor.star,p.rank);
   checkLoadout(survivor,p);
   Object.assign(survivor,pos(ordinary));b.collectPack(survivor);
-  assert.equal(survivor.star,1);assert.equal(survivor.gear,1);
-  assert.equal(b.recovered,1);assert.equal(b.stats.packsConsumed,1);
+  assert.equal(survivor.star,p.rank);assert.equal(survivor.gear,1);
+  assert.equal(b.recovered,1);assert.equal(b.stats.packsConsumed,2);
 }
 {
   const {b,p}=wreck();
@@ -173,11 +175,11 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
     Object.assign(m,pos(p));b.time=p.ready;b.collectPack(m);b.collectPack(m);
     assert.ok(p.used);
   }
-  assert.equal(b.recovered,6);assert.equal(m.star,8);assert.equal(m.gear,6);
+  assert.equal(b.recovered,6);assert.equal(m.star,11);assert.equal(m.gear,6);
   assert.equal(m.kind,'heavy');assert.ok(!m.boss);
   assert.deepEqual(m.weapons,{rail:6});
   assert.deepEqual(m.abilities,{pulse:6});
-  close(m.gearCD.rail,2*(1.3/1.8));close(m.gearCD.pulse,3*(1.3/1.8));
+  close(m.gearCD.rail,2*(1.3/2.1));close(m.gearCD.pulse,3*(1.3/2.1));
   assert.equal(m.gearCD.cryo,undefined);assert.equal(m.gearCD.repair,undefined);
 }
 // An ordinary mech scatters five independently collectible one-star packs.
@@ -214,4 +216,4 @@ for(const wide of [false,true]){
   }
   assert.ok(patterns.size>1,'Scatter varies between runs');
 }
-console.log('PASS: five fresh 1★ drops, retained floor packs, stacked wreck kits, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+console.log('PASS: balanced level shares, retained gold packs, stacked wreck kits, +1 per kill, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

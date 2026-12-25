@@ -14,7 +14,7 @@ function arena(){
 function pickup(b,m,p){
   Object.assign(m,pos(p));b.time=Math.max(b.time,p.ready);
   const before=m.star;
-  b.collectPack(m);assert.ok(p.used);assert.equal(m.star,before+1);
+  b.collectPack(m);assert.ok(p.used);assert.equal(m.star,before+(p.mechPack?p.rank:1));
 }
 function noRoll(){assert.fail('An existing upgrade was rerolled')}
 
@@ -67,17 +67,17 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   b.ammoRoll=noRoll;b.gearRoll=noRoll;
   const carrier=b.spawn(centre,0);
   for(const p of shares){
-    assert.equal(p.rank,1);assert.equal(p.sourceRank,200);
+    assert.equal(p.rank,40);assert.equal(p.sourceRank,200);
     assert.equal(p.inherited,undefined);
     assert.ok(types.includes(p.ammo));add(expected,p.ammo);
     pickup(b,carrier,p);
   }
-  assert.equal(carrier.star,5);assert.equal(carrier.gear,5);
+  assert.equal(carrier.star,200);assert.equal(carrier.gear,5);
   assert.deepEqual(carrier.ammo,expected);
   assert.deepEqual(expected,{penetration:3,ricochet:2});
   b.hurtMerc(carrier,carrier.max*101);b.refresh();
   const [drop]=live(b);assert.ok(!drop.mechPack&&!drop.ammo);assert.equal(drop.rank,1);
-  b.turn(carrier);b.refresh();assert.equal(carrier.star,5);assert.deepEqual(carrier.ammo,{});
+  b.turn(carrier);b.refresh();assert.equal(carrier.star,200);assert.deepEqual(carrier.ammo,{});
   const next=b.spawn(drop,1);pickup(b,next,drop);b.collectPack(next);
   assert.deepEqual(next.ammo,{});assert.equal(next.star,1);assert.equal(next.gear,0);
 }

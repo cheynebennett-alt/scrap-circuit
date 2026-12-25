@@ -33,50 +33,60 @@ for(let s=0;s<6;s++){
   assert.equal(b.stats.mechs,0);
 }
 {
-  // A jam keeps the caller's drop on the floor, even on the next landing.
+  // A jam leaves the caller’s drop untouched until a Mech actually arrives.
   const b=ready(5);const m=b.spawn(b.f.floor[0],0,0,'medic');b.refresh();
   b.time=b.next;b.reinforcements();b.hurtMerc(m,1e6);
   b.time=b.call.arrival;b.reinforcements();
   assert.equal(b.wave,4);assert.equal(b.jams,1);assert.equal(b.packs.length,1);
   assert.equal(b.stats.mechs,0);assert.equal(b.stats.packsConsumed,0);
   const dropped=b.packs[0];
-  b.refresh();arrive(b);assert.equal(b.wave,5);assert.equal(b.stats.packsConsumed,0);
-  assert.equal(b.packs[0],dropped);assert.ok(!dropped.used);
+  assert.equal(dropped.life,Infinity);assert.ok(!dropped.used);
+  b.refresh();arrive(b);assert.equal(b.wave,5);assert.equal(b.stats.packsConsumed,1);
+  assert.ok(dropped.used);assert.equal(b.packs.length,0);
+  assert.equal(b.mercs.find(u=>u.boss).star,6);
 }
 for(const wide of [false,true]){
   const b=ready(5,wide);
   const c=b.mechPoint(),ally=b.spawn(b.f.floor[0],1);
-  const pack=(i,ready=0)=>b.rollPack({...b.f.floor[i],ready,life:40});
-  const assigned=pack(0),delayed=pack(51,999),underfoot=Object.assign(pack(1),c);
+  const pack=(i,ready=0)=>b.rollPack({...b.f.floor[i],ready,life:Infinity});
+  const assigned=pack(0),delayed=pack(51,999),atCentre=Object.assign(pack(1),c);
   const salvagePack=b.rollPack({...pack(8),mechPack:true,sourceId:10});
   const recovered=b.rollPack({...pack(10),mechPack:true,sourceId:11});
-  b.packs=[assigned,delayed,underfoot,salvagePack,recovered];
+  const swept=[assigned,delayed,atCentre],gold=[salvagePack,recovered];
+  b.packs=[...swept,...gold];
   assigned.collector=ally.id;ally.loot=assigned;
-  const essence={...b.f.floor[22],ready:0,rank:1,life:32};
+  const essence={...b.f.floor[22],ready:0,rank:1,life:Infinity};
   b.pools=[essence];b.refresh();
-  const refs=b.packs.slice(),snapshot=structuredClone(b.packs),poolBefore={...essence};
+  const snapshot=structuredClone(gold),poolBefore={...essence};
   arrive(b);
   const mech=b.mercs.find(u=>u.boss);
   b.collectPack(mech);
-  assert.equal(b.stats.packsConsumed,0);assert.equal(mech.gear,0);
-  assert.equal(mech.star,5);assert.equal(mech.max,440*1.5);
+  assert.equal(b.stats.packsConsumed,3);assert.equal(mech.gear,0);
+  assert.deepEqual([mech.landingWave,mech.landingPacks,mech.packsTaken],[5,3,3]);
+  assert.equal(mech.star,8);assert.equal(mech.max,440*1.8);assert.equal(mech.hp,mech.max);
   assert.deepEqual([mech.weapons,mech.abilities,mech.ammo],[{},{},{}]);
-  assert.equal(ally.loot,assigned);
-  assert.deepEqual(b.packs,snapshot);refs.forEach((p,i)=>assert.equal(b.packs[i],p));
+  assert.ok(delayed.ready>b.time&&swept.every(p=>p.used));
+  assert.equal(ally.loot,null);assert.equal(assigned.collector,undefined);
+  assert.deepEqual(b.packs,snapshot);gold.forEach((p,i)=>assert.equal(b.packs[i],p));
   assert.equal(b.pools[0],essence);assert.deepEqual(b.pools,[poolBefore]);
   const e=b.events.find(e=>e.key==='mech');
-  assert.equal(e.star,5);assert.equal(e.rank,0);assert.equal(e.n,0);assert.deepEqual(e.packs,[]);
-  // The original collector still gets the exact pack that was assigned.
-  const rank=ally.star;b.collectPack(ally);
-  assert.ok(assigned.used);assert.equal(ally.star,rank+1);
+  assert.deepEqual([e.star,e.rank,e.n],[8,3,3]);
+  assert.deepEqual(e.packs,swept.map(({x,y})=>({x,y,rank:1})));
+  // An interrupted reservation must not also give its former owner a star.
+  const rank=ally.star;b.collectPack(ally,assigned);
+  assert.equal(ally.star,rank);assert.equal(ally.packsTaken,0);
+  const later=pack(0);b.packs.push(later);b.collectPack(ally);
+  assert.ok(later.used);assert.equal(ally.star,rank+1);
   assert.equal(ally.gear,0);assert.equal(ally.packsTaken,1);
   assert.deepEqual([ally.weapons,ally.abilities,ally.ammo],[{},{},{}]);
-  Object.assign(ally,{x:delayed.x,y:delayed.y});b.collectPack(ally);
-  assert.ok(!delayed.used);assert.equal(ally.star,rank+1);
+  const locked=pack(51,b.time+1);b.packs.push(locked);
+  Object.assign(ally,{x:locked.x,y:locked.y});b.collectPack(ally);
+  assert.ok(!locked.used);assert.equal(ally.star,rank+1);
   const z=b.spawn({x:c.x+64,y:c.y},0,0,'scout');
   b.hurtMerc(z,1e6);b.turn(z);z.protection=0;z.springCD=10; // Stay grounded on the shield expiry tick.
   b.units=[mech,z];b.refresh();b.pools=[];b.gas=[];b.started=true;b.next=Infinity;
-  // Keep a pack directly under the mech before and after shield expiry.
+  // A new drop after touchdown must wait even directly under the Mech.
+  const underfoot=Object.assign(pack(1),c);
   b.packs=[underfoot];b.events=[];
   for(let i=0;i<149;i++){
     b.step();b.hit(mech,1e7,z);b.hurtMerc(mech,1e7);
@@ -87,7 +97,7 @@ for(const wide of [false,true]){
   assert.equal(b.packs[0],underfoot);
   b.step();assert.equal(mech.protection,0);
   assert.equal(mech.order,'fire');assert.ok(!underfoot.used,'A stationary mech must leave loot alone');
-  assert.ok(Math.abs(underfoot.life-35)<1e-8,'The original expiry timer keeps running');
+  assert.equal(underfoot.life,Infinity,'An unclaimed pack remains indefinitely');
   assert.equal(mech.gear,0);assert.equal(mech.loot??null,null);
   assert.equal(b.events.filter(e=>e.boss&&e.key==='heavy').length,2);
   assert.ok(z.hp<z.max);
@@ -98,7 +108,9 @@ for(const wide of [false,true]){
   assert.equal(b.stats.mechsDestroyed,1);assert.equal(b.pools.length,0);
   assert.equal(b.packs.length,6,'Existing drop survives alongside five mech packs');
   const salvage=b.packs.filter(p=>p.mechPack);
-  assert.deepEqual(salvage.map(p=>p.rank),[1,1,1,1,1]);
+  assert.deepEqual(salvage.map(p=>p.rank),[2,2,2,1,1]);
+  assert.equal(salvage.reduce((sum,p)=>sum+p.rank,0),mech.star);
+  assert.ok(salvage.every(p=>p.life===Infinity));
   assert.ok(salvage.every(p=>p.sourceRank===mech.star));
   assert.ok(salvage.every(p=>p.weapon&&p.ability&&p.ammo));
   assert.ok(salvage.every(p=>!p.inherited));
@@ -124,4 +136,4 @@ for(const wide of [false,true]){
   assert.equal(landings.reduce((sum,e)=>sum+e.n,0),amount);
   for(const {pad} of entries)assert.ok(landings.some(e=>e.x===pad.x&&e.y===pad.y));
 }
-console.log('PASS: 10% endless squad growth, campaign isolation, interrupted calls, unchanged floor loot, 150-tick shield, twin guns, salvage and 247-recruit wave.');
+console.log('PASS: 10% endless squad growth, campaign isolation, interrupted calls, ordinary pack sweep, protected gold and essence, 150-tick shield, twin guns, salvage and 247-recruit wave.');

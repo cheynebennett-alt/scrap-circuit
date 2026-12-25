@@ -91,8 +91,10 @@ for(const weapon of weapons)for(const ability of powers){
   const centre=b.mechPoint(),z=enemy(b,centre.x+55,centre.y);
   b.packs=weapons.map((weapon,i)=>({...centre,weapon,ability:powers[i],rank:1,life:13,ready:5}));
   const originals=structuredClone(b.packs);
-  const boss=b.spawnMech();b.refresh();assert.equal(boss.gear,0);assert.equal(boss.star,5);
-  assert.deepEqual(b.packs,originals);useGear(b,boss);assert.equal(z.hp,z.max);
+  const boss=b.spawnMech();b.refresh();assert.equal(boss.gear,0);assert.equal(boss.star,11);
+  assert.equal(b.packs.length,0);assert.equal(boss.packsTaken,6);
+  // Drop fresh ordinary packs after the landing pulse.
+  b.packs=structuredClone(originals);assert.deepEqual(b.packs,originals);useGear(b,boss);assert.equal(z.hp,z.max);
   // Firing in place after the shield drops is not a walk over the stack.
   b.time=5;boss.protection=0;boss.hp-=100;b.mechAttack(boss);useGear(b,boss);
   assert.deepEqual(b.packs,originals);assert.equal(boss.gear,0);
@@ -111,14 +113,14 @@ for(const weapon of weapons)for(const ability of powers){
   const wreck=b.packs.filter(p=>p.mechPack);
   assert.equal(wreck.length,5);
   for(const p of wreck){
-    assert.equal(p.inherited,undefined);assert.equal(p.rank,1);
+    assert.equal(p.inherited,undefined);assert.equal(p.rank,p.shareIndex===1?3:2);
     assert.ok(p.mechPack);b.time=p.ready;
     m.x=p.x;m.y=p.y;b.collectPack(m);
     assert.ok(p.used);
     expectedWeapons[p.weapon]=(expectedWeapons[p.weapon]||0)+1;
     expectedAbilities[p.ability]=(expectedAbilities[p.ability]||0)+1;
   }
-  assert.equal(m.star,11);assert.equal(m.gear,5);assert.equal(m.packsTaken,11);
+  assert.equal(m.star,17);assert.equal(m.gear,5);assert.equal(m.packsTaken,11);
   assert.deepEqual(m.weapons,expectedWeapons);
   assert.deepEqual(m.abilities,expectedAbilities);
   m.ward=0;
