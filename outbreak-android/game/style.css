@@ -69,6 +69,30 @@ small{display:block;color:var(--muted)}
 .micro{position:absolute;left:0;right:0;top:0;height:25px;pointer-events:none;color:#d2e0da;letter-spacing:1px;background:#091214cf;padding:0 13px;font-size:10px}
 #elapsed{color:var(--muted)}
 .zoom{position:absolute;right:6px;bottom:4px}.zoom button{background:#061115ad;min-width:39px;height:40px;min-height:40px;font-size:17px}
+/* Current highest levels. Prefer the empty margin beside the map. */
+#rankLeaders{position:absolute;bottom:5px;left:6px;display:flex;align-items:stretch;pointer-events:none;white-space:nowrap;background:#071316ed;border:1px solid #496064;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.rankHeading,.rankSide{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 9px}
+.rankHeading{font:14px/1 Bar,sans-serif;text-transform:uppercase;letter-spacing:.5px;background:#1d3033;color:#def1eb}
+.rankHeading i{font-size:12px}
+.rankSide{border-left:1px solid #394e50;border-bottom:2px solid currentColor;min-width:68px}
+.rankSide.lime{background:#c9ff200c}.rankSide.orange{background:#ffad400c}
+.rankSide small{font:13px/1 Bar,sans-serif;color:inherit;letter-spacing:.4px}
+.rankSide strong{font-size:21px;letter-spacing:0}
+#rankLeaders.rail{flex-direction:column;min-width:56px}
+.rail .rankHeading{font-size:12px;gap:3px;padding:5px 3px}
+.rail .rankHeading i{font-size:10px}
+.rail .rankSide{min-width:0;flex-direction:column;gap:2px;padding:5px;border:0;border-top:1px solid #394e50;border-left:2px solid currentColor}
+#rankLeaders.slim{bottom:0;left:0;border:0}
+.slim .rankHeading,.slim .rankSide{min-width:0;padding:1px 6px;gap:4px;border-bottom:0}
+.slim .rankHeading,.slim .rankSide small{font-size:12px}
+.slim .rankSide strong{font-size:16px}
+.slim .rankHeading i{font-size:10px}
+.hud #rankLeaders{position:static;grid-column:1/-1;display:grid;grid-template-columns:auto 1fr 1fr}
+.hud .rankHeading{font-size:12px;padding:3px 5px;gap:3px}
+.hud .rankHeading i{font-size:10px}
+.hud .rankSide{flex-direction:column;gap:1px;min-width:0;padding:3px 1px}
+.hud .rankSide strong{font-size:18px;line-height:18px}
+.hud .rankSide small{font-size:12px}
 #toast{position:absolute;top:28px;left:50%;transform:translate(-50%,-5px);color:#10190f;background:var(--lime);padding:6px 13px;max-width:96%;width:max-content;font:18px Bar;text-transform:uppercase;opacity:0;box-shadow:0 4px 14px #0a1418a1;pointer-events:none;transition:all .15s}
 #toast.inbound{top:25%}
 #toast.on{opacity:1;transform:translate(-50%,0)}

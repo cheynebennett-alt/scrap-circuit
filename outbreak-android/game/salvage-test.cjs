@@ -1,7 +1,35 @@
-// A wreck leaves one equipment pack. Only an ordinary merc can recover it.
+// Siege Mech wreckage scatters across the arena. Only living mercs can claim it.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,packWeapons,packAbilities}=require('./sim.js');
 const wall='#'.repeat(33),lane='#'+'.'.repeat(31)+'#';
+const pos=({x,y})=>({x,y});
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' expected '+b);
+function checkScatter(b,boss){
+  const drops=b.packs.filter(p=>p.mechPack);
+  const count=Math.min(boss.star,5),base=Math.floor(boss.star/count);
+  assert.equal(drops.length,count);
+  assert.deepEqual(drops.map(p=>p.rank),Array.from({length:count},(_,i)=>base+Number(i<boss.star%count)));
+  assert.equal(drops.reduce((sum,p)=>sum+p.rank,0),boss.star);
+  assert.equal(drops.reduce((sum,p)=>sum+p.inherited.gear,0),boss.gear);
+  const costs=b.f.field(b.f.cell(boss));
+  const cells=new Set();
+  for(const p of drops){
+    const cell=b.f.cell(p);
+    assert.ok(!cells.has(cell));cells.add(cell);
+    assert.notEqual(cell,b.f.cell(boss));
+    assert.ok(b.f.clear(p.x,p.y)&&'.ABC'.includes(b.f.raw[cell]));
+    assert.ok(costs[cell]<9999,'Reachable through open ground or breakable doors');
+    assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
+    assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
+    const kit=p.inherited;
+    assert.ok(Math.abs(kit.gear-boss.gear/count)<1);
+    for(const key of ['weapons','abilities']){
+      assert.notEqual(kit[key],boss[key]);
+      assert.equal(Object.values(kit[key]).reduce((a,n)=>a+n,0),kit.gear);
+    }
+  }
+  return drops;
+}
 function walker(b,p,protectedSpawn=false){
   const z=b.spawn(p,0);
   b.hurtMerc(z,z.max*101);b.turn(z);
@@ -34,46 +62,45 @@ function wreck(roll){
   assert.ok(boss.dead);assert.equal(boss.team,'merc');
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
-  assert.equal(b.packs.length,1);
-  const p=b.packs[0];
-  assert.equal(p.mechPack,true);assert.equal(p.rank,boss.star);
+  const drops=checkScatter(b,boss),p=drops.find(p=>p.inherited.gear);
   assert.deepEqual(p.inherited,{gear:1,weapons:{[original.weapon]:1},abilities:{[original.ability]:1}});
-  assert.notEqual(p.inherited.weapons,boss.weapons);
-  assert.notEqual(p.inherited.abilities,boss.abilities);
-  assert.equal(p.x,boss.x);assert.equal(p.y,boss.y);
-  assert.equal(p.life,44);assert.equal(p.ready,b.time+1.5);
-  assert.ok(packWeapons[p.weapon]&&packAbilities[p.ability]);
   b.units=[];b.refresh();b.events=[];
-  return {b,p,at};
+  return {b,p,drops,at};
 }
 function checkLoadout(u,p){
-  const {weapons,abilities}=p.inherited;
-  assert.equal(u.gear,2);
+  const {weapons,abilities,gear}=p.inherited;
+  assert.equal(u.gear,1+gear);
   assert.deepEqual(u.weapons,{...weapons,[p.weapon]:(weapons[p.weapon]||0)+1});
   assert.deepEqual(u.abilities,{...abilities,[p.ability]:(abilities[p.ability]||0)+1});
 }
-// Both item rolls are made on destruction, before a collector is chosen.
+// Every pack rolls both items on destruction, before a collector is chosen.
 {
-  const low=wreck(0).p,high=wreck(.999999).p;
-  assert.notEqual(low.weapon,high.weapon);assert.notEqual(low.ability,high.ability);
+  const low=wreck(0).drops,high=wreck(.999999).drops;
+  for(let i=0;i<low.length;i++){
+    assert.notEqual(low[i].weapon,high[i].weapon);
+    assert.notEqual(low[i].ability,high[i].ability);
+  }
 }
 for(const protectedSpawn of [false,true])for(const feed of [false,true]){
-  const {b,p,at}=wreck();
-  const z=walker(b,at(0),protectedSpawn);b.refresh();
+  const {b,p,drops,at}=wreck();
+  const z=walker(b,p,protectedSpawn);b.refresh();
   if(feed)b.stance='feed';
   b.time=p.ready;b.tick=Math.round(b.time/STEP);
   const before=z.star;
-  b.zombie(z);b.collectPack(z);
-  assert.equal(z.star,before);assert.equal(z.gear,0);
-  assert.ok(!p.used);assert.equal(b.recovered,0);assert.equal(b.absorbed,0);
-  const essence=b.pools[0];
-  Object.assign(z,at(288));b.zombie(z);
+  // Move real essence clear of the test positions while checking each pack.
+  const essence=b.pools[0];b.pools=[];
+  for(const drop of drops){
+    Object.assign(z,pos(drop));b.zombie(z);b.collectPack(z);
+    assert.equal(z.star,before);assert.equal(z.gear,0);
+    assert.ok(!drop.used);assert.equal(b.recovered,0);assert.equal(b.absorbed,0);
+  }
+  b.pools=[essence];Object.assign(z,at(288));b.zombie(z);
   assert.ok(essence.used);assert.equal(b.absorbed,1);
   assert.equal(z.star,before+essence.rank);
   assert.ok(!p.used);assert.equal(z.gear,0);
 }
 {
-  const {b,p,at}=wreck();
+  const {b,p,drops,at}=wreck();
   const ordinary=b.rollPack({...at(-310),rank:6,ready:p.ready+10,life:44});
   b.packs.push(ordinary);b.wave=10;b.time=p.ready;
   const second=b.spawnMech();b.refresh();
@@ -81,18 +108,19 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(second.weapons[ordinary.weapon],1);
   assert.equal(second.abilities[ordinary.ability],1);
   assert.equal(b.stats.packsConsumed,2,'One ordinary pack per boss');
-  second.protection=0;b.collectPack(second);
-  assert.deepEqual(b.packs,[p]);assert.ok(!p.used);
+  second.protection=0;
+  for(const drop of drops){Object.assign(second,pos(drop));b.collectPack(second)}
+  assert.deepEqual(b.packs,drops);assert.ok(drops.every(d=>!d.used));
   assert.equal(b.recovered,0);
-  const survivor=b.spawn(at(2),0);
+  const survivor=b.spawn(p,0);
   b.collectPack(survivor);
   assert.equal(survivor.star,p.rank);
   checkLoadout(survivor,p);
   assert.equal(second.star,16);assert.equal(second.gear,1);
 }
 {
-  const {b,p,at}=wreck();
-  const left=b.spawn(at(-12),0),right=b.spawn(at(12),1);
+  const {b,p}=wreck();
+  const left=b.spawn({x:p.x-12,y:p.y},0),right=b.spawn({x:p.x+12,y:p.y},1);
   b.promote(left,3);
   b.time=p.ready-STEP;b.collectPack(left);b.collectPack(right);
   assert.ok(!p.used);assert.equal(b.recovered,0);
@@ -101,14 +129,15 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(left.star,3+p.rank);checkLoadout(left,p);
   assert.equal(right.star,0);assert.equal(right.gear,0);
 }
-// A bot must claim the safe drop and walk to it on its own. No manual
-// assignment or direct collection is used during this run.
+// Leave one share in the lane to isolate the AI's safety and retrieval logic.
 {
-  const {b,p,at}=wreck();
-  const near=b.spawn(at(-140),0),far=b.spawn(at(-360),1);
-  const z=walker(b,at(0));b.refresh();b.assign();
+  const {b,p}=wreck();b.packs=[p];
+  const direction=p.x<b.f.W/2?1:-1;
+  const along=d=>({x:p.x+direction*d,y:p.y});
+  const near=b.spawn(along(140),0),far=b.spawn(along(360),1);
+  const z=walker(b,p);b.refresh();b.assign();
   assert.ok(!near.loot&&!far.loot,'Avoid a guarded wreck');
-  Object.assign(z,at(650));
+  Object.assign(z,along(650));
   b.step();
   assert.equal(near.loot,p);assert.ok(!far.loot);
   assert.equal(near.order,'salvage');
@@ -119,7 +148,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   b.step();assert.ok(!b.packs.includes(p));
 }
 // A veteran keeps its already charging weapons. Inherited copies stack
-// with existing equipment and the new pair, without adding the stars twice.
+// with existing equipment and the new pairs, without adding stars twice.
 {
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
   const c=b.mechPoint(),m=b.spawn(c,0);
@@ -130,23 +159,54 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   const boss=b.spawnMech();boss.protection=0;
   assert.equal(boss.star,10);assert.equal(boss.gear,3);
   boss.gearCD.cryo=1;boss.gearCD.repair=4;
-  b.gearRoll=()=>0; // A new Rail rifle and Repulsor.
+  b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
   b.hurtMerc(boss,boss.max*101);
-  const wreck=b.packs[0];
-  assert.deepEqual(wreck.inherited,{gear:3,weapons:{rail:2,cryo:1},abilities:{repair:2,pulse:1}});
-  b.time=wreck.ready;b.collectPack(m);b.collectPack(m);
-  assert.equal(b.recovered,2);assert.equal(m.star,13);assert.equal(m.gear,5);
+  const drops=checkScatter(b,boss);
+  const pairs=drops.filter(p=>p.inherited.gear).map(p=>Object.keys(p.inherited.weapons)[0]+'-'+Object.keys(p.inherited.abilities)[0]);
+  assert.deepEqual(pairs.sort(),['cryo-repair','rail-pulse','rail-repair']);
+  for(const p of drops){
+    Object.assign(m,pos(p));b.time=p.ready;b.collectPack(m);b.collectPack(m);
+    assert.ok(p.used);
+  }
+  assert.equal(b.recovered,6);assert.equal(m.star,13);assert.equal(m.gear,9);
   assert.equal(m.kind,'rifle');assert.ok(!m.boss);
-  assert.deepEqual(m.weapons,{rail:4,cryo:1});
-  assert.deepEqual(m.abilities,{pulse:3,repair:2});
-  assert.deepEqual(m.gearCD,{rail:2*(1.3/2.3),pulse:3*(1.3/2.3),cryo:0,repair:0});
+  assert.deepEqual(m.weapons,{rail:8,cryo:1});
+  assert.deepEqual(m.abilities,{pulse:7,repair:2});
+  close(m.gearCD.rail,2*(1.3/2.3));close(m.gearCD.pulse,3*(1.3/2.3));
+  assert.equal(m.gearCD.cryo,0);assert.equal(m.gearCD.repair,0);
 }
-// A mech with no absorbed packs still drops the full rank and a fresh pair.
+// An empty mech's five starting stars can be collected independently.
 {
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
   const boss=b.spawnMech();boss.protection=0;b.hurtMerc(boss,boss.max*101);
-  const p=b.packs[0],m=b.spawn(b.mechPoint(),0);
-  b.time=p.ready;b.collectPack(m);assert.equal(m.star,5);assert.equal(m.gear,1);
-  assert.deepEqual(m.weapons,{[p.weapon]:1});assert.deepEqual(m.abilities,{[p.ability]:1});
+  const drops=checkScatter(b,boss);
+  b.time=drops[0].ready;
+  for(const p of drops){
+    const m=b.spawn(p,0);
+    b.collectPack(m);
+    assert.equal(m.star,1);assert.equal(m.gear,1);checkLoadout(m,p);
+  }
+  assert.equal(b.recovered,5);
 }
-console.log('PASS: full-rank mech salvage, all absorbed stacks plus fresh gear, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');
+// Verify scattered drops on both map orientations, at large and uneven ranks.
+function layout(seed,wide,rank){
+  const b=new Battle(6,wide,{},seed);b.units=[];b.wave=5;b.refresh();
+  const boss=b.spawnMech();boss.protection=0;b.promote(boss,rank-5);
+  b.hurtMerc(boss,boss.max*101);
+  const drops=checkScatter(b,boss);
+  for(const [axis,span] of [['x',b.f.W],['y',b.f.H]]){
+    const coords=drops.map(p=>p[axis]);
+    assert.ok(Math.max(...coords)-Math.min(...coords)>=span*.35,'Drops span the map along '+axis);
+  }
+  return drops.map(pos);
+}
+for(const wide of [false,true]){
+  const patterns=new Set();
+  for(let seed=1;seed<=12;seed++){
+    const positions=layout(seed,wide,seed%2?200:10003);
+    assert.deepEqual(positions,layout(seed,wide,seed%2?200:10003));
+    patterns.add(JSON.stringify(positions));
+  }
+  assert.ok(patterns.size>1,'Scatter varies between runs');
+}
+console.log('PASS: five scattered shares, exact stars and gear, both map orientations, cooldowns, zombie and mech exclusion, delayed collection, competition and safe AI retrieval.');

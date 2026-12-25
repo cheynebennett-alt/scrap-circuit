@@ -2,6 +2,7 @@
 const CELL=48, STEP=1/30, GREEN='#c7ff3a', GOLD='#ffb952', ICE='#68eafb';
 const SPAWN_PROTECTION=3;
 const MECH_SHIELD=5, MECH_HP=440, LIVE_LIMIT=72;
+const MECH_DROPS=5, SALVAGE_DELAY=1.5;
 // Round only the final headcount. Rounding each previous squad would
 // accumulate error, especially in the first few waves.
 const endlessSquad=wave=>Math.min(Number.MAX_SAFE_INTEGER-6,Math.round(6*1.1**(wave-1)));
@@ -478,13 +479,9 @@ class Battle {
     u.hp=0;
     if(u.boss){
       u.dead=true;this.stats.mechsDestroyed++;this.score+=500;
-      // The entire final rank stays in one merc-only pack. Put it first
-      // for loot assignment, including when another drop shares the tile.
-      // Copy every absorbed stack. The fresh pair is rolled separately,
-      // and the mech's weapon timers and built-in cannons stay on the wreck.
-      const inherited={gear:u.gear,weapons:{...u.weapons},abilities:{...u.abilities}};
-      this.packs.unshift(this.rollPack({...pos(u),mechPack:true,inherited,rank:u.star,life:44,ready:this.time+1.5}));
-      this.event('wreck',u,{rank:u.star});return;
+      const drops=this.mechDrops(u);
+      this.packs.unshift(...drops);
+      this.event('wreck',u,{rank:u.star,n:drops.length});return;
     }
     u.incubate=5;u.moving=false;u.exposed=false;u.firing=0;u.order='turning';u.loot=null;this.bitten++;
     this.packs.push(this.rollPack({...pos(u),rank:Math.max(1,Math.ceil((1+u.star)/2)),ready:this.time+1.5,life:44}));
@@ -1197,6 +1194,56 @@ class Battle {
     }
   }
   mechPoint(){return {x:this.f.W/2,y:this.f.H/2}}
+  salvageSites(u,count){
+    const f=this.f,wreck=f.cell(u),route=f.field(wreck);
+    // Use the navigation mesh, including doors a merc can open. The floor
+    // list excludes exits, crates, walls and the doors themselves.
+    const floor=f.floor.filter(p=>f.cell(p)!==wreck&&route[f.cell(p)]<9999&&f.clear(p.x,p.y));
+    if(!floor.length)return [pos(u)];
+    const nearby=[...this.packs,...this.pools].filter(p=>!p.used&&p.life>0);
+    const choices=floor.map(p=>{
+      const overlap=nearby.some(q=>dist(p,q)<CELL)||f.exits.some(q=>dist(p,q)<CELL*1.5);
+      const danger=this.gas.some(g=>dist(g,p)<=g.radius&&f.visible(g,p));
+      const busy=this.units.some(q=>!q.dead&&dist(q,p)<CELL);
+      return {p,gap:dist(p,u),penalty:(overlap?f.W+f.H:0)+(danger?3*CELL:0)+(busy?CELL:0)};
+    });
+    // Randomise well-spaced choices independently of shots and gear rolls.
+    const roll=rng(this.seed^Math.imul(u.id,0x9e3779b1)^this.wave);
+    // Beyond this gap all safe locations are equally good, so each
+    // destruction doesn't funnel the equipment into the same four corners.
+    const spacing=Math.max(5*CELL,.45*Math.min(f.W,f.H));
+    const sites=[];
+    while(sites.length<count&&choices.length){
+      let best=0,high=-Infinity;
+      for(let i=0;i<choices.length;i++){
+        const c=choices[i];
+        const score=Math.min(spacing,c.gap)*(.65+.35*roll())-c.penalty;
+        if(score>high){high=score;best=i}
+      }
+      const {p}=choices.splice(best,1)[0];
+      sites.push(p);
+      for(const c of choices)c.gap=Math.min(c.gap,dist(p,c.p));
+    }
+    return sites;
+  }
+  mechDrops(u){
+    const sites=this.endless?this.salvageSites(u,clamp(u.star,1,MECH_DROPS)):[pos(u)];
+    const n=sites.length,base=Math.floor(u.star/n),extra=u.star%n;
+    const drops=sites.map((p,i)=>this.rollPack({
+      ...pos(p),mechPack:true,rank:base+Number(i<extra),life:44,ready:this.time+SALVAGE_DELAY,
+      launch:n>1?{...pos(u),time:this.time,duration:.85+i*.08}:null,
+      inherited:{gear:0,weapons:{},abilities:{}}
+    }));
+    // Keep each original pair together, including duplicate stacks. Award
+    // stars just once via the split above, never via the original pack.
+    u.cargo.forEach(({weapon,ability},i)=>{
+      const kit=drops[i%n].inherited;
+      kit.gear++;
+      kit.weapons[weapon]=(kit.weapons[weapon]||0)+1;
+      kit.abilities[ability]=(kit.abilities[ability]||0)+1;
+    });
+    return drops;
+  }
   spawnMech(){
     const centre=this.mechPoint();
     // Resolve the pickup once, even for equipment that has just dropped and
@@ -1215,6 +1262,7 @@ class Battle {
     const star=this.wave+rank,scale=strength(star);
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
+    u.cargo=packs.map(({weapon,ability})=>({weapon,ability}));
     for(const p of packs)addItem(u,p);
     this.stats.mechs++;this.stats.packsConsumed+=packs.length;
     this.event('mech',u,{n:packs.length,packs,rank});

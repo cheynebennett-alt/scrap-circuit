@@ -92,14 +92,22 @@ for(const weapon of weapons)for(const ability of powers){
   assert.equal(b.stats.packShots,6);assert.equal(b.stats.packCasts,6);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,2);
 
-  // The mech just spent its equipment cooldowns. All twelve inherited
-  // items should nevertheless work at once for a new collector.
+  // Gathering all five drops restores each of the twelve inherited items.
+  // The old mech's spent cooldowns must not carry over.
   b.hurtMerc(boss,boss.max*101);
-  const m=b.spawn(centre,0),p=b.packs[0];b.refresh();
-  b.time=p.ready;b.collectPack(m);
-  assert.equal(m.star,11);assert.equal(m.gear,7);
-  for(const w of weapons)assert.equal(m.weapons[w],w===p.weapon?2:1);
-  for(const a of powers)assert.equal(m.abilities[a],a===p.ability?2:1);
+  const m=b.spawn(centre,0);b.refresh();
+  assert.equal(b.packs.length,5);
+  const expectedWeapons={...boss.weapons},expectedAbilities={...boss.abilities};
+  for(const p of b.packs){
+    assert.ok(p.mechPack);b.time=p.ready;
+    m.x=p.x;m.y=p.y;b.collectPack(m);
+    assert.ok(p.used);
+    expectedWeapons[p.weapon]++;expectedAbilities[p.ability]++;
+  }
+  assert.equal(m.star,11);assert.equal(m.gear,11);
+  assert.deepEqual(m.weapons,expectedWeapons);
+  assert.deepEqual(m.abilities,expectedAbilities);
+  Object.assign(m,centre);
   b.events=[];m.hp-=100;useGear(b,m);
   assert.equal(b.stats.packShots,12);assert.equal(b.stats.packCasts,12);
   assert.equal(b.events.filter(e=>e.key==='heavy'&&e.boss).length,0);

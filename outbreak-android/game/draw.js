@@ -634,9 +634,18 @@ class View{
       }
       disk(p,6,'#d6f65f','#48642e');disk(p,2,'#ffffff');
     }
-    const salvage=[];
+    const salvage=[],airborne=[];
     for(const p of b.packs)if(!p.used){
-      if(p.mechPack){salvage.push(p);continue}
+      if(p.mechPack){
+        const launch=p.launch;
+        if(!reduce&&launch&&b.time<launch.time+launch.duration){
+          airborne.push(p);
+          const k=clamp((b.time-launch.time)/launch.duration,0,1);
+          disk(p,23+9*(1-k),'#fcbc2619','#ffd264aa',2);
+          disk({x:launch.x+(p.x-launch.x)*k,y:launch.y+(p.y-launch.y)*k},13,'#0609048f');
+        }else salvage.push(p);
+        continue;
+      }
       const ready=p.ready==null||p.ready<=b.time;
       const y=p.y+(ready?Math.sin(t*3+p.x*.025)*2:0);
       if(ready)glow(p,27,packWeapons[p.weapon]?.color||GOLD);
@@ -754,11 +763,18 @@ class View{
       visible.sort((a,c)=>c.scale-a.scale);
       for(const u of visible)if(u.scale>2)drawActor(g,u,t,true,true);
     }
-    // Leave mech loot visible through the brief wreck burst. The normal
-    // weapon glyph and ability stripe still identify the contents.
+    // A gold rim separates mech loot from ordinary gear. The original
+    // weapon glyph and ability stripe still identify the fresh pair.
     for(const p of salvage){
       const ready=p.ready==null||p.ready<=b.time;
       if(ready)glow(p,49+3*Math.sin(t*4),'#ffbf26');
+      else if(!reduce&&p.launch){
+        const age=b.time-p.launch.time-p.launch.duration;
+        if(age>=0&&age<.3){
+          g.save();g.globalAlpha=1-age/.3;
+          disk(p,25+age*84,null,'#ffdf77',4);g.restore();
+        }
+      }
       g.save();g.translate(p.x,p.y);
       g.fillStyle='#201706';g.fill(salvageCase);
       stroke(salvageCase,'#0d1214',8);stroke(salvageCase,ready?'#ffe16d':'#e6a733',4);
@@ -1019,7 +1035,21 @@ class View{
       occupied.push({x:u.x,y,h:u.boss?10:8,w});
       drawActor.rank(g,u,y);
     }
-    // Keep the full inherited star count separate from the fighter badges.
+    // Project short ballistic arcs above the fighters. Positions used
+    // for pathfinding and collection never move during the animation.
+    for(const p of airborne){
+      const o=p.launch,k=clamp((b.time-o.time)/o.duration,0,1);
+      const dx=p.x-o.x,dy=p.y-o.y,h=Math.min(100*o.duration**2,Math.min(p.y,o.y)-26);
+      const y=q=>o.y+dy*q-4*h*q*(1-q),x=o.x+dx*k;
+      for(let i=1;i<=4;i++){
+        const a=Math.max(0,k-.032*i),c=Math.max(0,k-.032*(i-1));
+        line(o.x+dx*a,y(a),o.x+dx*c,y(c),['','#fff6b7','#ffcf54db','#fc8e2799','#f983212f'][i],10-2*i);
+      }
+      g.save();g.translate(x,y(k));g.rotate((dx<0?-1:1)*TAU*k);
+      g.fillStyle='#201706';g.fill(salvageCase);stroke(salvageCase,'#ffe16d',4);
+      drawActor.pack(g,p,0,1);g.restore();
+    }
+    // Show each share's exact star count separately from the fighter badges.
     for(const p of salvage){
       const value=String(p.rank),h=14;
       g.save();g.font='bold 20px sans-serif';

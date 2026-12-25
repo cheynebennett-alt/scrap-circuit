@@ -71,10 +71,12 @@ for(const wide of [false,true]){
   b.hurtMerc(mech,1e7);b.hurtMerc(mech,1e7);b.turn(mech);
   assert.equal(mech.dead,true);assert.equal(mech.incubate,0);assert.equal(mech.team,'merc');
   assert.equal(b.stats.mechsDestroyed,1);assert.equal(b.pools.length,0);
-  assert.equal(b.packs.length,2,'One existing drop plus exactly one new mech pack');
+  assert.equal(b.packs.length,6,'Existing drop survives alongside five mech packs');
   const salvage=b.packs.filter(p=>p.mechPack);
-  assert.equal(salvage.length,1);assert.equal(salvage[0].rank,11);
-  assert.ok(salvage[0].weapon&&salvage[0].ability);
+  assert.deepEqual(salvage.map(p=>p.rank),[3,2,2,2,2]);
+  assert.ok(salvage.every(p=>p.weapon&&p.ability));
+  assert.equal(salvage.reduce((sum,p)=>sum+p.inherited.gear,0),2);
+  assert.equal(b.packs.find(p=>!p.mechPack).rank,1);
   assert.equal(b.events.filter(e=>e.key==='wreck').length,1);
 }
 {
