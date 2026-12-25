@@ -193,7 +193,8 @@ const mechBrief='Every fifth Lockdown wave brings a Siege Mech to the centre at 
 const gearBrief='Merc packs grant 1★ only. Gold packs from a destroyed mech give a merc 1★, a weapon, an ability and an ammo upgrade. Mercs lose all gear when they turn.';
 const ammoBrief='Gold pack ammo adds Penetration or Ricochet. Penetration hits a zombie behind the target. Ricochet bounces to another zombie. The two effects can combine.';
 const masteryBrief='Mercs unlock masteries at 4★ and 8★. Zombies unlock them at 3★ and 7★. Masteries trigger automatically with an enemy in sight and an ally or second enemy nearby.';
-const mercBrief='Each merc rolls a personal upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling after that. They can gain a class skill, Ricochet, Penetration or Multishot. Repeats stack.';
+const abilityRanks='Rank 1 unlocks a power. Each repeat adds 10% of its original strength and size, including any effective radius or range. Rank 2 gives 110%, rank 3 gives 120%. Star bonuses apply separately.';
+const mercBrief='Each merc rolls a personal upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling after that. They can gain a class skill, Ricochet, Penetration or Multishot. '+abilityRanks;
 const golemBrief='Tap Blood Golem, then choose open floor. Each zombie within 145 units in sight heals by the HP the golem actually loses. It takes the highest living zombie’s level and keeps it. Only one golem can be active. It drops no essence and awards no stars.';
 const witherBrief='Tap Wither, then a merc. The virus deals 100% of the target’s maximum HP over five seconds. If its host falls while infected, it jumps to the nearest eligible merc. Each jump deals 20% less than the previous one, starting at 80%, then 64%.';
 const mechGuide=()=>'<article class="mechGuide">'+portraitCanvas+'<small>Lockdown · Boss</small><strong>Siege Mech</strong><p>'+mechBrief+'</p></article>';
@@ -266,7 +267,7 @@ function guide(part='basics'){
     ['Stop the call',radioBrief],
     ['Shared evolution','Choose one of three abilities at 1★, 2★, 4★, 8★, 16★ and every doubling after that. Each zombie unlocks the same choices when it reaches those stars. Tap Horde to see your next milestone.'],
     ['Three schools','Blood grows crimson fangs and restores health. Unholy adds green sacs and toxin attacks. Frost grows blue blades for speed and damage. Mix schools to combine their features.'],
-    ['Upgrade previews','Each choice shows the leading zombie’s current and upgraded stats. Other zombies use their own class and level. Unlimited upgrades give smaller gains after rank four.'],
+    ['Upgrade previews','Each choice shows the leading zombie’s current and upgraded stats. Other zombies use their own class and level. '+abilityRanks],
     ['Veteran armour','After 100★, extra passive zombie defences have less effect as base armour approaches 99%. Shields absorb damage after armour.'],
     ['Crossfire','From 9★, mercs within 96 units of a visible teammate gain up to 6% more primary damage and focus on zombies at 40% HP or less. Split them up or break their line of sight.'],
     ['Crowd control','Unshielded units block each other on foot. Flank a crowded door or send Leapers over the front line. Mechs need more room. Large veterans keep the same footprint as recruits.'],
@@ -283,7 +284,7 @@ function guide(part='basics'){
     html+=classOrder.map(classCard).join('')+items([['Witch summons',thrallBrief],['Necrotic pools',necroticBrief]]);
   }else if(part==='mutations'){
     html+='<p>Earn 1★ per kill or essence puddle. Combat pauses at 1★, 2★, 4★, 8★, 16★ and every doubling after that. Choose one ability for the whole run at each milestone. Other zombies inherit it at that star, even when they turn at a higher level.</p>'+
-      '<p>The portraits preview how each choice changes your zombie. Mix schools or keep strengthening one. Repeated picks stack. Uncapped upgrades grow more slowly after rank four. Each converted form starts with one trait and one gene. The two class genes alternate every two stars.</p><p>'+masteryBrief+'</p>';
+      '<p>The portraits preview how each choice changes your zombie. Mix schools or keep strengthening one. '+abilityRanks+' Each converted form starts with one trait and one gene. The two class genes alternate every two stars.</p><p>'+masteryBrief+'</p>';
     html+=schoolGuide(false);
     html+='<div class="catalogTitle">Class traits</div>'+classOrder.map(kind=>classGuide(kind,false)).join('');
     html+=items([['Witch summons',thrallBrief],['Necrotic pools',necroticBrief]]);
@@ -302,7 +303,7 @@ function guide(part='basics'){
     html+='<p>Turn seven mercs to choose one of three horde bonuses for the rest of the run. The bonus applies immediately to every zombie and costs no milestone. Tap Horde to see the active bonus.</p>';
     html+=schoolGuide(true);
   }
-  panel('guide','Outbreak Protocol / v127','Field guide',html+button('close','Understood','attack'));
+  panel('guide','Outbreak Protocol / v128','Field guide',html+button('close','Understood','attack'));
   portraits([{boss:true,team:'merc',kind:'heavy',max:1}],'.mechGuide canvas');
   if(part==='classes'){
     const pairs=classOrder.flatMap(kind=>['merc','zombie'].map(team=>({team,kind,max:1})));
@@ -317,7 +318,7 @@ function options(){
   const rows=opts.map(([k,label])=>'<div class="row"><span><strong>'+label+'</strong></span>'+
     '<button class="secondary '+(data[k]?'lime':'')+'" data-a="toggle-'+k+'" aria-pressed="'+data[k]+'" aria-label="'+label+'">'+(data[k]?'On':'Off')+'</button></div>').join('');
   const sizeHint=data.trueSize?'Fighters grow with every star. Large veterans may cover nearby units.':'Map figures grow up to 2×. Switch on to see a 200★ fighter at 21× size.';
-  panel('settings','Outbreak Protocol / v127','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
+  panel('settings','Outbreak Protocol / v128','Settings',rows+'<p>'+sizeHint+' Combat stays the same.</p><p>'+(persistent?'Progress is saved on this device.':'Storage is unavailable. Progress is temporary.')+'</p>'+button('privacy','Privacy & credits')+button('close','Done','attack'));
 }
 function privacy(){
   panel('privacy','Outbreak Protocol','Privacy policy','<p>Outbreak Protocol saves your settings, upgrades and mission records locally until you clear app storage or uninstall. The game has no network access. It collects and shares no personal data. There are no accounts, ads, trackers or analytics.</p><p>For privacy questions, use the developer contact on the game’s Google Play listing when available.</p><strong>Credits</strong><p>Original game and art developed for Cheyne Bennett with AI assistance. Oswald, Barlow Condensed and DM Mono are included under the SIL Open Font License.</p><details><summary>Font licences</summary>'+$('ofl').innerHTML+'</details>'+button('settings','Back to settings'));
@@ -368,12 +369,33 @@ function signaturePanel(kind,team,u){
 }
 const packNumber=n=>String(Math.round(n*100)/100);
 const stackLabel=(name,count)=>name+(count&&count!==1?' ×'+packNumber(count):'');
+function mercRankText(u,k){
+  const amp=rankAmp(u.skills[k]),n=statNumber,p=showPercent,m=shotMods(u);
+  const up='Rank '+u.skills[k]+' · '+p(amp)+' · ';
+  switch(k){
+    case 'ricochet':return up+p(ammoPower(k,m.ricochet)*amp)+' of the shot bounces up to '+n(m.ricRange)+' units.';
+    case 'penetration':return up+p(ammoPower(k,m.penetration)*amp)+' damage up to '+n(m.penRange)+' units behind the target.';
+    case 'multishot':return up+p(.4*amp)+' damage to a second target within '+n(mercRange(u)*amp)+' units.';
+    case 'pierce':return up+p(.55*amp)+' damage up to '+n(m.pierceRange)+' units past the first hit.';
+    case 'shield':return up+'Blocks '+p(armour(u.star,.5*amp))+' of a bite, subject to the 99% armour cap. Recharges in '+n(interval(u,6/amp))+'s.';
+    case 'dash':return up+'Dash up to '+n(dashReach(u))+' units every '+n(interval(u,6/amp))+'s. Ice prevents dashing.';
+    case 'focus':return up+'Adds '+p(.23/3*amp)+' damage beyond 144 units. Maximum range '+n(mercRange(u))+'.';
+    case 'fuse':case 'shrapnel':{
+      const g=grenadeStats(u);
+      return up+'Grenade hits for '+n(g.damage)+' at the centre with a radius of '+n(g.radius)+'.';
+    }
+    case 'medic':case 'stimulant':
+      return up+'First aid reaches '+n(aidReach(u))+' units. Group heal restores '+n(ranked(u,18+(u.skills.medic?4:0))*medicStrength(u))+' HP within '+n(triageRadius(u))+' units.';
+    case 'command':return up+'Faster pack retrieval. '+(u.star<3?'Extra troops unlock at 3★.':n(backupPower(u))+' extra troops per call on average. Fractions carry over.');
+    default:return up+specialties[k][2];
+  }
+}
 function abilityDetail(u,k,entry){
   const [name,color,desc]=entry;
   const gene=u.genes?.[k];
   const stack=gene||u.traits?.[k]||u.skills?.[k],timer=activeTimers[k],cd=u[timer];
   const state=gene?'Class gene':timer?readyState(u,cd):'Passive';
-  return '<div class="perk" style="--ink:'+color+'">'+icon(gene?'dna':k)+'<b>'+stackLabel(name,stack)+'</b><small>'+state+'</small><p>'+desc+'</p></div>';
+  return '<div class="perk" style="--ink:'+color+'">'+icon(gene?'dna':k)+'<b>'+stackLabel(name,stack)+'</b><small>'+state+'</small><p>'+(u.team==='merc'&&u.skills[k]?mercRankText(u,k):desc)+'</p></div>';
 }
 // Percentage boosts can leave a tiny fraction above a whole HP value.
 const displayHP=n=>n>0?Math.max(1,Math.ceil(n-1e-8)):0;
@@ -414,7 +436,7 @@ function rankDetails(u){
     (crossfire?'<span>Crossfire · +'+showPercent(crossfire)+' damage</span>':'')+
     (!merc&&u.boneHP>0?'<span>'+displayHP(u.boneHP)+' shield HP</span>':'')+
     (!merc&&u.biteRange?'<span>'+Math.round(u.biteRange)+' bite reach</span>':'')+
-    '</div></div><p class="baseNote">Damage shown before combat modifiers. Ability descriptions use base values.</p>';
+    '</div></div><p class="baseNote">Damage shown before combat modifiers. Ranked abilities show their current effects.</p>';
 }
 function unitRow(u,name,tags,info){
   const armour=armourReadout(u);
@@ -660,11 +682,12 @@ function inspect(){
       return tag(schoolGlyph[key],school.name+' ×'+n,school.color);
     }).join('');
     const boost=b.frenzy>0?1.6:1;
-    const pace=u.golem?'Heals nearby zombies when hit':statNumber(zombieSpeed(u.kind)*(1+.12*evo(u,'speed'))*boost)+' speed · '+statNumber(strength(u.star)*(1+.12*stacks(u,'fury'))*boost/biteInterval(u))+' bites/s';
+    const pace=u.golem?'Heals nearby zombies when hit':statNumber(travelSpeed(u)*boost)+' speed · '+statNumber(strength(u.star)*(1+.12*stacks(u,'fury'))*boost/biteInterval(u))+' bites/s';
     const info=(schools?'<div class="traitList schoolTotals">'+schools+'</div>':'')+classPower(u,role)+'<p class="record">'+killLabel(u)+' · '+pace+'</p>'+
       picks.map(k=>{
         const [name,glyph,,desc]=evolutionCards[k],ink=evolutionInk(k);
-        return intel(glyph,stackLabel(name,evo(u,k)),ink,k==='cloud'?cloudText(u):desc);
+        const rank=evo(u,k),effect=k==='specialist'?desc:upgradeValues(k,u,rank).map(([label,value])=>label+' '+value).join(' · ');
+        return intel(glyph,name+' · R'+rank,ink,'<b>'+showPercent(rankAmp(rank))+'</b> · '+effect);
       }).join('')+
       genes.map(k=>abilityDetail(u,k,classGenes[k])).join('')+
       types.map(k=>abilityDetail(u,k,traits[k])).join('');
@@ -690,34 +713,35 @@ function cloudText(u){
 function upgradeValues(id,u,n){
   const v=n+1,number=x=>String(statNumber(x)),percent=x=>number(x)+'%',seconds=x=>number(x)+'s';
   const pair=(label,fn)=>[label,fn(n),fn(v)];
-  const bonus=(label,each)=>pair(label,k=>percent(k*each));
+  const bonus=(label,each)=>pair(label,k=>percent(rankWeight(k)*each));
+  const reach=base=>pair('Radius',k=>number(base*rankWeight(k)));
   const power=k=>strength(u.star)*k;
   const cloud=k=>deathCloudStats({...u,evolutions:{...u.evolutions,cloud:k}})||{radius:0,damage:0,life:0};
   switch(id){
     case 'leeching':return [bonus('Life steal',10)];
-    case 'speed':return [bonus('Speed bonus',12),pair('Base speed',k=>number(zombieSpeed(u.kind)*(1+.12*k))+'/s')];
+    case 'speed':return [bonus('Speed bonus',12),pair('Base speed',k=>number(zombieSpeed(u.kind)*(1+.12*rankWeight(k)))+'/s')];
     case 'cloud':return [pair('Per tick',k=>number(cloud(k).damage)),pair('Radius',k=>number(cloud(k).radius)),pair('Duration',k=>seconds(cloud(k).life))];
     case 'fangs':return [pair('Bite damage',k=>number(power(bitePower[u.kind])*(1+.15*rankWeight(k))))];
     case 'fury':return [pair('Rate bonus',k=>percent(12*rankWeight(k))),pair('Base bites/s',k=>number(power(1+.12*rankWeight(k))/biteInterval(u)))];
-    case 'hide':return [pair('Hide bonus',k=>percent(100*(1-.92**k))),
+    case 'hide':return [pair('Hide bonus',k=>percent(8*rankWeight(k))),
       pair('Armour',k=>percent(100*mitigation({...u,evolutions:{...u.evolutions,hide:k}})))];
     case 'mend':return [bonus('HP per sec',1.5)];
-    case 'talons':return [pair('Bite reach',k=>number(u.biteRange+8*(k-n)))];
+    case 'talons':return [pair('Bite reach',k=>number(u.biteRange+8*(rankWeight(k)-rankWeight(n))))];
     case 'hunger':return [bonus('HP per kill',10)];
     case 'vitality':return [pair('HP bonus',k=>percent(15*rankWeight(k))),pair('Max HP',k=>displayHP(u.max*(1+.15*rankWeight(k))/(1+.15*rankWeight(n))))];
-    case 'spines':return [pair('Bonus return',k=>number(power(4*k)))];
-    case 'burst':return [pair('Blast bonus',k=>number(power(16*rankWeight(k))))];
+    case 'spines':return [pair('Bonus return',k=>number(power(4*rankWeight(k)))),reach(area(u,76))];
+    case 'burst':return [pair('Blast bonus',k=>number(power(16*rankWeight(k)))),reach(area(u,76))];
     case 'specialist':return [[u.summoned?'Allied traits':'Class traits','1','2']];
-    case 'venom':return [pair('Damage/s',k=>number(power(3*k)))];
-    case 'bone':return [bonus('Shield cap',6),pair('Shield HP',k=>displayHP((u.boneHP||0)+.06*u.max*(k-n)))];
-    case 'magnet':return [pair('Pickup range',k=>30+24*k)];
-    case 'dread':return [pair('Shot delay',k=>seconds(.35*k))];
-    case 'gift':return [bonus('Ally HP',10)];
-    case 'link':return [bonus('HP shared',18)];
-    case 'pack':return [bonus('Bite bonus',12)];
+    case 'venom':return [pair('Damage/s',k=>number(power(3*rankWeight(k))))];
+    case 'bone':return [bonus('Shield cap',6),pair('Shield HP',k=>displayHP((u.boneHP||0)+.06*u.max*(rankWeight(k)-rankWeight(n))))];
+    case 'magnet':return [pair('Pickup range',k=>number(pullRadius(k)))];
+    case 'dread':return [pair('Shot delay',k=>seconds(.35*rankWeight(k))),reach(132)];
+    case 'gift':return [bonus('Ally HP',10),reach(132)];
+    case 'link':return [bonus('HP shared',18),reach(144)];
+    case 'pack':return [bonus('Bite bonus',12),reach(104)];
     case 'molt':return [pair('Cooldown',k=>k?seconds(moltTime(k)):'Off')];
-    case 'echo':return [pair('Area damage',k=>number(power(8*k)))];
-    case 'frostbite':return [pair('Slow per hit',k=>seconds(.4*k))];
+    case 'echo':return [pair('Area damage',k=>number(power(8*rankWeight(k)))),reach(84)];
+    case 'frostbite':return [pair('Slow per hit',k=>seconds(.4*rankWeight(k)))];
     case 'mist':return [['Target range','62','90']];
     case 'leech':return [['Team drain','0%','10%']];
     case 'rush':return [['Rate bonus','0%','27%']];
@@ -746,7 +770,8 @@ function showEvolution(){
       [,,name,desc]=groupEffects.find(row=>row[0]===id);
     }else{
       [name,,,desc]=evolutionCards[id];
-      if(id==='cloud')desc=deathCloudStats(u)?'Boost gas released on death.':'Release gas on death.';
+      if(rank)desc='Next rank · '+showPercent(rankAmp(rank+1))+' of base power.';
+      if(!rank&&id==='cloud')desc=deathCloudStats(u)?'Boost gas released on death.':'Release gas on death.';
       if(id==='hide'&&mitigation(u)>=MAX_ARMOUR)desc='This zombie is capped. Helps allies below 99%.';
       if(id==='specialist')desc=u.summoned?'Unlock a second trait for each zombie class.':'Unlock a second trait. '+formName(u)+' gains '+traits[roles[u.kind].mutations[1]][0]+'.';
     }
@@ -832,7 +857,7 @@ function launch(i){
   b.trueSize=data.trueSize;
   $('home').hidden=true;$('game').hidden=false;
   $('fight').hidden=true;$('plan').hidden=false;
-  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V127';
+  $('mapName').textContent=(i===6?'∞ LOCKDOWN':'S'+pad(i+1)+' / '+b.info[1])+'  ·  V128';
   $('bossMeter').hidden=true;$('arena').classList.remove('mechLive');
   $('toast').classList.remove('on');toastUntil=0;
   $('commands').innerHTML=[['mode','hunt','Hunt'],['golem','golem','Blood Golem'],['frenzy','surge','Frenzy'],['wither','venom','Wither']].map(([key,i,name])=>'<button class="move" id="cmd-'+key+'" data-a="'+key+'"><span class="fill"></span>'+icon(i)+'<span class="label">'+name+'</span><span class="sec"></span></button>').join('');

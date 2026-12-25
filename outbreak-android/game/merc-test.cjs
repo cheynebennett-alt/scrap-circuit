@@ -70,7 +70,7 @@ for(const kind of playableKinds){
  b.merc(m);assert.equal(ally.hp,31);
  ally.hp=ally.max;m.medicCD=0;b.merc(m);assert.equal(m.hp,38);
 }
-for(const [rank,extra] of [[2,0],[3,2],[4,3],[10000,6]]){
+for(const [rank,extra] of [[2,0],[3,2],[4,3],[10000,13]]){
  const b=new Battle(0,false,{},12,true);
  const caller=b.mercs.find(u=>u.kind===medic&&!u.star);b.specRoll=()=>.41;b.promote(caller,rank);
  assert.equal(mercBackup(caller),extra);

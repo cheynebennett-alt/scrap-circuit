@@ -155,9 +155,9 @@ const second=Math.round(1/STEP);
   // Vitality, preserves this rather than granting free shield refreshes.
   const {b,z}=offer('bone');
   b.hit(z,.03*z.max/(1-mitigation(z)),null);
-  stack(b,z,'bone',()=>near(z.boneHP,.06*z.max*(z.evolutions.bone-.5)));
+  stack(b,z,'bone',()=>near(z.boneHP,.06*z.max*(.5+.1*(z.evolutions.bone-1))));
   assert.equal(z.evolutions.bone,4);
-  const recruit=turn(b,120,z.star);near(recruit.boneHP,.24*recruit.max);
+  const recruit=turn(b,120,z.star);near(recruit.boneHP,.078*recruit.max);
 }
 {
   // Taking damage restarts the quiet period, even with rapid healing.
@@ -226,7 +226,7 @@ const second=Math.round(1/STEP);
   steps(b,1);near(z.slow,0);
   // A new rank changes the recharge time without losing progress.
   steps(b,3*second);near(z.moltCD,9);
-  stack(b,z,'molt',()=>near(z.moltCD,.75*(15-3*z.evolutions.molt)));
+  stack(b,z,'molt',()=>near(z.moltCD,.75*12/(1+.1*(z.evolutions.molt-1))));
   assert.equal(z.evolutions.molt,4);
 }
 {

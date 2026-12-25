@@ -123,3 +123,4 @@ require('./incendiary-test.cjs');
 
 require('./choice-test.cjs');
 require('./powers-test.cjs');
+require('./rank-test.cjs');

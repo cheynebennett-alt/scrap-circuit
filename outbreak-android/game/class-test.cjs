@@ -97,7 +97,7 @@ for(const wide of [false,true])for(let stage=0;stage<7;stage++)for(const seed of
   b.time=b.next;b.reinforcements();
   const {entries,amount,caller,arrival,bonus}=b.call;
   assert.equal(caller,officer);
-  assert.equal(amount,6+bonus);assert.equal(bonus,5);
+  assert.equal(amount,6+bonus);assert.equal(bonus,6); // Five recruits at 120% for rank 3.
   assert.equal(entries.length,4);
   const counts=entries.map(e=>e.amount);
   assert.equal(counts.reduce((a,c)=>a+c,0),amount);

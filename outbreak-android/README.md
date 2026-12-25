@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug127` | 0.127-debug · 127 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.127 · 127 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug128` | 0.128-debug · 128 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.128 · 128 | Unsigned unless a private upload key is supplied |
 
-The v127 preview has its own package and saves so v96 through v126 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v128 preview has its own package and saves so v96 through v127 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Classes and movement
 
@@ -45,9 +45,17 @@ The preview shows the next change to the leader’s appearance. Every form keeps
 
 Every card compares the current and upgraded values for the leading zombie at its actual star level. Other zombies use their own class and stars. Death cloud shows damage per tick, radius and duration. Iron hide shows its bonus and the resulting armour, including the 99% cap. An older, lower-level choice can still help new recruits even if the leader has reached the cap.
 
-There are 23 powers across the three schools. Toxic bite refreshes a three-second poison. Bone shield adds a fresh layer of protection per rank. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. Blood link heals one wounded ally for 18% per rank of the fraction of health lost to a bite, capped at the same percentage of damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
+There are 23 powers across the three schools. Toxic bite refreshes a three-second poison. Bone shield grants the difference in shield HP on a repeat, so spent HP stays spent. Essence pull collects visible puddles at a distance. Dread shriek delays nearby guns once at half health. Last gift heals nearby allies on death. At rank 1, Blood link heals one wounded ally for 18% of the fraction of health lost to a bite, capped at 18% of the damage dealt. Pack tactics boosts bites near another zombie. Shed skin removes burning and snares. Grave echo hits other mercs on every fourth bite.
 
-Most abilities have four ranks. Unlimited upgrades grant smaller gains after the fourth pick. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
+## Ability ranks
+
+A first pick or roll unlocks an ability at 100%. Repeating the same ability adds 10% of its original strength and size. Rank 2 gives 110%, rank 3 gives 120% and rank 4 gives 130%. Star growth applies separately. Single unlocks, rank limits, the 99% armour cap and cover still apply. Passives scale their own bonus. Skills with an area, reach or shot width scale those dimensions as well. The upgrade screen compares current and next values. Inspect a fighter to see its current abilities.
+
+At equal stars, rank 2 Leeching fangs drains 11% of HP taken. Rank 2 Grave echo deals 8.8 base damage across a radius of 92.4. Rank 2 Ricochet bounces for 44% of the shot over 110% of its original reach before any Mech gear. Repeats that modify the same grenade or heal add their improvements together. A Squad leader saves fractional reinforcement credit across completed calls.
+
+The arenas have animated turbines, service lights and vents. Class gear moves during attacks and travel. Shot trails, shield effects and milestone flashes identify combat powers. Reduced motion limits decorative movement.
+
+Most abilities have four ranks. Passive regeneration restarts after 1.5 seconds without HP damage. Direct healing from kills or bites still works during combat.
 
 Open Horde → Shared upgrades to review each locked milestone. The menu shows the current star and the remaining choices. Back and rotation leave the cards open. Combat and shield timers remain frozen until all choices are made.
 
@@ -65,7 +73,7 @@ Each Merc automatically rolls one upgrade at 1★, 2★, 4★, 8★, 16★ and e
 
 Heavy Gunners and Brutes start at 14% base mitigation. Other fighters start at 5%. Each star adds 10% of the default value up to 99% total mitigation. The opening infection and Wither bypass armour. Damage and attack rate grow with stars, while health accounts for their combined effect. To balance the less frequent upgrades, Merc primary weapons gain up to 6.5% extra damage by 3★.
 
-## Lockdown in v127
+## Lockdown in v128
 
 Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
 

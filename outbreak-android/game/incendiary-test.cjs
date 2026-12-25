@@ -5,7 +5,7 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`Expected ${b}, saw ${a}`);
 function tick(b,n){for(let i=0;i<n;i++)b.hazards()}
 function arena(stars,bandolier=false){
   const b=new Battle(0,false,{},91);
-  const wall='#'.repeat(54),row='#'+'.'.repeat(52)+'#';
+  const wall='#'.repeat(100),row='#'+'.'.repeat(98)+'#';
   b.f=new Field([wall,row,row,row,row,row,wall]);b.units=[];b.started=true;
   b.specRoll=()=>bandolier ? .4 : .2;
   const m=b.spawn({x:90,y:120},0);
@@ -26,9 +26,9 @@ function arena(stars,bandolier=false){
 }
 for(const stars of [0,1,3,6,7,10,50,200])for(const bandolier of [false,true]){
   const {b,m,a,c,g,leaper}=arena(stars,bandolier);
-  const scale=1+stars/10,rolls=stars?1+Math.floor(Math.log2(stars)):0,bonus=rolls/(rolls+2);
-  close(g.radius,(86+(bandolier?20*bonus:0))*scale);
-  close(g.damage,(39+(bandolier?0:24*bonus))*scale);
+  const scale=1+stars/10,rolls=stars?1+Math.floor(Math.log2(stars)):0,bonus=rolls?1/3:0,amp=1+Math.max(0,rolls-1)*.1;
+  close(g.radius,(86+(bandolier?20*bonus:0))*scale*amp);
+  close(g.damage,(39+(bandolier?0:24*bonus))*scale*amp);
   const justOutside=leaper(g.x+g.radius+.1);
   c.x=g.x+g.radius-.1;
   const protectedUnit=leaper(287);protectedUnit.protection=2;
@@ -56,7 +56,7 @@ for(const stars of [0,1,3,6,7,10,50,200])for(const bandolier of [false,true]){
 // hop with the original pulse, dropping to four then two seconds.
 {
   const {b,g,a,c,leaper}=arena(10);
-  c.x=g.x+170;
+  c.x=g.x+220;
   const near=leaper(c.x+99),far=leaper(c.x+198),beyond=leaper(c.x+297);
   tick(b,126);close(c.burn,6);assert.equal(near.burn,0);
   tick(b,15);close(near.burn,4);close(near.burnDamage,6);assert.equal(far.burn,0);
@@ -87,7 +87,7 @@ for(const stars of [0,10,200]){
   assert.equal(b.grenades.length,2);
   const g=b.grenades.find(x=>x.death);
   assert.equal(g.owner,m);assert.equal(g.x,m.x);assert.equal(g.y,m.y);
-  close(g.radius,86*(1+stars/10));close(g.max,1.6);
+  close(g.radius,86*(1+stars/10)*(1+(stars?Math.floor(Math.log2(stars)):0)/10));close(g.max,1.6);
   tick(b,47);close(a.hp,a.max);
   tick(b,1);assert.equal(b.grenades.length,1);assert.ok(!b.grenades[0].death);
   close(a.max-a.hp,g.damage*(1-.55*30/g.radius)*(1-mitigation(a)));
