@@ -57,7 +57,8 @@ function ranks(seed){
   for(const u of b.mercs)checkSkills(u);
   const picks=[];
   for(const kind of Object.keys(roles)){
-    const m=b.mercs.find(u=>u.kind===kind&&!u.star);
+    // A veteran squad can roll every CQC at 1★. Spawn a fresh recruit to test the first roll.
+    const m=b.mercs.find(u=>u.kind===kind&&!u.star)||b.spawn(b.f.floor[0],1,0,kind);
     const old={...m.skills};
     b.promote(m,1);
     checkSkills(m);
@@ -78,27 +79,27 @@ for(let i=1;i<=64;i++){
   for(const key of picks)firstSkills.add(key);
 }
 assert.deepEqual(firstSkills,new Set(playableKinds.flatMap(k=>mercOptions(k))));
-assert.equal(firstSkills.size,22);for(const key of firstSkills)assert.ok(specialties[key]);
+assert.equal(firstSkills.size,new Set(playableKinds.flatMap(k=>mercOptions(k))).size);for(const key of firstSkills)assert.ok(specialties[key]);
 for(const [kind,role] of Object.entries(roles)){
   const b=new Battle();
   const m=b.mercs.find(u=>u.kind===kind&&!u.star),options=mercOptions(kind);
   const one=options[0],two=options[1],last=options.at(-1);
   b.specRoll=()=>0;
   b.promote(m,5);checkSkills(m);
-  assert.deepEqual(m.specs,[one]);
-  assert.equal(m.skills[one],3);
+  assert.deepEqual(m.specs,options.slice(0,3));
+  assert.equal(m.skills[one],1);
   b.specRoll=()=>1.5/options.length;
   for(let star=6;star<=8;star++){
     b.packs.push({x:m.x,y:m.y,rank:10000,ready:0,life:6});
     b.collectPack(m);b.collectPack(m);
     assert.equal(m.star,star);
-    assert.equal(m.skills[two]||0,star===8?1:0);
+    assert.equal(m.skills[two],star===8?2:1);
     assert.equal(m.gear,0);checkSkills(m);
   }
   b.specRoll=()=>.99;b.promote(m,9997);
   checkSkills(m);
-  assert.equal(m.skills[one],3);
-  assert.equal(m.skills[two],1);
+  assert.equal(m.skills[one],1);
+  assert.equal(m.skills[two],2);
   assert.equal(m.skills[last],10,'Catch up all milestones from 16 to 8192');
   b.hurtMerc(m,101*m.hp);
   b.turn(m);
@@ -218,11 +219,12 @@ for(const trait of ['swift','spring']){
   assert.equal(near.hp,healed);
 }
 {
-  const {b,m}=arena([[100,264]],[[230,264],[271,264],[404,264]]);
+  const {b,m}=arena([[100,264]],[[260,264],[301,264],[404,264]]);
   train(m,b,'pierce');b.merc(m);
   const [a,c,d]=b.zeds;
-  assert.ok(a.hp<a.max && c.hp<c.max && d.hp===d.max);
-  assert.equal(b.events.filter(e=>e.key==='sniper').length,2);
+  assert.ok(a.hp<a.max && c.hp===c.max && d.hp===d.max);
+  assert.equal(a.markedBy,m.id);assert.ok(a.markedUntil>b.time);
+  assert.equal(b.events.filter(e=>e.key==='sniper').length,1);
 }
 {
   const {b,m,z}=arena([[155,264]],[[225,264]]);

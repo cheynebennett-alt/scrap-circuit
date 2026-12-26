@@ -70,7 +70,7 @@ for(const kind of playableKinds){
  b.merc(m);assert.equal(ally.hp,31);
  ally.hp=ally.max;m.medicCD=0;b.merc(m);assert.equal(m.hp,38);
 }
-for(const [rank,extra] of [[2,0],[3,2],[4,3],[20,8],[10000,4604]]){
+for(const [rank,extra] of [[2,0],[3,2],[4,2],[20,7],[10000,4204]]){
  const b=new Battle(0,false,{},12,true);
  const caller=b.mercs.find(u=>u.kind===medic&&!u.star);b.specRoll=()=>.41;b.promote(caller,rank);
  assert.equal(mercBackup(caller),extra);
@@ -84,4 +84,4 @@ for(const [rank,extra] of [[2,0],[3,2],[4,3],[20,8],[10000,4604]]){
  b.time=b.next;b.reinforcements();assert.ok(b.call&&!b.call.caller);
  b.time=b.call.arrival;b.reinforcements();assert.equal(b.wave,1);
 }
-console.log('PASS: Four-class weapons, firing ranges, Brute HP, frost trap, death grenade, triage, backup and interruption.');
+console.log('PASS: Five-class weapons, firing ranges, Brute HP, frost trap, death grenade, triage, backup and interruption.');

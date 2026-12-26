@@ -11,7 +11,7 @@ function encounter(n,ammo){
   b.units=[];b.refresh();b.time=10;b.wave=5;
   const wall='#'.repeat(33),row='#'+'.'.repeat(31)+'#';
   b.f=new Field([wall,row,row,row,wall]);
-  b.specRoll=()=>.4; // Scouts take Dash, keeping bonus damage and piercing out of these measurements.
+  b.specRoll=()=>.99; // Isolate gear damage below by suppressing extra combat shots.
   b.combatRoll=()=>.5;
   const centre=b.mechPoint();
   function target(dx,dy){
@@ -38,6 +38,9 @@ function encounter(n,ammo){
   assert.equal(boss.star,bossRank);
   function checkPower(u,copies){
     Object.assign(u,centre);b.refresh();
+    u.skills={dash:1}; // Pure equipment measurement, no milestone damage.
+    // Vigor on boss destruction recalculates both targets' maximum HP.
+    for(const dummy of [front,second]){assert.ok(!dummy.dead);dummy.hp=dummy.max=50000}
     const combined=1+.25*(copies-1);
     const ammoRatio=Math.min(1,(ammo==='penetration'?.5:.4)*combined);
     // One visible zombie outside laser and siphon ranges.

@@ -11,7 +11,7 @@ const legacy=process.argv.includes('--baseline');
 const views=[[360,800],[800,360],[320,568],[892,412]];
 const raw=source.match(/<script>([\s\S]*?)<\/script>/);
 if(!raw||!raw[1].trim().endsWith('})();'))throw Error('Unexpected game script format');
-if(!source.includes(legacy?'V131':'V132'))throw Error('Wrong package version');
+if(!source.includes(legacy?'V131':'V133'))throw Error('Wrong package version');
 function checkGame(width,height,dom,old){
   const verify=(ok,...why)=>{if(!ok)throw Error(why.join(' '))};
   const text=node=>node.textContent.replace(/\s+/g,' ').trim();
@@ -57,6 +57,47 @@ function checkGame(width,height,dom,old){
     const t=text(el).toLowerCase();
     for(const k of kits)for(const name of keys(k))verify(t.includes(name.toLowerCase()),'missing kit item',name,t.slice(0,280));
   };
+  if(!old){
+    reset();
+    const people=playableKinds.map((kind,i)=>b.spawn(b.f.floor[i*3],0,0,kind));
+    for(const [i,u] of people.entries())b.promote(u,16+i);
+    for(const u of people)verify(new Set(u.upgrades.slice(0,3)).size===3,'repeated opening');
+    const host=b.spawn(b.f.floor[36],0,0,'commander');host.hp=0;b.turn(host);host.protection=0;
+    b.refresh();b.commandAuras();render();
+    click('[data-a="mercs"]','mercs');
+    const showList=()=>{
+      if(!dom)return;
+      const el=document.querySelector('.abilitySummary');
+      verify(!!el,'missing ability summary');el.open=true;
+      for(const node of document.querySelectorAll('.holders'))node.open=true;
+      for(const node of document.querySelectorAll('.unitRow'))node.open=true;
+      for(const node of document.querySelectorAll('.skillLine,.abilitySummary'))verify(node.scrollWidth<=node.clientWidth+2,'summary width',node.scrollWidth,node.clientWidth);
+    };
+    showList();checkText();
+    verify($('dialog').innerHTML.includes('Commander')&&$('dialog').innerHTML.includes('Merc upgrades'),'missing Merc skills');
+    for(const u of people)for(const id of u.upgrades)verify($('dialog').innerHTML.includes(specialties[id][0]),'skill not listed',id);
+    dismiss();
+    b.promoteZombie(host,32);
+    let choices=0;
+    showEvolution();
+    while(b.offer){
+      const fixed=b.tick;b.step();verify(fixed===b.tick,'choice not paused');
+      checkText();const id=b.offer.ids[0];
+      click('[data-a="evolve-'+id+'"]','evolve-'+id);choices++;
+    }
+    verify(choices===6&&host.lord==='blood'&&host.ascended,'Blood Lord preview');
+    click('[data-a="inspect"]','inspect');showList();checkText();
+    for(const word of ['Blood Lord','Consumer','Devour','Shared upgrades'])verify($('dialog').innerHTML.includes(word),'missing horde detail',word);
+    dismiss();
+    b.stats.mechsDestroyed=4;b.wave=25;
+    const target=b.spawnMech();target.protection=0;b.refresh();render();
+    b.hurtMerc(target,target.max*1e5);b.refresh();
+    verify(b.offer?.type==='legend'&&b.bossDNA===5,'legend not offered');showEvolution();checkText();
+    const lg=b.offer.ids[2];click('[data-a="evolve-'+lg+'"]','evolve-'+lg);
+    verify(!b.offer&&b.legends[lg],'missing legend');
+    click('[data-a="inspect"]','inspect');verify($('dialog').innerHTML.includes(legendaryInfo[lg][0]),'missing legendary summary');
+    checkText();dismiss();
+  }
   const scenarios=old?[2]:[0,2,5,8];
   for(const count of scenarios){
     reset();b.wave=10;
@@ -149,7 +190,7 @@ function checkGame(width,height,dom,old){
     verify(!/queue|waiting for space/i.test(text($('dialog'))),'obsolete queue');
   }
   checkText();dismiss();
-  return '0/2/5/8 kits, previews and exact payouts. Wave 40 sent '+report.arrived+' and split '+report.stars+' stars from '+report.folded+' omitted Mercs.';
+  return 'Both counters, Commander, Consumer, Blood Lord, legendary choice, 0/2/5/8 kits, previews and exact payouts. Wave 40 sent '+report.arrived+' and split '+report.stars+' stars from '+report.folded+' omitted Mercs.';
 }
 function inject(w,h,browser){
   const test='('+checkGame.toString()+')('+w+','+h+','+browser+','+legacy+')';
@@ -164,7 +205,7 @@ function inject(w,h,browser){
 function browserRun(w,h){
   const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(f=>fs.existsSync(f));
   if(!chrome)throw Error('Google Chrome or Chromium missing');
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'mobile132-'));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'mobile133-'));
   const prelude=`
   function qaReport(message){window.parent.postMessage({report:message},'*')}
   addEventListener('error',e=>qaReport('FAIL '+e.message+' at '+e.lineno));

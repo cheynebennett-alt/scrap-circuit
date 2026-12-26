@@ -46,8 +46,9 @@ function arena(){
 }
 for(const kind of ['medic','scout','heavy','mech']){
   const {b,unit}=arena(),leader=unit(490,'heavy',true);
-  const m=unit(300,kind==='mech'?'heavy':kind);
-  if(kind==='mech'){m.boss=true;m.scale=1}
+  b.wave=5;
+  const m=kind==='mech'?b.spawnMech():unit(300,kind);
+  if(kind==='mech'){Object.assign(m,{x:300,y:216,protection:0});b.refresh()}
   assert.ok(b.ability('golem'));const g=b.zeds.find(u=>u.golem);
   const prey=unit(403,'medic',true);prey.hp=7;
   assert.equal(b.tauntTarget(m)?.id,g.id);

@@ -387,12 +387,18 @@ function second(id,slot=0){
   assert.ok(!b.offer);checkPath(b);
 }
 {
-  const {z,prior}=second('talons');
-  near(z.biteRange,prior.reach+8*strength(z.star));
+  const {b,z,prior}=second('talons');
+  near(z.biteRange,prior.reach);
+  const target=b.spawn({x:230,y:120},1);
+  b.infectBite(z,target);b.infectBite(z,target);assert.ok(!target.frozen);
+  b.infectBite(z,target);near(target.frozen,.5*strength(z.star));
   const hide=second('hide');
   near(1-mitigation(hide.z),(1-hide.prior.armour)*(1-.08*strength(hide.z.star)));
   const m=second('mend');m.b.zombie(m.z);
-  near(m.z.hp-m.prior.hp,m.z.max*.015*strength(m.z.star)*STEP);
+  near(m.z.hp,m.prior.hp);
+  m.b.pools=[{x:m.z.x,y:m.z.y,life:Infinity,ready:1,rank:1}];
+  m.b.zombie(m.z);
+  near(m.z.hp-m.prior.hp,m.z.max*.025*strength(m.z.star)*STEP);
 }
 {
   const {b,z,prior}=second('vitality');
@@ -403,15 +409,17 @@ function second(id,slot=0){
   assert.equal(hungry.z.star,3);near(hungry.z.max-hungry.z.hp,Math.max(0,55-.1*strength(hungry.z.star)*hungry.z.max));
 }
 {
-  function bite(id){
+  function bite(id,finish=false){
     const {b,z,prior}=second(id,'scout');
     if(id==='fury')near(z.cd,prior.cd/(1+.12*strength(z.star)));
     const m=b.spawn({x:218,y:120},0);b.refresh();b.combatRoll=()=>.5;
-    z.cd=0;b.zombie(z);
-    return {heal:z.hp-prior.hp,hurt:m.max-m.hp,cd:z.cd,slow:m.slow};
+    if(finish)m.hp=m.max*.29;
+    const before=m.hp;z.cd=0;b.zombie(z);
+    return {heal:z.hp-prior.hp,hurt:before-m.hp,cd:z.cd,slow:m.slow};
   }
   const base=bite('talons');
-  near(bite('fangs').hurt,base.hurt*(1+.15*strength(2)));
+  near(bite('fangs').hurt,base.hurt);
+  near(bite('fangs',true).hurt,base.hurt*(1+.32*strength(2)));
   near(bite('fury').cd,base.cd/(1+.12*strength(2)));
   near(bite('frostbite').slow,base.slow+.4*strength(2));
   near(bite('leeching').heal,base.hurt*.1*strength(2));
@@ -436,7 +444,7 @@ function second(id,slot=0){
   }
 }
 {
-  assert.deepEqual(playableKinds,['heavy','scout','medic','cqc']);
+  assert.deepEqual(playableKinds,['heavy','scout','medic','cqc','commander']);
   for(const slot of playableKinds){
     const fresh=convert(arena(),0,200,slot),role=roles[fresh.kind];
     assert.equal(fresh.kind,slot);
@@ -468,6 +476,10 @@ function second(id,slot=0){
         assert.ok(z.springCD<basic.z.springCD,'Long jump must improve the default leap');
         break;
       }
+      case 'gullet':{
+        const food=convert(b,0,z.x-28,'scout');
+        b.consume(z);assert.ok(food.consumed&&m.slow>0);break;
+      }
       case 'gorge': b.zombie(z);assert.ok(z.hp>prior.hp);break;
       case 'thorns': b.hit(z,10,m);assert.ok(m.hp<m.max);break;
       case 'regen': z.cd=10;b.zombie(z);assert.ok(z.hp>prior.hp);break;
@@ -477,7 +489,7 @@ function second(id,slot=0){
 }
 {
   // Witch summons share the team's choices and stars without unlocking a
-  // fifth class, a new bonus or a second copy of the Specialist mutation.
+  // sixth class, a new bonus or a second copy of the Specialist mutation.
   const {b,z}=second('specialist','medic');
   b.witch(z);b.refresh();
   const thrall=b.zeds.find(a=>a.summoned);

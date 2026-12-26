@@ -1,7 +1,7 @@
 // Tactical mode fits a body to two tiles. True size follows the full growth
 // multiplier even when a single sprite would cover the map.
 function fieldBodyScale(u,trueSize=false){
-  const shape=u.boss?1.8:u.golem?1.32:u.summoned?.8:u.kind==='cqc'&&u.team==='zombie'?1.1:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
+  const shape=u.boss?1.8:u.golem?1.32:u.summoned?.8:u.kind==='commander'?(u.team==='zombie'?(u.fragment?1.03:1.18):1.07):u.kind==='cqc'&&u.team==='zombie'?1.1:u.kind==='heavy'?1.13:(u.kind==='scout'||u.kind==='sniper') ? .94 : 1;
   const size=u.scale||1;
   return shape*(trueSize?size:Math.min(2,size));
 }
@@ -17,7 +17,7 @@ function mechMuzzle(side,angle,fire){
 // heads, recoil, attack, conversion and rank move independently in world space.
 const drawActor = (() => {
   const art = new Map(), ink='#050f13', bone='#fff4d8', lime='#c1ff24', amber='#ff6727', tau=Math.PI*2;
-  const guns={rifle:25,heavy:30,sniper:33,flame:24,scout:36,grenadier:26,medic:23};
+  const guns={commander:26,rifle:25,heavy:30,sniper:33,flame:24,scout:36,grenadier:26,medic:23};
   const giantDensity=6, giantSide=128*giantDensity;
   let giantCtx;
   function paint(key, x,y,w,h, fn,cache=art){
@@ -56,12 +56,17 @@ const drawActor = (() => {
   const accent=n=>1+.1*Math.min(3,Math.max(0,n-1));
   const grafts=new Map(), dye={blood:'#ff5f73',unholy:'#a2ff37',frost:'#70d7ff'};
   function graft(u){
+    if(u.portraitBase)return null;
     const genes=u.evolutions,bonus=u.hordeBonus;
     if(!genes&&!bonus)return null;
     const cached=looks.get(u);
     if(cached&&cached.genes===genes&&cached.through===u.evolvedThrough&&cached.bonus===bonus)return cached.look;
-    const n=schoolLedger(u);
-    const key=[n.blood,n.unholy,n.frost,bonus,...Object.keys(genes||{}).sort()].join('/');
+    // A class-exclusive choice stays in the shared history. Only
+    // characters who can use it grow the corresponding body part.
+    const e={};
+    for(const id in genes)if(!classCards[id]||classCards[id]===u.kind)e[id]=genes[id];
+    const n=schoolLedger({evolutions:e,hordeBonus:bonus});
+    const key=[n.blood,n.unholy,n.frost,bonus,...Object.keys(e).sort().map(id=>id+e[id])].join('/');
     let look=variants.get(key);
     if(look===undefined){
       if(variants.size>=40){variants.clear();grafts.clear()}
@@ -77,10 +82,10 @@ const drawActor = (() => {
             '#f3efe470','#82909822','#16233763','#080e1ebf');
           c.fillRect(x,y,w,h);c.restore();wear(c,24,20,144);
         },grafts);
-        const e=genes||{};
+
         // Swollen spore chimneys along the spine. A new mutation can
         // sprout a vent, an acid sac, a rattle or a hooked feeler.
-        const spine=n.unholy&&layer('spore',-34,-23,32,46,(c,p,d)=>{
+        const spine=n.unholy&&layer('spore',-39,-25,38,50,(c,p,d)=>{
           const power=Math.min(5,n.unholy);
           c.translate(-.85*(power-1),0);
           if(e.magnet)p('M-14 2Q-31 6 -25 16L-23 10L-20 16L-17 11L-20 8L-13 6','#caff36',1.5);
@@ -101,10 +106,31 @@ const drawActor = (() => {
           if(e.burst)p('M-17 -6L-27 -10L-24 -4L-28 -2L-22 5L-24 9L-13 5Z','#e4ff3a',1.5);
           infection(c,p,d,-16,0,7.6,'#acf24f');infection(c,p,d,-11,4,2.4);
           if(e.dread){d(-17,-1,3.3,ink);d(-18,-2,1.3,'#adff34')}
+          if(e.pandemic){
+            p('M-18 0L-26 -8L-30 -1L-26 8Z','#223817',1.2);
+            for(let i=-1;i<2;i++)infection(c,p,d,i===0?-28:-24,i*8,4.25,'#c5ff2e')
+          }
+          if(e.necrosis){
+            p('M-17 -9Q-26 -23 -27 -9L-19 -5L-13 -1L-7 -6Z','#627441',1.25);
+            p('M-12 -8L-21 -12L-18 -9L-21 -7L-9 -5Z','#dcff4b')
+          }
+          if(e.carrier){
+            p('M-19 8L-25 17L-17 21L-5 15L-4 6Z','#4b8a30',1.71);
+            for(let i=0;i<3;i++)infection(c,p,d,-19+i*4,i===1?18:15,3.3,'#98c536')
+          }
+          if(e.festering){
+            p('M-7 -3L-17 -8L-13 -1L-21 4L-13 5L-11 12L-6 5L-1 4Z','#ffe45a',1);
+            infection(c,p,d,-11,2,4.11,'#fb8d2a')
+          }
+          if(e.graveborn){
+            p('M-18 -5L-27 -14L-29 -19L-24 -16L-24 -21L-20 -17L-18 -20L-18 -13L-14 -6Z','#ebfcc3',1.55);
+            p('M-16 -6L-22 -14L-21 -10Z','#6ca53f')
+          }
+          if(e.cloud)p('M-24 13Q-31 13 -30 18Q-27 22 -21 17L-24 17Z','#b9ff4c',1);
           if(power>=3){d(-25,5,2.8,'#acff34',1.4);d(-26,-8,2,'#eeff67',1)}
         });
         // Veined crimson antlers and enamel ornaments hug the skull.
-        const crown=n.blood&&layer('blood',-24,-26,46,47,(c,p,d)=>{
+        const crown=n.blood&&layer('blood',-25,-27,47,49,(c,p,d)=>{
           const power=Math.min(5,n.blood);
           c.save();c.translate(0,-.9*(power-1));
           if(e.gift)p('M-7 -7L-16 -14L-17 -8L-12 -7L-17 -4L-8 -2Z','#f04769',1.5);
@@ -127,9 +153,39 @@ const drawActor = (() => {
             p('M-3 4L1 5L1 11ZM6 5L10 4L8 12Z',bone,1.3);
             d(8,13,1.9,'#ff2449',1);
           }
+          if(e.bleed){
+            for(let j=0;j<3;j++)p('M'+(-14+j*4)+' -9l2 5q2.5 6 -2 5q-4 -1 0 -10Z',j===1?'#b91938':'#ff4a49',.74);
+            d(-11,-2,1.2,'#ffc291')
+          }
+          if(e.lust){
+            p('M-9 -7Q-23 -16 -18 -23L-13 -16L-10 -21L-4 -9Z','#e32b40',1.4);
+            p('M-14 -15L-11 -11L-12 -17L-7 -9Z','#ffcd82')
+          }
+          if(e.resurrect){
+            p('M-10 -19L0 -23L10 -19L0 -16Z','#ffe7a3',1.28);p('M-6 -19L0 -21L6 -19L0 -18Z','#811629');
+            d(0,-19,2,'#f83855',.71)
+          }
+          if(e.overheal){
+            p('M8 -13L17 -14L19 -3L12 1L9 -5Z','#ee3259',1.4);
+            p('M11 -11L15 -12L16 -6L14 -4Z','#ffd8af')
+          }
+          if(e.cannibal){
+            p('M-9 6Q0 21 15 4L12 16L9 11L7 17L4 14L0 18L-3 13L-7 15Z','#fde8b2',1.28);
+            p('M-3 12L4 16L10 11L5 13Z','#d44038')
+          }
+          if(e.gorgeMass){
+            for(const side of [-1,1]){
+              c.save();c.scale(side,1);p('M11 0L18 -5L20 1L14 12L12 5L17 0Z','#fec376',1.2);
+              p('M13 2L16 2L14 8Z','#ff3043');c.restore()
+            }
+          }
+          if(e.leeching)d(2,9,1.8,'#e61437',.83);
+          if(e.hide)p('M-7 -3L-10 -8L-4 -6L0 -8L3 -6L8 -8L6 -3L2 -5L-3 -4Z','#fe907d',1);
+          if(e.bone)p('M-9 -12L-3 -15L1 -11L5 -16L10 -12L5 -10L0 -7L-4 -11Z','#f5ead4',1);
+
         });
         // Blue crystal blades move with each arm, even during a bite.
-        const claw=n.frost&&layer('frost',-11,-12,44,27,(c,p,d)=>{
+        const claw=n.frost&&layer('frost',-12,-14,47,31,(c,p,d)=>{
           const power=Math.min(5,n.frost);
           if(e.speed||power>=2)p('M8 1L-9 7L-3 8L-6 11L8 8L12 4Z','#3792ed',1.7);
           if(e.echo)p('M4 9L-6 13L8 11L15 6Z','#afffff',1.2);
@@ -144,6 +200,29 @@ const drawActor = (() => {
           p('M10 -3L16 -5L22 -4L15 -3L19 1L13 0L13 3Z','#8dfaff');
           if(e.talons||power>=2)p('M14 -4L22 -8L29 -6L21 -4L16 -1L28 5L20 5L13 1Z','#aef8ff',1.5);
           if(e.frostbite)d(17,0,3.2,'#dbffff',1.3);
+          if(e.shatter){
+            for(let i=0;i<3;i++)p('M'+(i*5)+' -4l-6 -7 5 2 4 5Z',i===0?'#539de6':'#c7ffff',.89)
+          }
+          if(e.permafrost){
+            p('M-5 4L-9 -5L-2 -3L3 -9L7 -1L0 6Z','#51adf9',1.13);
+            p('M-8 -4L-2 2L3 -8L1 0L6 -1L0 4Z','#c0ffff')
+          }
+          if(e.glacial){
+            p('M3 4L9 1L18 5L19 12L14 14L7 9Z','#347bc7',1.35);
+            p('M7 5L11 4L15 7L15 11L12 8Z','#c9fffc')
+          }
+          if(e.snap){
+            p('M14 -2L15 -10L21 -6L16 -11L24 -2L18 -4L21 1L12 3Z','#ecffff',1.3);
+            d(16,-3,1.8,'#2694fc')
+          }
+          if(e.avalanche){
+            p('M9 6L15 14L22 8L17 7L23 4L12 3Z','#2c9be8',1.44);
+            d(14,9,2.21,'#bafffe');d(10,5,1.86,'#e0fffd')
+          }
+          if(e.talons)p('M18 -3L27 -2L23 0L29 3L21 3L17 0Z','#bdffff',.99);
+          if(e.speed)p('M2 3L-7 7L-10 3L-6 5Z','#efffff',1);
+          if(e.spines)p('M1 5L-2 11L8 6L10 12L10 5L5 3Z','#8cfeff',.82);
+
         });
         const eyes=layer('eyes',-8,-6,25,23,(c,p,d)=>{
           p('M-4 -2L3 0L2 3L-2 2ZM7 0L10 -2L10 1L7 3Z',dye[main],1.2);
@@ -231,7 +310,33 @@ const drawActor = (() => {
       d(0,0,9,'#83def1',2);d(0,0,6.5,'#153c5b');
       p('M0 -9V-4M0 9V4M-9 0H-4M9 0H4',null,2.4,bone);
       d(0,0,2.6,'#ff754b');
-    }else if(k==='pierce'||k==='penetration'){
+    }else if(k==='pierce'){
+      p('M-9 -7L0 -11L9 -7V5L0 11L-9 5Z','#462c30',1.5);
+      d(0,0,6.8,'#f26a49');d(0,0,4,ink);d(0,0,2,bone);
+      p('M-8 0H-4M4 0H8M0 -9V-5',null,1.31,bone)
+    }else if(k==='inspire'){
+      p('M-10 -5L-4 -4L0 -9L4 -4L10 -5L5 4L0 10L-5 4Z','#ebac45',2);
+      p('M-7 -2L-2 -1L0 -6L2 -1L7 -2L0 7Z','#fff5c6')
+    }else if(k==='rally'){
+      p('M-3 9L-6 -7L6 -7L3 9Z','#4e2d55',1.6);
+      p('M-5 5L0 1L5 5M-6 0L0 -5L6 0M-7 -5L0 -11L7 -5',null,2.5,'#fbbe6e')
+    }else if(k==='standard'){
+      p('M-5 11V-12',null,4,ink);p('M-5 11V-12',null,2.2,'#ffce70');
+      p('M-5 -9Q2 -7 9 -10L6 -4L9 2L-5 5Z','#c52c3c',1.25);
+      p('M-2 0L1 -6L4 -3L1 0Z','#fee68c');
+    }else if(k==='fortify'){
+      p('M-9 -8H-4V-4H-2V-8H2V-4H4V-8H9V7L0 10L-9 7Z','#bfc6b6',1.7);
+      p('M-6 1H6M-6 5H6M-2 -2V1M1 2V5',null,1.67,'#604737')
+    }else if(k==='lunge'){
+      p('M-10 7L-4 -6L4 -8L9 -4L9 0L-3 10L0 2ZM-1 -6L0 2L8 -2Z','#e6edfc',1.6);
+      p('M1 -4L-7 7M6 0L0 8',null,1.86,'#95e6fc')
+    }else if(k==='bladeguard'){
+      p('M-8 -7L0 -10L8 -7L7 4L0 11L-7 4Z','#d68934',2);
+      p('M-7 1H-3L-1 -3L1 4L4 -1H7',null,2.44,bone)
+    }else if(k==='mender'){
+      p('M-7 7V-6H7V7L4 9H-4Z','#196953',2);
+      p('M-5 -9Q0 -13 5 -9M-5 1H5M0 -4V6',null,2.5,'#7cffe3')
+    }else if(k==='penetration'){
       p('M-9 4L0 -5L9 -9L5 0L-4 9Z','#77baf6',2.2);
       p('M-7 4L1 -4L6 -6L-4 6Z',bone);
       p('M-5 0L0 5',null,2.2,ink);
@@ -416,13 +521,242 @@ const drawActor = (() => {
     p('M-.67 -.05L.65 .04',null,.25,'#160e15');
     p('M-.4 -.32L-.1 .35M.06 -.29L.31 .31',null,.08,'#b48b63');c.restore()
   }
+  const brass=['#fff4c2','#edc278','#a7692b','#5c391b','#ffdb88'];
+  // A gold cord and a signal pennant move independently of the carbine.
+  const winterCase=()=>paint('freezeCase',-22,-24,46,48,(c,p,d)=>{
+    const ice=strip(c,0,20,'#cefffead','#48daff72','#2464c066','#83eeffb0');
+    p('M-19 -6L-13 -14L-5 -16L1 -22L7 -13L16 -10L18 1L11 18L-1 16L-9 20L-18 9Z',ice,1.23,'#c5fbff');
+    p('M-18 9L-7 2L-8 -10L-1 -18L-5 -2L5 -5L12 -11L4 1L13 4L7 13L6 4L-5 2L-10 17L-10 9Z','#c4ffffa6');
+    p('M1 1L-5 -14L1 -22L7 -13L6 -6ZM4 4L11 18L16 5Z','#ecffff81');
+    p('M-16 -6L-11 -12L-3 -14M-10 8L-6 4M2 -16L5 -12M6 4L13 4',null,1.2,'#f6ffff')
+  });
+  const digestivePlates=()=>paint('mawShell',-26,-19,27,38,(c,p,d)=>{
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      for(let i=0;i<3;i++){
+        c.save();c.translate(-4,0);c.rotate(.49*i-.03);
+        plate(c,p,'M-14 -5L-17 -4L-20 2L-19 6L-12 4L-10 -2Z',strip(c,0,6,'#ffd2a6','#d3793f','#69253a','#482437'));
+        p('M-16 -3L-18 2L-13 2',null,.97,'#ffd8a1');d(-14,1,.88,'#ffb046',.43);c.restore()
+      }
+      c.restore()
+    }
+  });
+  const dispatch=()=>paint('commandDrape',-33,-18,34,36,(c,p,d)=>{
+    plate(c,p,'M0 -9Q-10 -16 -28 -10L-24 -5L-30 1L-25 7L-27 11Q-12 17 0 8Z',strip(c,0,14,'#ffbf40','#ae512f','#5e1124','#351021','#b52e32','#f5b353'));
+    for(let i=-2;i<=2;i++){
+      p('M-3 '+(i*3)+'Q-14 '+(i*6)+' -24 '+(i*4)+'Q-10 '+(i*5+5)+' -3 '+(i*3)+'Z',i%2?'#ffe6ad38':'#4b0d2588');
+    }
+    p('M-3 -8Q-16 -14 -25 -9L-21 -5L-27 1L-22 7L-23 10Q-14 13 -6 9',null,1.14,'#ffce61');
+    p('M-17 -5L-17 5L-20 4L-19 2L-23 0L-19 -2L-20 -4Z','#ffdc73',.55);
+    wear(c,26,14,84)
+  });
+  function commandCap(c,p,d){
+    plate(c,p,'M-5 -6Q3 -10 7 -5Q12 0 7 5Q4 9 -5 6Z',strip(c,0,7,...armourPaint));
+    p('M6 -5Q11 0 6 5Q8 0 6 -5Z','#ffac47',.68);
+    plate(c,p,'M-3 -6L6 -6Q15 0 6 6L-3 6Z',strip(c,0,6,'#485c69','#14192a','#14141d','#465873'));
+    p('M4 -5Q14 0 4 5',null,.65,'#e7ab4a');
+    dome(c,-2,0,8,7.8,['#fb9c6e','#dc4936','#a6302d','#651724','#2b1925']);
+    p('M-8 -3Q-3 -10 2 -5Q6 0 2 6Q4 1 1 -4Q-4 -7 -8 -3Z','#ffad61');
+    p('M2 -7Q7 0 2 7',null,2.8,ink);
+    p('M1.6 -7Q6.4 0 1.6 7',null,1.35,'#ffce71');
+    p('M0 -4L1.5 -2L2 0L1.5 2L0 4L-3 5L-1 1L-3 0L-1 -1L-3 -5Z','#ffe88e',.45);
+    d(.7,0,1.12,'#92351f',.4);d(1,-.45,.46,bone);wear(c,7,7,23)
+  }
+  // A collapsed command sash remains stretched across the Consumer's
+  // back. Rows of valves and pale ribs encircle an inflated crop.
+  function crop(c,p,d){
+    dome(c,-4,0,16,14,skin('commander'));
+    for(const s of [-1,1]){
+      c.save();c.scale(1,s);
+      for(let i=0;i<6;i++){
+        const x=1-i*2.6,y=13-i*i*.24,arc='M'+x+' 0q-6 '+(y*.42)+' 1 '+y;
+        p(arc,null,2.5,'#381321ba');
+        p(arc,null,1.55,strip(c,y*.5,y*.5,'#ffd2b8','#d39386','#af5c56','#682f38'));
+        p('M'+(x-1)+' 2l-.75 2',null,.57,'#ffe5c9')
+      }
+      plate(c,p,'M-15 5Q-10 13 -2 13L2 11L-4 14L-10 14L-18 8Z',strip(c,8,7,...brass));
+      p('M-14 1L-11 5L-14 5L-9 10M-8 1L-5 4L-7 9L-3 11',null,.72,'#641f3f');
+      for(let i=0;i<3;i++)infection(c,p,d,-14+i*4,3+i*2,3-i*.5,'#df6248');
+      c.restore()
+    }
+    p('M-19 -5L-8 8L-4 9L-17 -9Z',strip(c,0,10,'#f5b27a','#be3630','#63162b','#c73b2c'),.65);
+    p('M-18 -6L-8 7',null,.75,'#ffe5a4');scar(c,p,d,-11,-1,5,2);wear(c,18,14,92)
+  }
+  function maw(c,p,d){
+    const jaw=skin('commander');
+    dome(c,0,0,11.8,11.5,jaw);
+    for(const sign of [-1,1]){
+      c.save();c.scale(1,sign);
+      for(let i=0;i<3;i++){
+        dome(c,-9+i*1.9,4.1+i*2,1.85,2.3,jaw);
+        d(-8.5+i*1.9,4.3+i*2,1.23,'#d7ff30',.55);d(-8+i*1.9,4.1+i*2,.48,ink)
+      }
+      c.restore()
+    }
+    d(2,0,9.45,bloom(c,1,-1,11,'#000007','#240b20','#651f32','#ce534f','#542135'),.89);
+    c.save();c.translate(2,0);
+    for(let i=0;i<20;i++){
+      c.rotate(tau/20);
+      p(i%3?'M7 -1.2L9 .5L7 1.3L4 0Z':'M8 -1.2L9 .8L8 1L2 .1Z',i%2?'#eeb88b':'#fff3c7',.44,'#5d1a2b');
+      p('M9 -.5L10 -.25',null,.7,'#ff8770')
+    }
+    d(-.1,0,3.5,bloom(c,0,0,4,'#060813','#140719','#5a1e2c','#b43e31'));
+    p('M-5 -3Q-3 1 4 2M-3 4L5 -2',null,.34,'#ffd7a698');
+    c.restore()
+  }
+  const mandible=()=>paint('mawClamp',-5,-12,26,23,(c,p,d)=>{
+    plate(c,p,'M-3 -6L5 -5Q13 -4 17 6L9 1L7 4L2 -1L-3 0Z',strip(c,0,7,'#eabe83','#fff9c7','#cd9770','#652c2f','#bd7b4c'));
+    p('M1 -4Q10 -4 16 5Q8 -3 1 -3Z','#fffbe1');
+    dome(c,-2,-3,3,3,skin('commander'));d(-2,-3,1.3,'#ab2c38');
+  });
+  // Each attachment has a fixed, physical mount. Extra barrels and rails
+  // recoil with the weapon. Utility kits move with the harness.
+  const modification=id=>paint('mod:'+id,-13,-12,53,26,(c,p,d)=>{
+    const alloy=strip(c,0,4,...steel),gold=strip(c,0,4,...brass);
+    switch(id){
+      case 'ricochet':
+        plate(c,p,'M-6 -2L-3 -4H1L4 -1L1 4H-3L-6 2Z',gold);
+        p('M-5 1L-1 -2L2 1',null,1.4,ink);
+        p('M-4 2L-1 -.8L2 2',null,.77,'#fff8bb');break;
+      case 'penetration':
+        plate(c,p,'M1 -2H8L11 0L8 2H1Z',alloy);
+        p('M2 -2V2M5 -2V2',null,1.62,ink);
+        p('M3 -2V2M6 -2V2',null,1.23,'#76ebff');break;
+      case 'multishot':
+        plate(c,p,'M-7 2L-1 1L4 3V6H-9Z',strip(c,4,2,...steel));
+        p('M-6 3H2M-4 3V6',null,1.13,'#ff9353');d(4,4.5,1.2,ink);break;
+      case 'suppress':
+        plate(c,p,'M11 -3V-8H23L28 -4L25 -3Z',strip(c,-5,3,...armourPaint));
+        p('M15 -6H23M16 -4H22',null,.93,'#ff9441');break;
+      case 'pin':
+        plate(c,p,'M18 1L20 -5L29 -6L36 -3L28 -2L19 -1Z',strip(c,-3,4,...gear('scout')));
+        p('M25 -4L36 -3L27 -2Z','#caffff');d(22,-3.5,1.4,'#5adcf7',.6);break;
+      case 'edge':
+        p('M1 1L31 -4L17 1L4 3Z',gold,.65);
+        p('M2 1L31 -4L18 0Z','#ffed8e');break;
+      case 'arcblade':
+        plate(c,p,'M4 -2Q21 -15 34 -4Q24 -7 4 -1Z',strip(c,-5,4,...steel));
+        p('M10 -5Q22 -12 33 -4',null,.84,bone);break;
+      case 'skewer':
+        plate(c,p,'M20 -1L37 -5L32 -.5L34 1L23 1Z',strip(c,-2,4,...steel));
+        p('M24 0L36 -4L32 -1Z','#96effc');break;
+      case 'flurry':
+        plate(c,p,'M-7 3L-4 6L12 4L19 8L8 9L-5 8L-9 6Z',strip(c,6,3,...steel));
+        p('M-2 6H10L16 7',null,1.4,'#ff7b59');break;
+      case 'parry':
+        plate(c,p,'M-4 -9L2 -6L4 0L1 7L-4 9L-1 3V-3Z',strip(c,0,9,...brass));
+        d(1,0,2.1,'#67eefb',.86);break;
+    }
+  });
+  const gunSlots=['suppress','pin','edge','arcblade','skewer','flurry','parry','multishot','ricochet','penetration'];
+  function armament(g,u,k){
+    if(!u.skills||u.portraitBase||u.incubate>0)return;
+    for(const id of gunSlots){
+      const n=u.skills[id];if(!n)continue;
+      const muzzle=id==='penetration'||id==='ricochet'||id==='multishot';
+      g.save();if(muzzle)g.translate(guns[k]||23,0);
+      const scale=accent(n);g.scale(scale,scale);modification(id)(g);
+      g.restore()
+    }
+  }
+  const harness={
+    heavy:{shield:[1,-11],shrapnel:[-12,9],fuse:[-12,-8]},
+    scout:{focus:[0,-11],pierce:[-14,-5],dash:[-13,8]},
+    medic:{medic:[1,-11],stimulant:[-11,8],command:[-13,-7],mender:[-20,1]},
+    cqc:{lunge:[-13,-9],bladeguard:[0,11]},
+    commander:{inspire:[0,-11],fortify:[-10,9],rally:[-10,-8],standard:[-21,1]}
+  };
+  function attachments(g,u,k,a){
+    if(!u.skills||u.incubate>0||u.portraitBase)return;
+    const anchors=harness[k];
+    for(const id in anchors){
+      const n=u.skills[id];if(!n)continue;
+      const [x,y]=anchors[id],scale=accent(n)*.51;
+      g.save();g.translate(x,y);g.rotate(-a);g.scale(scale,scale);specialty(id)(g);
+      if(n>1)chevrons(n>3)(g);g.restore()
+    }
+  }
+  // Lord silhouettes remain distinct even when the colour is obscured by
+  // fire. One wing per side, independently animated around its root joint.
+  const lordColours={...dye,death:'#cd88ff'};
+  const lordWing=(lord,ascended)=>paint('wings:'+lord+ascended,-40,-4,51,40,(c,p,d)=>{
+    const hue=lordColours[lord]||bone;
+    const fill=strip(c,16,15,'#fff2cc',hue,hue+'89','#10182775',hue);
+    if(lord==='blood'){
+      plate(c,p,'M1 1Q-3 22 -23 28Q-14 18 -27 17Q-18 11 -29 8Q-12 12 -7 2Z',fill,1.49);
+      p('M-25 9Q-7 14 -2 4L-19 25Q-10 19 -22 16L-9 14Z','#781633');
+      p('M0 3Q-4 19 -23 28M-10 12L-20 16M-6 7L-17 10',null,1.3,'#ffb49a')
+    }else if(lord==='unholy'){
+      for(let i=0;i<3;i++){
+        c.save();c.rotate(i*.39-.12);c.translate(-4,0);
+        plate(c,p,'M-3 1Q-7 6 -6 17L-2 25L2 19L1 8Z',fill,1.3);
+        infection(c,p,d,-2,18,4.7,'#cfff39');d(-2,18,1.84,ink);d(-3,17,1.12,bone);c.restore()
+      }
+    }else if(lord==='frost'){
+      for(let i=0;i<4;i++){
+        c.save();c.rotate(.17+.31*i);
+        plate(c,p,'M-7 4L-5 19L0 31L4 15L1 4Z',fill,1.25);
+        p('M0 29L-2 17L1 9L2 16Z','#d3ffff');p('M0 29L-2 15L-4 20Z','#4171c0');
+        c.restore()
+      }
+    }else{
+      for(let j=0;j<4;j++){
+        c.save();c.translate(-4*j,0);c.rotate(.25*j);
+        plate(c,p,'M-4 1Q-6 16 0 28L0 21L4 25L1 12L5 18L3 6L0 1Z',fill,1.18);
+        p('M0 3L-2 15L0 22L-1 15L2 10Z','#efdeff');c.restore()
+      }
+    }
+    if(ascended){
+      plate(c,p,'M-8 4Q-12 21 -3 29L-1 18L3 26L3 9Z',strip(c,16,11,...brass),1.1);
+      p('M-6 8L-5 22L-2 15L2 20L1 12Z',hue,1);d(-2,15,1.7,bone,.7)
+    }
+    wear(c,28,25,68)
+  });
+  function mutationMantle(g,u,k,t,sway){
+    if(!u.lord||u.portraitBase)return;
+    const wing=lordWing(u.lord,!!u.ascended),fan=k==='heavy'?.95:k==='commander'?.89:k==='scout'?.67:.78;
+    for(const side of [-1,1]){
+      g.save();g.translate(-3,side*3);g.scale(fan*.95,side*fan*.95);
+      g.rotate(.14*Math.sin(t*3+side*.15+(u.id||0))+sway*.03+(k==='scout'?.28:k==='medic'?-.24:0));wing(g);g.restore()
+    }
+  }
+  const relics={
+    undying:['#ff805e','M-3 6Q-12 -2 0 -8Q11 -6 6 4L1 -1L5 -2Q0 -9 -4 0L3 1L-4 8Z'],
+    titan:['#ffe08a','M-7 -6L-3 -5L0 -9L3 -5L7 -6L6 3L0 9L-6 3Z'],
+    hunger:['#bfed39','M-6 -6L-3 2L-1 -6L3 3L6 -6L7 5L0 8L-6 5Z'],
+    hysteria:['#ff5361','M-8 6L-4 -7L0 -2L2 -9L7 -6L4 -1L7 4L-3 8L0 2Z'],
+    blackDeath:['#c082f8','M-8 -3L-5 -8L5 -8L8 -2L5 2L4 7L-5 7L-5 2Z'],
+    colossus:['#ff9271','M-8 3L-6 -7L-3 -5L-1 -9L2 -5L5 -8L7 3L0 9Z'],
+    winterWrath:['#8afaff','M0 -10L3 -3L8 -4L5 1L8 6L2 4L0 10L-3 4L-8 7L-5 1L-9 -4L-3 -3Z'],
+    vigor:['#ff7073','M0 9Q-15 -1 -5 -7L0 -3L6 -7Q15 -1 0 9Z'],
+    vengeance:['#f9bb64','M-6 -9L6 3L9 2L4 9L2 6L-8 -5Z'],
+    haste:['#94eaff','M-9 -6L8 0L-9 7L-3 0Z']
+  };
+  const relicSigil=id=>paint('relic:'+id,-13,-13,26,26,(c,p,d)=>{
+    const [hue,shape]=relics[id];
+    d(0,0,11,strip(c,0,10,...brass),1.5);d(0,0,9.2,'#120e29');p(shape,hue,1);
+    if(id==='blackDeath'){d(-3,-2,2,ink);d(3,-2,2,ink)}
+    else d(-1,-1,1.71,bone)
+  });
+  function spoils(g,u,a,t){
+    if(u.portraitBase||(!u.legends&&!u.boons))return;
+    let i=0;
+    for(const id in relics){
+      const count=u.legends?.[id]||u.boons?.[id];
+      if(!count)continue;
+      const side=i%2?1:-1,angle=.2+Math.floor(i/2)*.35,h=24+Math.sin(t*2+i+(u.id||0));
+      g.save();g.translate(-h*Math.cos(angle),side*h*Math.sin(angle));g.rotate(-a);
+      const size=.34*accent(+count);g.scale(size,size);relicSigil(id)(g);g.restore();i++
+    }
+  }
   const tactical={
+    commander:['#e7edff','#819ab4','#324269','#182438','#0e1424','#506285'],
     heavy:['#f7e6bf','#b5a48b','#776855','#4b473f','#2e3233','#717161'],
     scout:['#cadfda','#73948e','#4d6867','#344749','#273033','#4d5a59'],
     medic:['#fffdf3','#e4e3d8','#a3bcb9','#758481','#495756','#7c8e88'],
     cqc:['#c2d7dc','#657986','#3c515d','#2c383f','#182129','#59636c']
   };
-  const shoulderTones={heavy:'#ffa738',scout:'#8ee2fe',medic:'#21b99a',cqc:'#f7b955'};
+  const shoulderTones={commander:'#e2ac44',heavy:'#ffa738',scout:'#8ee2fe',medic:'#21b99a',cqc:'#f7b955'};
   const gear=(k)=>tactical[k]||armourPaint;
   function dome(c,x,y,w,h,tones){
     c.save();c.translate(x,y);c.scale(w,h);
@@ -505,7 +839,11 @@ const drawActor = (() => {
       plate(c,p,'M-7 -4L-2 -6L4 -5L6 -1L5 3L2 5L-6 5L-8 1Z',bloom(c,-1,-3,10,...coat));
       p('M-7 -3L-2 -5L4 -4',null,.72,'#ede7c6');
       p('M-5 3.4L2 3.4L4 1',null,.7,'#151b1d');
-      if(med)medicMark(c,-.8,-.4,3);
+      if(kind==='commander'){
+        plate(c,p,'M-7 -3L-2 -5L4 -4L5 1L2 4L-5 4Z',strip(c,0,5,...brass));
+        p('M-6 -2H2L3 1L1 2H-5Z','#a12f30');
+        for(let j=-5;j<=2;j+=1.5)p('M'+j+' 2l-.3 5',null,1.1,'#ffce63')
+      }else if(med)medicMark(c,-.8,-.4,3);
       else{
         p('M-4 -4V3.7M-2 -4.6V3.5',null,1.75,shoulderTones[kind]||rust);
         if(cq)p('M1 -3L3 0L1 2M.5 -2V2',null,.7,'#fbe2ae');
@@ -520,6 +858,7 @@ const drawActor = (() => {
     return paint('helm'+kind,-13,-13,29,26,(c,p,d)=>{
       const heavy=kind==='heavy',med=kind==='medic',scout=kind==='scout',cq=kind==='cqc';
       const coat=gear(kind),mount=heavy?'#fcb63a':scout?'#81e1f4':med?'#4bf0d1':'#e1bd84';
+      if(kind==='commander')return commandCap(c,p,d);
       // A recessed ballistic visor and respirator below the helmet rim.
       ellipse(c,0,1,9.1,7.7,'#071214aa');
       plate(c,p,'M0 -5.4L5 -5.5L7.8 -3L9 0L7 4L4 5.8L0 5Z',strip(c,0,6,...armourPaint));
@@ -593,6 +932,10 @@ const drawActor = (() => {
         section(4,-.6,6,2.6);d(10,-.6,.86,'#30f5bd');
         section(8,2.6,3.4,1.6)
       }
+      if(kind==='commander'){
+        section(4,-2.5,7,2.3,brass);section(18,0,4,3,brass);section(5,3,4,2,brass);
+        p('M15 -.9H19',null,.88,'#ffcf67');d(11,-2.4,.84,'#f9fe9a')
+      }
       wear(c,25,3,20)
     })
   }
@@ -607,6 +950,7 @@ const drawActor = (() => {
     d(-8.8,0,1.25,rust,.59);
   });
   const flesh={
+    commander:['#fce1bf','#d5a898','#af746e','#843f49','#4a273b','#2f1421'],
     heavy:['#f3deb2','#b1ae75','#747c54','#3b5341','#243830','#47623a'],
     scout:['#f3e0b8','#adb491','#85937d','#566653','#343b37','#394638'],
     cqc:['#f4c7ac','#d09481','#a05a50','#6d3935','#311d22','#76504a'],
@@ -625,6 +969,7 @@ const drawActor = (() => {
   function infectedTorso(kind){
     const witch=kind==='medic',brute=kind==='heavy',leap=kind==='scout',beast=kind==='cqc',rock=kind==='golem',tones=skin(kind);
     return paint('corpse'+kind,-24,-22,45,44,(c,p,d)=>{
+      if(kind==='commander')return crop(c,p,d);
       if(witch){
         plate(c,p,'M-6 -9Q-10 -11 -15 -8L-13 -5L-19 -5L-15 -2L-20 1L-15 2L-18 7L-13 5L-15 10L-6 9L4 6L5 -7Z',strip(c,0,11,...robe));
         for(let i=-3;i<=3;i++)p('M-4 0L-16 '+(i*2.2)+'L-9 '+(i*2.8)+'Z',i%2?'#c9a4c15a':'#130d246f')
@@ -684,6 +1029,7 @@ const drawActor = (() => {
   function infectedHead(kind){
     const witch=kind==='medic',brute=kind==='heavy',leap=kind==='scout',beast=kind==='cqc',rock=kind==='golem',tone=skin(kind);
     return paint('skull'+kind,-18,-16,34,32,(c,p,d)=>{
+      if(kind==='commander')return maw(c,p,d);
       ellipse(c,-1,.6,8,7,'#0810149a');
       if(witch){
         plate(c,p,'M7 -4L2 -8L-8 -7L-16 -3L-11 0L-15 5L-3 6L2 8L8 3Z',bloom(c,1,-5,13,...robe));
@@ -826,7 +1172,7 @@ const drawActor = (() => {
     if(art.has(key))return art.get(key);
     const rig={chest:z?infectedTorso(k):mercBody(k),face:z?infectedHead(k):mercHead(k),
       plate:!z&&mantlet(k),gun:!z&&(k==='cqc'?blade():firearm(k)),
-      span:k==='heavy'?10:k==='golem'||(z&&k==='cqc')?10.8:k==='scout'?7.6:8.8};
+      span:k==='commander'?(z?11.8:9.7):k==='heavy'?10:k==='golem'||(z&&k==='cqc')?10.8:k==='scout'?7.6:8.8};
     for(const part of ['upper','lower','leg','foot','hand'])rig[part]=limb(k,z,part);
     art.set(key,rig);return rig
   }
@@ -870,6 +1216,9 @@ const drawActor = (() => {
     const gx=cq?15.8+fire*4:0-recoil,gy=cq?2+5*swing:8+.56*breath+.64*walk;
     const aim=cq?swing:(-.04*kick+turn*.65+.019*walk);
     g.save();g.scale(1,s);
+    if(k==='commander'){
+      g.save();g.rotate(walk*.09+.054*breath);dispatch()(g);g.restore()
+    }
     if(scout)drape(g,t*10,false,walk);
     // Hands track rear and fore grips, even when recoil separates the
     // weapon's action from the barrel's support.
@@ -882,7 +1231,7 @@ const drawActor = (() => {
     for(let i=-1;i<=1;i+=2){
       g.save();g.translate(-.5,i*r.span);g.scale(1,i);g.rotate(.18+i*walk*.04);r.plate(g);g.restore()
     }
-    g.save();g.translate(gx,gy);g.rotate(aim);r.gun(g);
+    g.save();g.translate(gx,gy);g.rotate(aim);r.gun(g);armament(g,u,k);
     r.hand(g,cq?-3:4.5,1.5);
     if(cq)r.hand(g,-7,-1.1);
     else {
@@ -904,27 +1253,39 @@ const drawActor = (() => {
   }
   function infectedArms(g,u,r,k,t,look,breath,walk,fire,flight,phase){
     const brute=k==='heavy',leap=k==='scout',witch=k==='medic',rock=k==='golem',beast=k==='cqc';
+    const maw=k==='commander';
     if(witch)drape(g,t*11,true,walk);
     if(beast)for(const side of [-1,1])for(let i=0;i<2;i++){
       g.save();g.translate(-6,side*(7+3*i));
       g.scale(1,side);g.rotate((i?1.97:3.25)+.28*Math.sin(phase*.28+side+i*1.8)-fire*.56);
       tentacle(i)(g);g.restore()
     }
-    r.chest(g);
+    if(maw){
+      const full=(u.feasting||0)/.65;
+      g.save();g.scale(1+full*.16,1+.05*breath+full*.21);r.chest(g);
+      if(!u.portraitBase&&(u.mealShield>0||u.traits?.gullet))digestivePlates()(g);
+      if(full>0){
+        g.save();g.globalAlpha*=full;g.translate(-5-10*full,0);g.scale(.6,.62);
+        unitHalo('mealPulse','#fdbc20cf')(g);g.restore()
+      }
+      g.restore()
+    }else r.chest(g);
     if(rock){
       g.save();g.translate(-5,0);const pulse=.45+.17*Math.sin(t*5)**6;
       g.scale(pulse,pulse);unitHalo('bloodcore','#ff5921ee')(g);g.restore()
     }
     if(look?.spine){
-      g.save();g.translate(-1,0);const size=.62*look.spore+.025*breath;
+      g.save();g.translate(maw?-6:witch?-4:brute?-3:-1,0);
+      g.rotate(leap?.24:witch?-.27:0);
+      const size=(maw?.74:leap?.56:brute?.7:.62)*look.spore+.025*breath;
       g.scale(size,size);look.spine(g);g.restore()
     }
     for(let s=-1;s<=1;s+=2){
       const push=s===1?fire:fire*fire;
       const leapReach=flight?(flight-.42)*12:0;
-      const w=brute||rock?1.39:beast?1.16:leap?.73:.92;
+      const w=maw?1.18:brute||rock?1.39:beast?1.16:leap?.73:.92;
       const tx=(leap?14:witch?11:11.4)+push*7-2.8*s*walk+leapReach;
-      const ty=s*((witch?14:rock||beast?12:10)+(witch?2.5:1.1)*Math.cos(phase*.21+s)-push*6+leapReach*.36);
+      const ty=s*((maw?14:witch?14:rock||beast?12:10)+(witch?2.5:1.1)*Math.cos(phase*.21+s)-push*6+leapReach*.36);
       joint(g,r,s,tx,ty,w);
       g.save();g.translate(tx,ty);g.scale(w,s*w);
       g.rotate(-.33+.14*walk-.28*fire);
@@ -940,11 +1301,11 @@ const drawActor = (() => {
       }
       g.restore()
     }
-    if(u.traits?.thorns||u.traits?.spring||u.traits?.regen||u.traits?.gorge){
+    if(!u.portraitBase&&(u.traits?.thorns||u.traits?.spring||u.traits?.regen||u.traits?.gorge)){
       const tip=u.traits.thorns?'ruptureSlam':u.traits.spring?'icefall':u.traits.regen?'harvest':'strangle';
       g.save();g.translate(-7,7);g.scale(.65,.65);bioMark(tip)(g);g.restore()
     }
-    if(u.evolutions)for(const id of ['ruptureSlam','icefall','strangle','harvest'])if(u.evolutions[id]){
+    if(u.evolutions&&!u.portraitBase)for(const id in classCards)if(u.evolutions[id]&&classCards[id]===k){
       g.save();g.translate(-9,-7);g.scale(.79,.79);bioMark(id)(g);g.restore()
     }
   }
@@ -971,13 +1332,25 @@ const drawActor = (() => {
     const push=z?fire*4:k==='cqc'?fire*3.6:-1.3*fire;
     g.translate(push*Math.cos(a),-3+push*Math.sin(a)-bob+turn*5);
     g.rotate(a+.048*walk+(z?.1*fire:0));
+    if(z)mutationMantle(g,u,k,t,walk);
     if(z)infectedArms(g,u,r,k,t,look,breath,walk,fire,flight,phase);
     else operator(g,u,r,k,t,breath,walk,fire,turn);
     g.save();g.translate((z?6:1)-Math.sin(a)*4+(z?2*fire:0),-Math.cos(a)*4);
     g.rotate((z?.17:.04)*walk+.08*Math.sin(.23*phase)+turn*(.55+.26*breath));
     r.face(g);
+    if(z&&k==='commander'){
+      const feeding=fire+.9*(u.feasting||0);
+      if(feeding>0)unitHalo('mawGlow','#ff533479')(g);
+      for(const side of [-1,1]){
+        g.save();g.scale(1,side);g.translate(-2,-6);
+        g.rotate(-.17+.06*breath+.26*Math.sin(feeding*3.5));mandible()(g);g.restore()
+      }
+    }
     if(look){
-      if(look.crown){g.save();g.scale(.69*look.horn,.69*look.horn);look.crown(g);g.restore()}
+      if(look.crown){
+        const crown=(k==='commander'?.89:k==='heavy'?.78:k==='scout'?.62:.69)*look.horn;
+        g.save();g.scale(crown,crown);look.crown(g);g.restore()
+      }
       g.save();g.scale(.61,.61);look.eyes(g);g.restore()
     }
     if(u.incubate>0){
@@ -986,16 +1359,15 @@ const drawActor = (() => {
       g.scale(radius,radius);unitHalo('greenTurns','#b0e63895')(g);g.restore()
     }
     g.restore();
-    if(!z&&!u.incubate&&u.specs?.length){
-      let slot=0;
-      for(const id of u.specs){
-        if(slot===3)break;
-        const n=u.skills?.[id]||1,w=accent(n)*.41;
-        g.save();g.translate(slot===2?-11:-1,slot===2?0:slot?11:-11);
-        slot++;g.rotate(-a);g.scale(w,w);specialty(id)(g);
-        if(n>1)chevrons(n>3)(g);g.restore()
+    if(z)spoils(g,u,a,t);
+    else {
+      attachments(g,u,k,a);
+      if((u.commandRange>0||u.commanded)&&!u.incubate&&!u.portraitBase){
+        g.save();g.translate(-7,0);g.rotate(-a);
+        g.globalAlpha*=.76+.18*Math.sin(3.4*t);chevrons(u.commandRange>0)(g);g.restore()
       }
     }
+    if(!z&&u.frozen>0&&!u.incubate)winterCase()(g);
     if(u.flash>0){
       g.save();g.globalAlpha*=Math.min(.84,u.flash);unitHalo('hit','#ffe8c9da')(g);g.restore()
     }

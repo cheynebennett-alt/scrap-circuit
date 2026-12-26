@@ -28,11 +28,11 @@ function travel(b,u){
   return u.x-x;
 }
 
-assert.deepEqual(playableKinds,['heavy','scout','medic','cqc']);
+assert.deepEqual(playableKinds,['heavy','scout','medic','cqc','commander']);
 assert.ok(speeds.scout>speeds.medic&&speeds.medic>speeds.heavy);
 for(const [kind,base] of Object.entries(speeds)){
   const {b,m,z}=arena(kind);
-  const speed=kind==='scout'?96:base*.75;
+  const speed=kind==='commander'?14:kind==='scout'?96:base*.75;
   close(travel(b,z),speed,kind+' after conversion');
   assert.ok(z.protection>0);
   z.protection=0;m.advance=7;
@@ -112,4 +112,4 @@ for(const snared of [false,true]){
   b.step();
   assert.ok(b.stats.pounces===1 && z.x-before>50,'Leaper can pounce');
 }
-console.log('PASS: Brutes, Witches and Abominations move at 75% of their merc speed. Leaper, snares, boosts, protection, feeding and Frenzy verified.');
+console.log('PASS: Brutes, Witches and Abominations move at 75% of their merc speed. Consumer moves at 14 units/s. Leaper, snares, boosts, protection, feeding and Frenzy verified.');

@@ -10,7 +10,7 @@ function arena(door=false){
   b.f=new Field(door?[wall,'#...#......#','#...D......#','#...#......#',wall]:[wall,lane,lane,lane,wall]);
   b.units=[];b.refresh();b.started=true;b.next=Infinity;
   function merc(x,wave=0){
-    const m=b.spawn(pt(x),1,wave);b.refresh();return m;
+    const m=b.spawn(pt(x),1,wave,'scout');b.refresh();return m;
   }
   function zombie(x,fresh=false){
     const z=merc(x);z.hp=0;b.turn(z);

@@ -47,12 +47,12 @@ for(const [rank,amp] of [[1,1],[2,1.1],[3,1.2],[4,1.3],[8,1.7]]){
    near(sword.damage,basic.damage*scale+4*combined);
    near(sword.lunge,55*combined);near(sword.rate,basic.rate/scale);
    const hook=tentacleStats({star,traits:{},genes:{},evolutions:{strangle:rank}});
-   near(hook.range,166*scale+28*combined);near(hook.stun,.68*scale+.35*combined);
+   near(hook.range,166*scale);near(hook.stun,.68*scale);near(hook.tether,18*combined);
    near(hook.cooldown,7/scale);
  }
  // Real secondary hits. The last zombie stands one unit inside the
  // upgraded reach. Each skill uses its own rank and a single impact.
- for(const star of [0,2,3,4])for(const [key,base,range] of [['ricochet',.4,90],['penetration',.5,110],['multishot',.4,354],['pierce',.55,105]]){
+ for(const star of [0,2,3,4])for(const [key,base,range] of [['ricochet',.4,90],['penetration',.5,110],['multishot',.4,354]]){
    const {b,unit}=lane(),s=unit('scout',96),a=unit('scout',208,true);
    const combined=amp*(1+star*.1);
    const c=unit('scout',(key==='multishot'?s.x:a.x)+range*combined-1,true);
@@ -75,21 +75,22 @@ for(const [rank,amp] of [[1,1],[2,1.1],[3,1.2],[4,1.3],[8,1.7]]){
 }
 {
  const b=new Battle(0,false,{},83),m=b.mercs.find(u=>u.kind==='medic'&&!u.star);
- b.units=[m];b.refresh();b.specRoll=()=>.41;b.promote(m,3);assert.equal(m.skills.command,2);
- // Two picks at three stars give 2 × 1.1 × 1.3 = 2.86 troops per call.
+ b.units=[m];b.refresh();b.specRoll=()=>.41;b.promote(m,3);assert.equal(m.skills.command,1);
+ // Squad leader rolls only once here. 2 × 1.3 = 2.6 per call.
  let extras=0;
  for(let i=0;i<5;i++){
    b.time=b.next=i*25;b.reinforcements();extras+=b.call.bonus;
-   assert.equal(extras,Math.floor(2.86*(i+1)));
+   assert.equal(extras,Math.floor(2.6*(i+1)));
    b.time=b.call.arrival;b.reinforcements();b.units=[m];b.refresh();
-   near(m.backupCredit,2.86*(i+1)-extras);
+   near(m.backupCredit,2.6*(i+1)-extras);
  }
- assert.equal(extras,14);
+ assert.equal(extras,13);
 }
 {
  const {b,unit}=lane(),m=unit('scout',96),keys=mercOptions('scout');
  b.specRoll=()=>(keys.indexOf('dash')+.5)/keys.length;
- b.promote(m,1);m.dashCD=3/1.1;b.promote(m,1);near(m.dashCD,3/1.2/1.1);
- b.promote(m,1);assert.equal(m.skills.dash,2);near(m.dashCD,3/1.3/1.1);
+ b.promote(m,1);m.dashCD=3/1.1;b.promote(m,1);near(m.dashCD,3/1.2);
+ b.promote(m,1);assert.equal(m.skills.dash,1);near(m.dashCD,3/1.3);
+ b.promote(m,5);assert.equal(m.skills.dash,2);near(m.dashCD,3/1.8/1.1);
 }
 console.log('PASS: per-star potency and area, repeat ranks, cloud duration, shot boundaries, sword, tentacle, timers, Medic radius and fractional calls.');

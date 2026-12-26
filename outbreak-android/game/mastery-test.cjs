@@ -1,7 +1,7 @@
 // Isolate each mastery, including its real effects, protection and trigger.
 const assert=require('node:assert/strict');
 const {Battle,Field,STEP,masteries,useMasteries,roles}=require('./sim.js');
-const slots={heavy:2,scout:1,medic:4,cqc:3};
+const slots={heavy:2,scout:1,medic:4,cqc:3,commander:5};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' expected '+b);
 const wall='#'.repeat(14),line='#'+'.'.repeat(12)+'#';
 function scene(kind,side,rank){
@@ -73,7 +73,7 @@ for(const kind of Object.keys(roles))for(const side of ['merc','zombie']){
   assert.deepEqual(u.masteryCD,[0,0]);
   assert.equal(b.stats.masteries,0);
 }
-assert.equal(names.size,16);
+assert.equal(names.size,20);
 // Trigger as part of the regular simulation, then add stars mid-recharge.
 for(const side of ['merc','zombie']){
   const {b,u}=scene('heavy',side,8);
@@ -104,4 +104,4 @@ for(const side of ['merc','zombie']){
   assert.deepEqual(u.masteryCD,[0,0]);
   assert.equal(useMasteries(b,u),0);
 }
-console.log('PASS: 16 group masteries, unlocks, protected targets, cover, independent timers, synergy, armour and conversion.');
+console.log('PASS: 20 group masteries, unlocks, protected targets, cover, independent timers, synergy, armour and conversion.');

@@ -72,7 +72,7 @@ for(const wave of [1,2,3,4,39]){
 {
   const b=arena(5);
   for(const p of b.f.floor){
-    if(b.units.length>=70)break;
+    if(b.units.length>=69)break;
     if(dist(p,b.mechPoint())<60||b.f.exits.some(e=>dist(p,e)<32))continue;
     b.spawn(p,1,0,b.units.length?'scout':'medic');
   }
@@ -82,8 +82,8 @@ for(const wave of [1,2,3,4,39]){
   const call=start(b);
   assert.equal(call.bonus,2);assert.equal(call.amount,11);assert.equal(call.caller,medic);
   const squad=arrive(b);
-  assert.equal(squad.length,1);assert.equal(b.units.length,72);
-  assert.deepEqual(b.units.slice(0,70).map(m=>m.star),old);
+  assert.equal(squad.length,1);assert.equal(b.units.length,71);assert.equal(b.golemReserve(),1);
+  assert.deepEqual(b.units.slice(0,69).map(m=>m.star),old);
   assert.equal(b.stats.backup,2);assert.ok(Math.abs(medic.backupCredit-.9)<1e-7);
   check(b,squad,call.amount);
   b.time=b.next;b.reinforcements();

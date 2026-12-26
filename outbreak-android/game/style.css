@@ -524,3 +524,31 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .waveReport b{font:19px/1.1 Bar,sans-serif;text-transform:uppercase}
 .waveReport p{margin:3px 0 0;color:#d5dedc}
 .waveReport strong{color:#ffcd76}
+
+/* Passive abilities are grouped in the two combat counters. */
+.abilitySummary{flex:none;border-radius:10px 2px;overflow:hidden}
+.abilitySummary>summary{gap:6px;padding:10px;flex-wrap:wrap}
+.abilitySummary>summary strong{font-size:17px}
+.abilitySummary>summary small{font-size:11px}
+.abilitySummary>.skillLine{display:grid;grid-template-columns:23px minmax(0,1fr);align-items:start;gap:9px;padding:10px 12px;border-top:1px solid #354743;background:linear-gradient(115deg,#172928,#101e20)}
+.skillLine>i{color:var(--ink);font-size:19px;margin-top:2px}
+.skillLine>div>div{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap}
+.skillLine b,.mechPhase strong{color:var(--ink);font:19px Bar,sans-serif;letter-spacing:.45px;text-transform:uppercase}
+.skillLine small,.mechPhase small{font:11px DM,monospace;color:#c1d7d2}
+.skillLine small{margin-left:auto}
+.abilitySummary .skillLine p,.mechPhase p{margin:3px 0 0;line-height:1.35;color:#d9e5dd}
+.abilitySummary .holders summary{padding:6px 0 1px;min-height:28px;font:12px DM,monospace;color:var(--ink)}
+.holders[open] summary{background:none}
+.abilitySummary>.skillLine .holders p{font:12px/1.6 DM,monospace;overflow-wrap:anywhere}
+.mechPhase{background:#0d1b1d;border-left:3px solid var(--ink);padding:10px 12px;margin-top:8px}
+.mechPhase small{display:block;margin-top:5px}
+.bossReadout,.bossInfo{min-width:0}
+.bossInfo>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bossInfo small{flex-shrink:1}
+.bossName strong{font-size:clamp(14px,4vw,18px)}
+.legendLead{font:16px Bar,sans-serif;color:#ffc968}
+.legendPick{display:grid;grid-template-columns:36px minmax(0,1fr) 16px;align-items:center;flex:none;gap:9px;padding:14px;color:#ffd082;text-align:left;border:1px solid #9c7549;border-radius:13px 3px;background:linear-gradient(120deg,#453222,#182329 85%)}
+.legendPick>i:first-child{font-size:29px}
+.legendPick strong{display:block;font:21px Os;text-transform:uppercase}
+.legendPick small{white-space:normal;text-transform:none;font:15px/1.3 Bar,sans-serif;letter-spacing:.3px;color:#e8e8da;display:block;margin-top:4px}
+.legendPick:active{background:#644129}

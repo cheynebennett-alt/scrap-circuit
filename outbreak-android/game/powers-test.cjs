@@ -163,13 +163,18 @@ const starBonus=u=>1+.1*u.star;
   const recruit=turn(b,120,z.star);near(recruit.boneHP,.078*starBonus(recruit)*recruit.max);
 }
 {
-  // Taking damage restarts the quiet period, even with rapid healing.
+  // Blood Bath heals on fresh essence, then continues briefly after pickup.
   const {b,z}=offer('mend');merc(b,520);
   b.hit(z,10,null);const wounded=z.hp;
   steps(b,second);near(z.hp,wounded);
   b.hit(z,5,null,true);const burnt=z.hp;
   steps(b,1.5*second-1);near(z.hp,burnt);
-  steps(b,1);near(z.hp,burnt+.015*starBonus(z)*z.max*STEP);
+  steps(b,1);near(z.hp,burnt);
+  b.pools=[{x:z.x,y:z.y,life:Infinity,rank:1,ready:b.time+1}];
+  steps(b,1);near(z.hp,burnt+.025*starBonus(z)*z.max*STEP);
+  b.pools[0].ready=b.time;steps(b,1);assert.equal(b.absorbed,1);
+  z.hp=z.max*.5;const hp=z.hp;steps(b,1);
+  near(z.hp,hp+.025*starBonus(z)*z.max*STEP);
 }
 {
   const {b,z}=offer('magnet');

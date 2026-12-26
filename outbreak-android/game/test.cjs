@@ -133,3 +133,7 @@ require('./gold-test.cjs');
 
 require('./inheritance-test.cjs');
 require('./wave-test.cjs');
+
+require('./boss133-test.cjs');
+require('./class133-test.cjs');
+require('./dominion-test.cjs');

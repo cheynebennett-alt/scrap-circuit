@@ -8,7 +8,7 @@ function arena(mods,gun='cryo',seed=71){
   const wall='#'.repeat(20),floor='#'+'.'.repeat(18)+'#';
   b.units=[];b.started=true;b.next=Infinity;
   b.f=new Field([wall,floor,floor,floor,floor,floor,wall]);
-  b.combatRoll=()=>.5;b.specRoll=()=>.4; // Only Dash, to measure ammo independently.
+  b.combatRoll=()=>.5;const picks=[.4,.99,.3];b.specRoll=()=>picks.shift()??.99; // Dash, Pin, Mark, then Pin.
   const m=b.spawn(at(90),0,0,'scout');
   for(const ammo of mods){
     b.packs=[b.rollPack({...at(90),mechPack:true,ammo,weapon:gun,ability:'repair',rank:1,ready:0,life:44})];
@@ -75,15 +75,15 @@ for(const gun of Object.keys(packWeapons)){
   assert.equal(b.stats.penetrations,1,gun);assert.equal(b.stats.ricochets,1,gun);
   useGear(b,m);assert.equal(b.stats.packShots,1);
 }
-// Scout's piercing perk and ricochet ammo each resolve exactly once per shot.
+// A Scout mark replaces the second piercing shot, leaving the ricochet intact.
 {
   const {b,m,foe}=arena(['ricochet']);
   b.specRoll=()=>.2;b.promote(m,1);assert.equal(m.skills.pierce,1);
-  const first=foe(200),next=foe(260);b.merc(m);
-  assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*(.55*1.2+.4));
+  const first=foe(265),next=foe(325);b.merc(m);
+  assert.equal(first.markedBy,m.id);assert.equal(b.stats.ricochets,1);close(lost(next),lost(first)*.4);
   b.merc(m);assert.equal(b.stats.ricochets,1);
   m.cd=0;b.merc(m);assert.equal(b.stats.ricochets,2);
-  close(lost(next),lost(first)*(.55*1.2+.4));
+  close(lost(next),lost(first)*.4);
 }
 // An independently earned rank perk can extend a normal shot without ammo.
 for(const perk of ['multishot','penetration','ricochet']){
@@ -132,6 +132,8 @@ for(const ammo of ['penetration','ricochet']){
   const pack=b.rollPack({...at(122),weapon:'cryo',ability:'repair',ammo,life:44,ready:0});
   b.wave=5;b.packs=[pack];
   const boss=b.spawnMech();Object.assign(boss,at(90));boss.protection=0;
+  // Isolate the first twin-cannon volley from the now independent special attacks.
+  boss.castCD=10;
   b.refresh();
   for(let i=0;i<120&&lost(front)===0;i++)b.mechAttack(boss);
   assert.ok(pack.used);assert.deepEqual(boss.ammo,{});assert.equal(boss.gear,0);

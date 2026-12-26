@@ -110,6 +110,8 @@ for(const weapon of weapons)for(const ability of powers){
   assert.deepEqual([m.weapons,m.abilities,m.ammo],[{},{},{}]);
   const expectedWeapons={},expectedAbilities={};
   b.hurtMerc(boss,boss.max*101);
+  // Vigor changes the dummy's maximum HP. Reinflate it before firing every item.
+  assert.ok(z.max<10000&&z.hp>0);z.hp=z.max=10000;
   const wreck=b.packs.filter(p=>p.mechPack);
   assert.equal(wreck.length,5);
   for(const p of wreck){

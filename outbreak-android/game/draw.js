@@ -1088,6 +1088,15 @@ class View{
       }
       g.restore();
     }
+    for(const u of b.mercs)if(u.commandRange>0&&!u.dead&&!u.incubate){
+      const {x,y,path}=witchField(u,b,this.auras,u.commandRange);
+      g.save();g.translate(x,y);g.fillStyle='#ffc6580b';g.fill(path);
+      g.setLineDash([12,6,2,6]);g.lineDashOffset=reduce?0:-7*t;stroke(path,'#ffcd648a',1.65);g.restore();
+    }
+    for(const p of b.brood||[]){
+      disk(p,11,'#58293a','#eea469',2);
+      disk(p,5,'#ffac74');
+    }
     for(const z of b.zeds)if(z.aura>0&&!z.dead&&!z.protection){
       const {x,y,r,path}=witchField(z,b,this.auras);
       g.save();g.translate(x,y);
@@ -1206,6 +1215,84 @@ class View{
       }
       visible.push(u);
     }
+    // Warnings stay on the ground, so a unit's health and rank always win
+    // draw order. Traces use the same cover test as the attack itself.
+    for(const u of b.units)if(u.boss&&!u.dead&&u.modules){
+      g.save();
+      const c=u.cast;
+      if(c){
+        const k=clamp(1-c.life/c.max,0,1),ink=c.taunted?'#ffd474':'#ff5a41';
+        if(c.end){
+          g.save();g.translate(u.x,u.y);g.rotate(c.angle);
+          const length=c.end.r,rail=c.name==='Rail cannon',w=rail?20:36;
+          g.fillStyle=ink+'30';g.fillRect(0,-w,length,w*2);
+          for(const sign of [-1,1])line(0,sign*w,length,sign*w,ink,2.5);
+          g.setLineDash([9,7]);g.lineDashOffset=-22*t;
+          line(0,0,length,0,'#ffdb94',4);
+          g.setLineDash([]);
+          const head=k*length;
+          for(const side of [-1,1])line(Math.max(0,head-11),side*w*.7,head,0,'#fff7cd',3);
+          g.restore();
+        }else{
+          const locations=barrageNames.includes(c.name)||c.name==='Minefield'?c.points:[u];
+          for(const p of locations){
+            const r=c.r;
+            ring(p,r,ink);
+            g.save();g.translate(p.x,p.y);
+            g.beginPath();g.arc(0,0,r-4,-TAU/4,-TAU/4+TAU*k);
+            g.strokeStyle='#ffdc89';g.lineWidth=4;g.stroke();
+            if(c.name==='Magnetic crush')g.rotate(t*.75);
+            for(let j=0;j<4;j++){
+              g.rotate(TAU/4);
+              const x=r*(1-.69*k);
+              line(x+10,-6,x,0,'#ffb57a',2);line(x,0,x+10,6,'#ffb57a',2);
+            }
+            g.restore();
+          }
+        }
+      }
+      if(u.rail){
+        const r=u.rail,p=r.origin;
+        g.save();g.globalAlpha=Math.min(1,r.life*5);
+        line(p.x,p.y,r.x,r.y,'#ff3a313a',35);line(p.x,p.y,r.x,r.y,'#ff5f56',11);
+        line(p.x,p.y,r.x,r.y,'#fffce5',5);glow(r,62,'#ff4031');g.restore();
+      }
+      for(const p of u.ordnance){
+        g.save();g.translate(p.x,p.y);
+        if(p.type==='mine'){
+          const origin={x:0,y:0};
+          disk(origin,p.r,'#ef572119','#ff633688',2);
+          disk(origin,12,'#301c1b','#ffa660',2);
+          for(let j=0;j<4;j++){g.rotate(TAU/4);line(7,0,12,0,'#cc9d79',4)}
+          disk(origin,4,'#ff4d25');glow(origin,12+3*Math.sin(t*8),'#ff350c');
+        }else{
+          if(!p.mask||p.breaks!==b.breaches){p.mask=fieldMask(p,p.r,b.f);p.breaks=b.breaches}
+          g.clip(p.mask);
+          if(p.type==='ice'){
+            g.fillStyle='#53d8ff47';g.fill(p.mask);
+            g.strokeStyle='#a6efff';g.lineWidth=4;g.stroke(p.mask);
+            for(let j=0;j<6;j++){
+              g.rotate(TAU/6);
+              line(7,0,p.r-6,0,'#cbf8ffbb',2);
+              for(const s of [-1,1])line(25,0,38,s*10,'#cbf8ffbb',2.5);
+            }
+          }else{
+            g.rotate(p.angle);
+            for(let j=0;j<2;j++){
+              g.rotate(Math.PI);
+              g.beginPath();g.moveTo(0,0);g.arc(0,0,p.r,-.305,.305);g.closePath();g.fillStyle='#ff742051';g.fill();
+              for(let i=1;i<9;i++){
+                const x=i*p.r/9,y=4*Math.cos(3*i+t*18),r=6+1.6*i;
+                disk({x,y},r+3,'#fb421c7d');disk({x,y},r,'#ff861cdf');disk({x,y},r*.54,'#ffe590');
+              }
+              line(2,0,p.r*.56,0,'#fff9cb',7);
+            }
+          }
+        }
+        g.restore();
+      }
+      g.restore();
+    }
     // Draw oversized fighters before tactical indicators and small enemies.
     // Sort only this frame's visible list, never the simulation update order.
     if(b.trueSize){
@@ -1276,6 +1363,83 @@ class View{
       }
       if(u.leap&&!reduce)drawActor(g,u,t,true,b.trueSize);
       else if(!(b.trueSize&&u.scale>2))drawActor(g,u,t,true);
+      if(u.boss&&u.modules){
+        const hot=u.overheat>0,ink=hot?'#fff8b2':u.mechColor;
+        g.save();g.translate(u.x,u.y);
+        // Each installed module adds its own mechanical attachment. A
+        // broken Titan barrel stays missing, even after drone repairs.
+        if(!b.trueSize||u.scale<=2){
+          const s=fieldBodyScale(u,b.trueSize);
+          g.save();g.scale(s,s);
+          for(const side of [-1,1]){
+            g.save();g.scale(side,1);
+            line(3,-12,10,-11,'#07131b',3.8);line(3,-12,10,-11,ink,1.8);
+            const base='#08101c';
+            const frame=(x,y,w,h,paint)=>{
+              g.fillStyle=base;g.fillRect(x-1,y-1,w+2,h+2);
+              g.fillStyle=paint;g.fillRect(x,y,w,h);
+            };
+            if(u.modules.includes('Siege')){
+              frame(13,-14,5,6,'#756153');
+              for(let i=0;i<4;i++)disk({x:14.2+i%2*2.6,y:-12.4+(i>>1)*2.6},1,'#ffe898',base,.6);
+            }
+            if(u.modules.includes('Cryo')){
+              for(let i=0;i<3;i++){
+                const x=9+2.4*i;
+                line(x,-11,x+1,-18+i,base,3);
+                line(x,-11,x+1,-18+i,i%2?'#95f7ff':'#20ccea',1.65);
+              }
+            }
+            if(u.modules.includes('Inferno')){
+              frame(16,-8,4,9,'#7a4132');
+              for(let j=0;j<3;j++)line(16.5,-6+j*2.6,19.5,-6+j*2.6,'#ffb22a',1.25);
+            }
+            if(u.modules.includes('Harvester')){
+              for(const c of [base,'#c996ff']){
+                g.beginPath();g.arc(18,4,4,-Math.PI/2,Math.PI/2);
+                g.strokeStyle=c;g.lineWidth=c===base?4:2;g.stroke();
+              }
+            }
+            if(u.modules.includes('Titan')&&u.armourBroken<(side<0?1:2)){
+              g.translate(12,4);g.rotate(side>0?u.angle:Math.PI-u.angle);
+              frame(-2,-1.65,11,3.3,'#c1b370');frame(8,-2.1,3,4.2,'#ffb14d');
+            }
+            g.restore();
+          }
+          if(hot){
+            for(const side of [-1,1])for(let j=0;j<3;j++){
+              const x=side*(5+j*2.6),y=3+Math.sin(t*9+j)*.55;
+              line(x,y-2,x,y+2,'#511916',3);line(x,y-2,x,y+2,'#fff48b',1.6);
+            }
+          }
+          disk({x:0,y:3},3.2,ink,'#0b1218',1);
+          disk({x:0,y:3},1.5,'#fffcea');
+          g.restore();
+        }
+        const zero={x:0,y:0},r=17*size;
+        if(u.adapt&&!hot){
+          g.save();g.setLineDash([9,7]);g.lineDashOffset=t*14;
+          disk(zero,r+7,null,'#6cd3ec',2.2);g.restore();
+        }
+        if(hot||u.cast){
+          const tint=hot?'#fff27a':u.cast.taunted?'#ffc15a':'#ff6d44';
+          if(hot)glow(zero,r*1.5,'#ff7e19');
+          g.beginPath();g.arc(0,0,r+4,-TAU/4,TAU*((hot?u.overheat/3:u.cast.life/u.cast.max)-.25));
+          g.strokeStyle=tint;g.lineWidth=4;g.stroke();
+          label({x:0,y:r+23},hot?'VENTS OPEN':u.cast.name.toUpperCase(),tint,16);
+        }
+        for(const drone of u.drones){
+          const x=drone.side*(r+19)*Math.cos(.86*t+.48),y=drone.side*(r+13)*Math.sin(.86*t+.48)-10;
+          if(!hot){line(x,y,0,0,'#62f9cf63',6);line(x,y,0,0,'#a6ffe1',1.5)}
+          const p={x,y};
+          line(x-10,y,x+10,y,'#101d29',10);
+          line(x-9,y,x+9,y,'#7b9db6',5);
+          disk(p,8,'#21474b','#90ffde',1.7);
+          line(x-4,y,x+4,y,'#d9ffee',2.5);line(x,y-4,x,y+4,'#d9ffee',2.5);
+          line(x-10,y-13,x+10,y-13,'#0c161d',5);line(x-10,y-13,x-10+20*drone.hp/drone.max,y-13,'#4dffd0',3);
+        }
+        g.restore();
+      }
       if(u.stun>0){
         g.save();g.translate(u.x,u.y-size*21);
         g.scale(1,.44);g.rotate(reduce?0:7*t);

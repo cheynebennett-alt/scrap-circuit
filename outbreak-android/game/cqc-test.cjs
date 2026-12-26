@@ -77,7 +77,7 @@ for(const tile of ['#','D']){
   const {b,at}=lane(),z=at('cqc',130,168,true);
   const base=tentacleStats(z);
   z.evolutions.strangle=1;const extra=tentacleStats(z);
-  near(extra.stun,base.stun+.35);near(extra.range,base.range+28);
+  near(extra.stun,base.stun);near(extra.range,base.range);near(extra.tether,18);
   z.star=7;const stronger=tentacleStats(z);
   for(const k of ['range','damage','stun'])near(stronger[k],extra[k]*1.7);
   near(stronger.cooldown,base.cooldown/1.7);
@@ -96,8 +96,8 @@ for(const key of mercOptions('cqc')){
   const raw=swordStats(m).damage;
   b.merc(m);assert.ok(z.hp<z.max);
   if(key==='bladeguard'){
-    const before=other.hp;b.fieldPerk(m);
-    assert.ok(m.fieldCD>0&&other.hp<before);
+    const ally=at('medic',130,210);b.fieldPerk(m);
+    assert.ok(m.fieldCD>0&&ally.interceptUntil>b.time);
   }
   if(key==='edge')assert.ok(raw>stats.cqc[1]*1.1);
   if(key==='flurry')assert.equal(b.stats.slashes,2);
