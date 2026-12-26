@@ -130,3 +130,6 @@ require('./ai-test.cjs');
 require('./field-test.cjs');
 require('./permanent-test.cjs');
 require('./gold-test.cjs');
+
+require('./inheritance-test.cjs');
+require('./wave-test.cjs');

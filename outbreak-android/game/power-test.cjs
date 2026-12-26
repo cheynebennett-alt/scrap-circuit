@@ -1,5 +1,5 @@
 // Measure fire, healing and ammunition after real pickups. Ordinary pickups
-// only affect rank. Every wreck drop grants a full kit, even at high levels.
+// only affect rank. Test five starter kits in each previously unequipped Mech.
 const assert=require('node:assert/strict');
 const {collectForMech}=require('./fixture.cjs');
 const {Battle,Field,strength,useGear,stats}=require('./sim.js');
@@ -23,6 +23,13 @@ function encounter(n,ammo){
   const front=target(206,0),second=ammo==='penetration'?target(266,0):target(206,60);
   b.refresh();
   b.packs=[]; // Ignore the two targets' conversion drops.
+  // Issue identical gold kits to isolate the duplicate bonus.
+  function forceKit(){
+    let roll=0;
+    b.gearRoll=()=>[0,.2][roll++%2];
+    b.ammoRoll=()=>ammo==='penetration'?0:.99;
+  }
+  forceKit();
   const boss=b.spawnMech();b.refresh();
   assert.equal(boss.star,b.wave);
   collectForMech(b,boss,Array.from({length:n},()=>({weapon:'rail',ability:'repair',ammo})));
@@ -58,13 +65,7 @@ function encounter(n,ammo){
   boss.protection=0;
   const hp=front.hp;
   useGear(b,boss);assert.equal(front.hp,hp);
-  // Issue identical gold kits to isolate the duplicate bonus.
-  function forceKit(){
-    let roll=0;
-    b.gearRoll=()=>[0,.2][roll++%2];
-    b.ammoRoll=()=>ammo==='penetration'?0:.99;
-  }
-  forceKit();
+  b.gearRoll=b.ammoRoll=()=>assert.fail('A starter kit was rerolled');
   b.hurtMerc(boss,boss.max*101);
   const drops=floor(b);
   assert.equal(drops.length,5);
@@ -117,11 +118,12 @@ for(const ammo of ['penetration','ricochet']){
       pickup(m,p);check(m,++copies,total+=p.rank);
     }
     assert.equal(total,200);assert.equal(floor(b).length,0);b.wave=10;
+    forceKit();
     const later=b.spawnMech();
     assert.equal(later.star,10);assert.equal(later.gear,0);
     collectForMech(b,later,[{weapon:'rail',ability:'repair',ammo}]);
     b.promote(later,205-later.star);assert.equal(later.star,205);
-    forceKit();
+    b.gearRoll=b.ammoRoll=()=>assert.fail('A starter kit was rerolled');
     later.protection=0;b.hurtMerc(later,later.max*101);
     const other=floor(b).filter(p=>p.sourceId===later.id);
     assert.equal(other.length,5);assert.equal(floor(b).length,5);
@@ -134,4 +136,4 @@ for(const ammo of ['penetration','ricochet']){
     b.packs.push(fake);pickup(m,fake);check(m,10,406);
   }
 }
-console.log('PASS: Real mech pickups, one complete kit per drop, rail damage, healing, ammo caps, stacked kits from two bosses and star-only Merc packs.');
+console.log('PASS: Real mech pickups, starter kits, rail damage, healing, ammo caps, stacked kits from two bosses and star-only Merc packs.');

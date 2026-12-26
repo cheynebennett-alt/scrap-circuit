@@ -101,8 +101,13 @@ for(const status of ['alive','turning','dead']){
   const {b,zombie}=arena(),z=zombie(225);
   b.wave=5;const mech=b.spawnMech();mech.protection=0;
   b.refresh();b.promoteZombie(z,40);b.events=[];
-  b.hit(z,z.max*201,mech);rewards(mech,1,6);
-  assert.deepEqual(killMessages(b),['KILL +1★']);
+  b.hit(z,z.max*201,mech);b.hit(z,z.max*201,mech);rewards(mech,1,45);
+  assert.equal(mech.killStars,40);
+  assert.deepEqual(killMessages(b),['KILL +40★']);
+  assert.equal(b.pools.length,1);assert.equal(b.pools[0].rank,1);
+  b.endless=true;
+  b.hurtMerc(mech,mech.max*201);
+  assert.deepEqual(b.packs.map(p=>p.rank),[9,9,9,9,9]);
 }
 {
   const {b,merc,zombie}=arena(),z=zombie(160,10),primary=merc(210),a=merc(240),c=merc(275);
@@ -156,4 +161,4 @@ for(const hazard of ['trap','grenade','returned burn','gas','thorns','cinder','s
   for(let i=0;i<78;i++)b.gasStep();
   assert.ok(m.incubate);assert.equal(z.star,rank);assert.ok(z.dead);assert.equal(z.hp,0);
 }
-console.log('PASS: Full zombie star rewards for mercs, one-star minimum, unchanged mech and zombie rewards, multi-kills, conversion, burns, ricochets and no posthumous rewards.');
+console.log('PASS: Full zombie star rewards for mercs, Mechs inherit kill stars, one-star minimum, unchanged zombie rewards, multi-kills, conversion, burns, ricochets and no posthumous rewards.');

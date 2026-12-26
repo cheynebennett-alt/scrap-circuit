@@ -22,8 +22,8 @@ android {
         applicationId 'au.com.cheynebennett.outbreakprotocol'
         minSdk 26
         targetSdk 36
-        versionCode 131
-        versionName '0.131'
+        versionCode 132
+        versionName '0.132'
     }
 
     signingConfigs {
@@ -39,8 +39,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix '.debug131'
-            resValue 'string', 'preview_title', 'Outbreak v131'
+            applicationIdSuffix '.debug132'
+            resValue 'string', 'preview_title', 'Outbreak v132'
             versionNameSuffix '-debug'
         }
         release {

@@ -58,6 +58,7 @@ for(const shares of [1,5]){
     ability:i<5?'pulse':'repair',ready:b.time+1,life:44
   }));
   const ordinary=floor(b);
+  b.gearRoll=()=>0;
   const boss=b.spawnMech();
   assert.equal(boss.gear,0);assert.equal(boss.star,15);boss.protection=0;
   assert.equal(ordinary.length,10);assert.deepEqual(floor(b),[]);assert.equal(boss.packsTaken,10);
@@ -65,7 +66,7 @@ for(const shares of [1,5]){
   for(const pack of ordinary){b.collectPack(m);assert.ok(pack.used)}
   assert.equal(m.gear,0);assert.equal(m.packsTaken,1);assert.equal(boss.gear,0);
   b.promote(boss,195-boss.star);
-  b.gearRoll=()=>0;
+  b.gearRoll=b.ammoRoll=()=>assert.fail("Wreck rerolled its starter supplies");
   b.hurtMerc(boss,boss.max*101);
   const drops=floor(b);
   assert.equal(drops.length,5);

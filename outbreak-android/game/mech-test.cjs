@@ -116,28 +116,32 @@ for(const wide of [false,true]){
   assert.equal(salvage.reduce((sum,p)=>sum+p.rank,0),mech.star);
   assert.ok(salvage.every(p=>p.life===Infinity));
   assert.ok(salvage.every(p=>p.sourceRank===mech.star));
-  assert.ok(salvage.every(p=>p.weapon&&p.ability&&p.ammo));
+  assert.deepEqual(salvage.map(p=>p.kits.length).sort(),[0,0,0,1,1]);
+  assert.deepEqual(salvage.flatMap(p=>p.kits),Array.from({length:2},()=>({
+    weapon:kit.weapon,ability:kit.ability,ammo:kit.ammo
+  })));
   assert.ok(salvage.every(p=>!p.inherited));
   assert.equal(b.packs.find(p=>!p.mechPack),underfoot);
   assert.equal(b.events.filter(e=>e.key==='wreck').length,1);
 }
 {
-  // A large wave must finish through all four doors without dropping a
-  // single reinforcement, stacking another boss or allocating a huge list.
+  // The first entrants get the entire wave's stars. Opening spaces
+  // afterwards must not produce any extra recruits or a second boss.
   const b=ready(40);const {amount,entries}=arrive(b);
   assert.equal(amount,247);assert.ok(b.units.length<=72&&b.units.length>1);
-  assert.equal(b.pendingWave.remaining,amount-(b.units.length-1));
+  const squad=b.units.filter(u=>!u.boss),mech=b.units.find(u=>u.boss);
+  const {requested,arrived,folded,stars}=b.lastWave;
+  assert.equal(mech.star,40);assert.equal(requested,247);
+  assert.equal(arrived,squad.length);assert.equal(folded,247-arrived);
+  assert.equal(stars,squad.reduce((sum,u)=>sum+u.waveBonus,0));
+  assert.ok(!('pendingWave' in b));assert.equal(b.stats.backup,0);
   for(const [i,u] of b.units.entries())for(const v of b.units.slice(0,i))
     assert.ok(Math.hypot(u.x-v.x,u.y-v.y)>=bodyGap(u,v)-1e-6);
-  for(let i=0;i<50&&b.pendingWave;i++){
-    b.units=b.units.filter((u,j)=>u.boss||j>9);b.refresh();
-    b.time+=1;b.reinforcements();
-    assert.ok(b.units.length<=72);assert.equal(b.wave,40);assert.equal(b.stats.mechs,1);
-  }
-  assert.equal(b.pendingWave,null);assert.equal(b.stats.backup,0);
-  // Congested gates can spill into any clear lane.
   const landings=b.events.filter(e=>e.key==='entry');
-  assert.equal(landings.reduce((sum,e)=>sum+e.n,0),amount);
+  assert.equal(landings.reduce((sum,e)=>sum+e.n,0),arrived);
   for(const {pad} of entries)assert.ok(landings.some(e=>e.x===pad.x&&e.y===pad.y));
+  b.units=[mech];b.refresh();const uid=b.uid;
+  while(b.time+1<b.next){b.time+=1;b.reinforcements()}
+  assert.equal(b.uid,uid);assert.equal(b.wave,40);assert.equal(b.stats.mechs,1);
 }
 console.log('PASS: 10% endless squad growth, campaign isolation, interrupted calls, ordinary and gold pack sweep, untouched essence, 150-tick shield, twin guns, salvage and 247-recruit wave.');

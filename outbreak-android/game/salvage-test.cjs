@@ -46,6 +46,7 @@ function wreck(roll){
   const at=offset=>({x:centre.x+offset,y:centre.y});
   const original=b.rollPack({...at(560),rank:4,life:44,ready:100});
   b.packs.push(original);
+  if(roll!==undefined)b.gearRoll=()=>roll;
   const boss=b.spawnMech();boss.protection=0;
   assert.equal(boss.star,6);assert.equal(boss.gear,0);
   assert.equal(b.packs.length,0);assert.ok(original.used);
@@ -59,8 +60,10 @@ function wreck(roll){
   assert.equal(boss.kills,2);assert.equal(boss.star,8);
   const prior=b.pools.slice();
   assert.equal(prior.length,2);
-  if(roll!==undefined)b.gearRoll=()=>roll;
+  const {gearRoll,ammoRoll}=b;
+  b.gearRoll=b.ammoRoll=()=>assert.fail('Wreck rerolled a starter kit');
   b.hurtMerc(boss,boss.max*101);b.hit(boss,boss.max*101,null);b.turn(boss);
+  Object.assign(b,{gearRoll,ammoRoll});
   assert.ok(boss.dead);assert.equal(boss.team,'merc');
   assert.equal(b.stats.mechsDestroyed,1);
   assert.deepEqual(b.pools,prior,'No zombie essence from the wreck');
@@ -76,7 +79,7 @@ function checkLoadout(u,p){
   assert.deepEqual(u.abilities,{[p.ability]:1});
   assert.deepEqual(u.ammo,{[p.ammo]:1});
 }
-// Every pack rolls both items on destruction, before a collector is chosen.
+// Starter equipment is determined at landing and preserved through destruction.
 {
   const low=wreck(0).drops,high=wreck(.999999).drops;
   for(let i=0;i<low.length;i++){
@@ -159,7 +162,7 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   assert.equal(far.gear,0);
   b.step();assert.ok(!b.packs.includes(p));
 }
-// Fresh wreck duplicates strengthen a veteran's existing kit without
+// Matching copies strengthen a veteran's existing kit without
 // resetting cooldowns. The mech's own ordinary pickups add no equipment.
 {
   const b=new Battle(6,false,{},200);b.units=[];b.wave=5;b.refresh();
@@ -168,10 +171,11 @@ for(const protectedSpawn of [false,true])for(const feed of [false,true]){
   b.promote(m,2);b.packs=[{...drop('rail','pulse'),mechPack:true}];b.collectPack(m);
   assert.equal(m.star,3);
   m.gearCD.rail=2;m.gearCD.pulse=3;
+  b.gearRoll=()=>0; // Five starter Rail rifles and Repulsors.
   const boss=b.spawnMech();boss.protection=0;
   collectForMech(b,boss,[drop('rail','repair'),drop('rail','pulse'),drop('cryo','repair')]);
   assert.equal(boss.star,8);assert.equal(boss.gear,0);assert.equal(boss.packsTaken,3);
-  b.gearRoll=()=>0; // A new Rail rifle and Repulsor in each share.
+  b.gearRoll=b.ammoRoll=()=>assert.fail("Mech rerolled its starter equipment");
   b.hurtMerc(boss,boss.max*101);
   const drops=checkScatter(b,boss);
   for(const p of drops){

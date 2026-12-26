@@ -62,8 +62,12 @@ for(const shared of [false,true]){
   b.hit(summon(b)[0],100000,ally);
   assert.equal(ally.star,0);assert.equal(b.pools.length,1);
   w.summonCD=0;cast(b,w);assert.equal(summon(b).length,2);
-  b.pendingWave={remaining:100};b.hit(summon(b)[0],100000,ally);
+  b.hit(summon(b)[0],100000,ally);
+  // Leave the last five places for gate arrivals and a boss. Summoning
+  // resumes as soon as enough space is available.
+  while(b.units.length<67)merc(468);
   w.summonCD=0;cast(b,w);assert.equal(summon(b).length,1);
+  b.units.pop();w.summonCD=0;cast(b,w);assert.equal(summon(b).length,2);
 }
 {
   const {b,witch:w}=arena();

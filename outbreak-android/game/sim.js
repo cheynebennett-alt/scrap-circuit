@@ -262,7 +262,15 @@ const classGenes={
 function evolveClass(u,rolls,random){
   if(u.summoned)rolls=0;
   const pair=roles[u.kind].genes;
-  for(let i=0;i<rolls;i++){
+  // A large wave can pass thousands of stars through one conversion.
+  // In shared evolution mode the two genes alternate deterministically.
+  if(typeof random==='number'&&rolls>0){
+    const first=random%2,second=1-first;
+    const extra=Math.floor(rolls/2);
+    u.genes[pair[first]]=(u.genes[pair[first]]||0)+Math.ceil(rolls/2);
+    if(extra)u.genes[pair[second]]=(u.genes[pair[second]]||0)+extra;
+    u.lastGene=pair[rolls%2?first:second];
+  }else for(let i=0;i<rolls;i++){
     const key=pair[random()<.5?0:1];
     u.genes[key]=(u.genes[key]||0)+1;u.lastGene=key;
   }
@@ -554,7 +562,7 @@ class Battle {
     this.chain=0;this.chainUntil=-1;this.bestChain=0;this.chainDNA=0;
     this.f=new Field(makeMap(stage,wide,seed));this.tier=Object.assign({shell:0,pace:0,cloud:0,pulse:0},lv);
     this.time=0;this.tick=0;this.started=false;this.done='';this.score=0;this.wave=0;this.next=this.info[5];this.call=null;
-    this.pendingWave=null;
+    this.lastWave=null;
     this.uid=0;this.units=[];this.gas=[];this.packs=[];this.pools=[];this.traps=[];this.events=[];
     this.necrotic=[];this.grenades=[];this.stats={slashes:0,pulls:0,multishots:0,golems:0,bloodHealing:0,jumps:0,summons:0,pools:0,triage:0,deathGrenades:0,mercSignatures:0,zombieSignatures:0,eliteSignatures:0,plagues:0,smashes:0,sprints:0,rends:0,weakShots:0,grenades:0,traps:0,spreads:0,ignited:0,backup:0,
       arcs:0,pounces:0,cinders:0,hacks:0,howls:0,frosts:0,shatters:0,steam:0,heals:0,blocks:0,ricochets:0,dashes:0,
@@ -647,7 +655,7 @@ class Battle {
       u.lastSpec=k;
     }
   }
-  promote(u,stars,kill=false){
+  promote(u,stars,kill=false,announce=true){
     if(u.team!=='merc'||u.incubate||u.dead||stars<=0)return;
     if(u.boss){
       addStars(u,stars);
@@ -661,6 +669,7 @@ class Battle {
     u.firePower=this.choicesEnabled?veteranFire(u.kind,u.star):1;
     u.hp=Math.min(next,u.hp+(next-before));u.max=next;
     this.rankSpecialties(u);
+    if(!announce)return;
     const [name,color]=u.upgrades.length>rolls?specialties[u.lastSpec]:['',GOLD];
     this.event('promote',u,{unitId:u.id,earned:kill?stars:0,msg:kill?'KILL +'+stars+'★':u.star+'★'+(name?' '+name.toUpperCase():''),color});
   }
@@ -751,7 +760,7 @@ class Battle {
     u.hp=Math.min(u.max,u.hp+(u.max-oldMax));
     const genes=Math.floor(u.star/2)-Math.floor(before/2);
     evolveUnit(u,this.choicesEnabled?0:stars,this.evolution);
-    evolveClass(u,genes,this.choicesEnabled?alternate(1+Math.floor(before/2)):this.classRoll);
+    evolveClass(u,genes,this.choicesEnabled?1+Math.floor(before/2):this.classRoll);
     if(this.choicesEnabled)this.gainEvolutions(u);
     return genes;
   }
@@ -767,12 +776,14 @@ class Battle {
       if(effect(by,'hunger'))by.hp=Math.min(by.max,by.hp+.1*by.max*effect(by,'hunger'));
       this.event('promote',by,{msg:'KILL +1★',color:roles[by.kind].color});
     }else{
-      // A regular merc earns the fallen zombie's current stars in one
-      // promotion. A recruit with no stars still pays the usual minimum.
-      // Keep the mech's flat reward and the essence drop independent.
-      const stars=by.boss?1:Math.max(1,victim.star);
+      // Every Merc and Siege Mech earns the victim's final level once.
+      // A zero-star recruit pays one. Essence keeps its own one-star value.
+      const stars=Math.max(1,victim.star);
       this.promote(by,stars,true);
-      if(by.boss)this.event('promote',by,{msg:'KILL +1★',color:GOLD});
+      if(by.boss){
+        by.killStars+=stars;
+        this.event('promote',by,{unitId:by.id,earned:stars,msg:'KILL +'+stars+'★',color:GOLD});
+      }
     }
   }
   hurtMerc(u,damage,conditional=0,by=null){
@@ -1095,7 +1106,7 @@ class Battle {
     u.toxin=null;u.boneHP=u.boneRank=u.moltCD=u.echoCount=u.regenWait=0;u.shrieked=false;
     u.evolutions={};u.evolvedThrough=0;u.hordeBonus=this.choicesEnabled?this.mutation:null;u.traits={};u.genes={};
     evolveUnit(u,this.choicesEnabled?1:1+u.star,this.choicesEnabled?alternate(0):this.evolution);
-    evolveClass(u,1+Math.floor(u.star/2),this.choicesEnabled?alternate(0):this.classRoll);
+    evolveClass(u,1+Math.floor(u.star/2),this.choicesEnabled?0:this.classRoll);
     this.peakRank=Math.max(this.peakRank,u.star);
     if(u.summoned){u.protection=0;u.flash=1;return}
     u.flash=1;this.converted++;this.score+=70;this.event('turn',u,{first:this.converted===1});
@@ -1875,7 +1886,16 @@ class Battle {
   rollPack(p){
     p.rank=p.mechPack&&Number.isSafeInteger(p.rank)&&p.rank>0?p.rank:1;
     if(!p.mechPack){
-      for(const key of ['weapon','ability','ammo','inherited','carrierId'])delete p[key];
+      for(const key of ['weapon','ability','ammo','kits','inherited','carrierId'])delete p[key];
+      return p;
+    }
+    // A sealed share can contain no kit at all. Never fill empty shares
+    // from the random gear stream on inspection, landing or collection.
+    if(Array.isArray(p.kits)){
+      for(const key of ['weapon','ability','ammo']){
+        if(p.kits.length)p[key]=p.kits[0][key];
+        else delete p[key];
+      }
       return p;
     }
     p.weapon??=weaponKeys[Math.floor(this.gearRoll()*weaponKeys.length)];
@@ -1932,7 +1952,7 @@ class Battle {
     if(u.summonCD)return;
     // Keep four entrances and a boss slot free, even in a crowded wave.
     u.summonCD=.5;
-    if(this.pendingWave||this.units.length>=LIVE_LIMIT-5)return;
+    if(this.units.length>=LIVE_LIMIT-5)return;
     let mine=0,total=0;
     for(const a of this.units)if(a.summoned&&!a.golem&&!a.dead){
       if(++total>=10||a.witchId===u.id&&++mine>=2)return;
@@ -2110,26 +2130,26 @@ class Battle {
   }
   mechDrops(u){
     const sites=this.endless?this.salvageSites(u,Math.min(u.star,MECH_DROPS)):[pos(u)];
-    const shares=mechShares(u.star,sites.length),n=shares.length;
-    return shares.map((rank,i)=>this.rollPack({
-      ...pos(sites[i]),rank,mechPack:true,life:Infinity,ready:this.time+SALVAGE_DELAY,
+    const shares=mechDistribution(u,sites.length),n=shares.length;
+    return shares.map(({rank,kits},i)=>this.rollPack({
+      ...pos(sites[i]),rank,kits,mechPack:true,life:Infinity,ready:this.time+SALVAGE_DELAY,
       launch:n>1?{...pos(u),time:this.time,duration:.85+i*.08}:null,
       sourceId:u.id,sourceRank:u.star,shareIndex:i+1,shareCount:n
     }));
   }
   spawnMech(){
     // Resolve the sweep once at landing, even for drops still in flight.
-    // Gold shares keep the exact gear rolled at destruction. Ordinary packs
+    // Gold shares preserve the previous Mech’s packed equipment. Ordinary packs
     // grant one star each and never supply gear, even with legacy item fields.
     const packs=[],u=this.spawn(this.mechPoint(),2);
-    let stars=0,goldStars=0;
+    let stars=0,goldStars=0,gold=0;
     for(const p of this.packs){
       if(p.used||p.life<=0)continue;
       p.used=true;delete p.collector;
       if(p.mechPack){
         const {rank,weapon,ability}=this.rollPack(p);
         addItem(u,p);
-        goldStars+=rank;stars+=rank;
+        gold++;goldStars+=rank;stars+=rank;
         packs.push({...pos(p),rank,mechPack:true,weapon,ability});
       }else{
         stars++;
@@ -2139,9 +2159,16 @@ class Battle {
     this.packs=[];
     for(const m of this.units)if(m.loot?.used)m.loot=null;
     const star=this.wave+stars,scale=strength(star);
-    u.landingWave=this.wave;
+    u.landingWave=this.wave;u.killStars=0;
     u.packsTaken=u.landingPacks=packs.length;
-    u.landingGold=u.gear;u.landingGoldStars=goldStars;u.landingStars=stars;
+    u.landingGold=gold;u.landingGoldStars=goldStars;u.landingStars=stars;
+    // If there is no equipment left to inherit, bring five sealed starter
+    // kits. They are cargo only. As soon as any kit is inherited, there are
+    // no extras. Both the preview and the wreck use this exact inventory.
+    u.reserveKits=u.gear?[]:Array.from({length:MECH_DROPS},()=>{
+      const {weapon,ability,ammo}=this.rollPack({mechPack:true});
+      return {weapon,ability,ammo};
+    });
     this.stats.packsConsumed+=packs.length;
     Object.assign(u,{boss:true,star,scale,max:MECH_HP*scale,hp:MECH_HP*scale,
       protection:MECH_SHIELD,loot:null,order:'boot',cd:0,angle:Math.PI/2,barrel:1,entry:null,build:0});
@@ -2229,7 +2256,6 @@ class Battle {
         if(!this.units.some(v=>!v.dead&&dist(p,v)<Math.max(30,bodyGap(p,v))))return p;
       }
     }
-    // The wave queue will retry after the doorway clears.
     return null;
   }
   waveBase(){
@@ -2242,21 +2268,22 @@ class Battle {
     this.event('reserve',this.mechPoint(),{n:retired.size});
     this.refresh();
   }
-  sendSquad(q){
-    // Keep only a count per entrance, even when a late wave has hundreds
-    // of fighters. Cycle through the doors so a busy map cannot starve one.
-    const count=Math.min(q.remaining,LIVE_LIMIT-this.units.length);
-    if(count<=0)return;
-    const group=q.entries.map(({pad})=>({pad,amount:0}));
-    let assigned=0;
-    while(assigned<count){
-      const i=q.cursor++%group.length;
-      if(!q.entries[i].amount)continue;
-      q.entries[i].amount--;group[i].amount++;assigned++;
+  sendSquad(entries,requested,bossDue){
+    const wave=this.wave+1;
+    // Reserve only the first group. Round-robin assignment keeps all
+    // entrances useful without iterating over a late wave's full headcount.
+    const group=entries.map(({pad})=>({pad,amount:0}));
+    let slots=Math.min(requested,LIVE_LIMIT-this.units.length-Number(bossDue));
+    while(slots>0){
+      const before=slots;
+      for(let i=0;i<group.length&&slots;i++){
+        if(group[i].amount>=entries[i].amount)continue;
+        group[i].amount++;slots--;
+      }
+      if(slots===before)break;
     }
-    const middle=this.mechPoint();
-    // Try the assigned gate first. Spill a congested gate's excess into
-    // other open lanes, or leave it queued when every lane is full.
+    const middle=this.mechPoint(),squad=[];
+    // A blocked entrance can spill into any other clear lane on this tick.
     const landed=group.map(()=>0),full=new Set();
     for(let i=0;i<group.length;i++){
       let left=group[i].amount;
@@ -2266,39 +2293,42 @@ class Battle {
         while(left){
           const slot=this.entrySlot(pad);
           if(!slot){full.add(g);break}
-          const m=this.spawn(slot,q.sent++,this.wave);
-          m.entry={...pos(pad),at:this.time,delay:landed[g]++*.065};
+          const m=this.spawn(slot,squad.length,wave);
+          m.entry={...pos(pad),at:this.time,delay:Math.min(2.6,landed[g]++*.065)};
           m.cd=0;
           m.angle=Math.atan2(middle.y-pad.y,middle.x-pad.x);m.order='enter';
-          left--;q.remaining--;
+          squad.push(m);left--;
         }
       }
-      q.entries[i].amount+=left;
+    }
+    if(!squad.length)return false;
+    const arrived=squad.length,folded=requested-arrived;
+    // The specialist at index zero always lands. For indices [arrived,
+    // requested), spawn() gives floor(wave/3) stars, plus one at every
+    // third index from level 4. A zero-star recruit contributes one star.
+    const base=Math.floor(wave/3);
+    const bonus=base&&this.lvl+Math.floor(wave/2)>=4?
+      Math.ceil(requested/3)-Math.ceil(arrived/3):0;
+    const stars=Math.min(Number.MAX_SAFE_INTEGER-base-8,folded*Math.max(1,base)+bonus);
+    const share=Math.floor(stars/arrived),extra=stars%arrived;
+    for(const [i,m] of squad.entries()){
+      m.waveBonus=share+Number(i<extra);
+      // One wave banner replaces dozens of overlapping promotion labels.
+      if(m.waveBonus)this.promote(m,m.waveBonus,false,false);
     }
     landed.forEach((n,i)=>{if(n)this.event('entry',group[i].pad,{n})});
-    this.refresh();
+    this.lastWave={requested,arrived,folded,stars};
+    return true;
   }
   reinforcements(){
-    if(this.pendingWave){
-      const q=this.pendingWave;
-      if(this.time<q.check)return;
-      q.check=this.time+.5;
-      this.reserveHorde();
-      this.sendSquad(q);
-      if(!q.remaining){
-        this.pendingWave=null;
-        this.next=this.time+Math.max(10,this.info[5]-3-Math.floor(this.wave/2));
-      }
-      return;
-    }
     const bossDue=this.endless&&(this.wave+1)%5===0;
     const available=LIVE_LIMIT-this.units.length+(this.endless?Math.max(0,this.zeds.length-32):0)-Number(bossDue);
     if(!this.call&&this.time>=this.next&&(this.mercs.length||this.endless)){
-      if(available<this.f.exits.length||!this.f.exits.length){this.next=this.time+1;return}
+      if(!this.f.exits.length||available<(this.endless?1:this.f.exits.length)){this.next=this.time+1;return}
       const callers=this.mercs.filter(m=>!m.stun&&!m.boss&&m.kind==='medic'&&!m.dead&&!m.incubate&&!m.entry&&!shielded(m));
       let caller=callers[Math.floor(this.r()*callers.length)];
       for(const m of callers)if(mercBackup(m)>mercBackup(caller))caller=m;
-      const base=this.waveBase(),request=base+mercBackup(caller);
+      const base=this.waveBase(),request=Math.min(Number.MAX_SAFE_INTEGER,base+mercBackup(caller));
       // Preserve fractional Squad leader reinforcements for the next
       // completed call. An interrupted call cannot spend this credit.
       const credit=caller?Math.max(0,(caller.backupCredit||0)+backupPower(caller)-mercBackup(caller)):0;
@@ -2314,16 +2344,20 @@ class Battle {
     if(!this.call||this.time<this.call.arrival)return;
     const base=this.waveBase(),amount=this.call.amount??base;
     const entries=this.call.entries??this.waveEntries(amount);
+    this.reserveHorde();
+    // A summoning ability or moving crowd may have closed the last slot
+    // during the radio countdown. No wave, credit or boss is spent until
+    // at least one actual reinforcement can land.
+    if(!this.sendSquad(entries,amount,bossDue)){
+      this.call=null;this.next=this.time+1;return;
+    }
     if(this.call.caller)this.call.caller.backupCredit=this.call.credit||0;
     this.call=null;
-    this.reserveHorde();
     this.wave++;
     if(bossDue)this.spawnMech();
-    const q={entries:entries.map(e=>({...e})),cursor:0,sent:0,remaining:amount,check:this.time+.5};
-    this.sendSquad(q);
-    this.pendingWave=q.remaining?q:null;
+    const {arrived,folded,stars}=this.lastWave;
+    this.event('wave',this.mechPoint(),{n:arrived,elite:bossDue,folded,stars});
     this.stats.backup+=Math.max(0,amount-base);
-    this.event('wave',this.mechPoint(),{n:amount,elite:bossDue});
     this.next=this.time+Math.max(10,this.info[5]-3-Math.floor(this.wave/2));
     this.refresh();
   }
@@ -2494,14 +2528,14 @@ class Battle {
     if(!this.zeds.length&&!this.turning.length&&!this.gas.length&&!this.necrotic.length&&!this.mercs.some(m=>m.virus))this.done='loss';
     // An earner can die or leave during the same simulation tick.
     if(this.done){if(this.offer)this.prepareChoice();return}
-    if(!this.mercs.length&&!this.call&&!this.pendingWave&&this.endless)this.next=Math.min(this.next,this.time+1);
+    if(!this.mercs.length&&!this.call&&this.endless)this.next=Math.min(this.next,this.time+1);
     this.reinforcements();
     if(this.offer)this.prepareChoice();
     if(!this.endless&&!this.mercs.length&&!this.call&&!this.turning.length)this.done='win';
   }
 }
-// Equipment is rolled on drop. The preview and collector see the
-// same items. Gear rolls never advance the combat RNG.
+// Kits retain the same three items across preview, transfer and collection.
+// Starter rolls never advance the combat RNG.
 const packWeapons={
   rail:{name:'Rail rifle',desc:'A 280-range bolt deals 13 damage and pierces one target behind it for half.',color:'#b4a3ff',seconds:3.8,range:280},
   scatter:{name:'Scattergun',desc:'Hits up to three enemies within 115 range for 8 damage each.',color:'#ffc461',seconds:3,range:115},
@@ -2575,7 +2609,7 @@ function ammoHits(b,u,first,damage,mods=u.ammo){
 }
 function clearKit(u){
   u.weapons={};u.abilities={};u.gearCD={};u.masteryCD=[0,0];
-  u.ammo={};u.shares={};u.lastAmmo=null;
+  u.ammo={};u.shares={};u.carriedKits=[];u.lastAmmo=null;
   u.gear=0;u.lastWeapon=u.lastAbility=null;u.mechGear=false;
 }
 function addCopies(u,map,id,copies){
@@ -2583,12 +2617,24 @@ function addCopies(u,map,id,copies){
   // A duplicate makes the existing item stronger without resetting it.
   if(u.gearCD[id]===undefined)u.gearCD[id]=0;
 }
-function addItem(u,p){
-  u.gear=packParts(u.gear+1);u.lastWeapon=p.weapon;u.lastAbility=p.ability;
-  u.lastAmmo=p.ammo;u.ammo[p.ammo]=packParts((u.ammo[p.ammo]||0)+1);
-  addCopies(u,u.weapons,p.weapon,1);
-  addCopies(u,u.abilities,p.ability,1);
-  if(p.mechPack)u.mechGear=true;
+// Keep the weapon, ability and ammo as one kit. The three count maps
+// drive combat but cannot reconstruct the original pairings on their own.
+function mechDistribution(u,sites=MECH_DROPS){
+  const shares=mechShares(u.star,sites).map(rank=>({rank,kits:[]}));
+  if(!shares.length)return shares;
+  const inventory=u.carriedKits?.length?u.carriedKits:(u.reserveKits||[]);
+  for(let i=0;i<inventory.length;i++)shares[i%shares.length].kits.push({...inventory[i]});
+  return shares;
+}
+function addItem(u,pack){
+  for(const p of pack.kits??[pack]){
+    u.carriedKits.push({weapon:p.weapon,ability:p.ability,ammo:p.ammo});
+    u.gear=packParts(u.gear+1);u.lastWeapon=p.weapon;u.lastAbility=p.ability;
+    u.lastAmmo=p.ammo;u.ammo[p.ammo]=packParts((u.ammo[p.ammo]||0)+1);
+    addCopies(u,u.weapons,p.weapon,1);
+    addCopies(u,u.abilities,p.ability,1);
+    if(pack.mechPack)u.mechGear=true;
+  }
 }
 function canAct(u){
   return u&&!u.leap&&!u.incubate&&!u.dead&&!u.entry&&!shielded(u);
@@ -2866,4 +2912,4 @@ function useMasteries(b,u){
   return fired;
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={mechShares,TAUNT_RADIUS,swordStats,tentacleStats,effect,abilityWeight,fieldSkills,classCards,grenadeStats,deathCloudStats,shotMods,triageRadius,aidReach,dashReach,mercRange,backupPower,medicStrength,rankAmp,rankWeight,stacks,pullRadius,moltTime,boneMax,travelSpeed,mercOptions,phasesThrough,playableKinds,biteInterval,stats,bodyRadius,bodyGap,evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};
+if(typeof module!=='undefined'&&module.exports)module.exports={mechDistribution,mechShares,TAUNT_RADIUS,swordStats,tentacleStats,effect,abilityWeight,fieldSkills,classCards,grenadeStats,deathCloudStats,shotMods,triageRadius,aidReach,dashReach,mercRange,backupPower,medicStrength,rankAmp,rankWeight,stacks,pullRadius,moltTime,boneMax,travelSpeed,mercOptions,phasesThrough,playableKinds,biteInterval,stats,bodyRadius,bodyGap,evolutionStar,evolutionCount,evolutionSchools,schoolOf,schoolLedger,veteranFire,evolvedHealth,trainedHealth,training,evolutionCards,gearPower,TURNING_CLEARANCE,masteries,useMasteries,packWeapons,packAbilities,useGear,Battle,Field,STEP,sectors,makeMap,traits,specialties,bonuses,roles,classGenes,mercBackup,healthFactor,mercHealth,hordeHealth,strength,rankResistance,mitigation,zombieSpeed,SHAMBLE_RATIO,signatures,signatureCooldown,campaignGoals};

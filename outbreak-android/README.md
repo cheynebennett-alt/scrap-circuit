@@ -4,10 +4,10 @@ The game is bundled in `app/src/main/assets/index.html`. The launcher uses `app/
 
 | Build | Application ID | Version | Intended use |
 | --- | --- | --- | --- |
-| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug131` | 0.131-debug · 131 | Local test installation |
-| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.131 · 131 | Unsigned unless a private upload key is supplied |
+| Gradle debug APK | `au.com.cheynebennett.outbreakprotocol.debug132` | 0.132-debug · 132 | Local test installation |
+| Release bundle | `au.com.cheynebennett.outbreakprotocol` | 0.132 · 132 | Unsigned unless a private upload key is supplied |
 
-The v131 preview has its own package and saves so v96 through v130 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
+The v132 preview has its own package and saves so v96 through v131 can remain installed. The earlier previews were signed on disposable build runners. Each variant has its own saves. Uninstalling an app clears that app's data. Keep one signing identity when updating a test installation. Separate CI runners can create different debug certificates.
 
 ## Classes and movement
 
@@ -79,27 +79,31 @@ Open Horde → Shared upgrades to review each locked milestone. The menu shows t
 
 ## Stars and gear
 
-A Merc earns the fallen zombie’s current level on a kill, with a minimum of one star. Thralls and Blood Golems award no kill stars. A zombie or Siege Mech earns one star for its own kills. Every ordinary Merc drop awards exactly one star, even if the Merc had collected Mech gear. Essence grants one star. All unclaimed packs and zombie essence remain on the ground for the rest of the battle. A Witch can still spend essence to make a temporary necrotic pool.
+A Merc or Siege Mech earns the fallen zombie’s current level on a kill, with a minimum of one star. Thralls and Blood Golems award no kill stars. A zombie earns one star for its own kills. Every ordinary Merc drop awards exactly one star, even if the Merc had collected Mech gear. Essence grants one star. All unclaimed packs and zombie essence remain on the ground for the rest of the battle. A Witch can still spend essence to make a temporary necrotic pool.
 
 Each Merc automatically rolls one upgrade at 1★, 2★, 4★, 8★, 16★ and every doubling thereafter. A single large gain grants a roll for every milestone crossed. Ranged Mercs roll four class specialities or Ricochet, Penetration or Multishot. CQC Mercs roll Parry, Honed edge, Lunge, Sweeping cut, Skewer, Double cut or Blade guard. Each Merc builds an individual loadout. When a Merc turns it keeps its level and switches to the zombie form’s abilities.
 
 Heavy Gunners and Brutes start at 14% base mitigation. Other fighters start at 5%. Each star adds 10% of the default value up to 99% total mitigation. The opening infection and Wither bypass armour. Damage and attack rate grow with stars, while health accounts for their combined effect. To balance the less frequent upgrades, Merc primary weapons gain up to 6.5% extra damage by 3★.
 
-## Lockdown in v131
+## Lockdown in v132
 
-Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. The 72-fighter arena queues excess recruits at the four entrances. They join as space opens and the next wave waits for the queue to drain. Campaign squads retain their previous progression.
+Lockdown starts with six reinforcements. Each wave's base squad is the nearest whole number to `6 × 1.10^(wave − 1)`. Squad leader bonuses apply afterwards. Wave 5 has nine regular recruits, wave 10 has fourteen and wave 20 has thirty-seven. Only one group enters per call. If the arena’s 72-fighter limit or blocked entrances prevent all recruits from fitting, the new Mercs share the missing recruits’ star levels. A missing zero-star recruit counts as one star. Whole stars are split as evenly as possible, with the remainder going to the first arrivals. Existing Mercs and the Siege Mech receive none. If nobody can enter, the call waits for space. After the group arrives, freed slots stay empty until another call. Campaign squads retain their previous progression.
 
-Every fifth completed Lockdown call brings a Siege Mech to the centre. On landing it absorbs all unclaimed packs, even those still landing or reserved by a Merc. Ordinary packs grant one star each. Every gold pack grants its full marked star value and the exact weapon, ability and ammo upgrade inside it. Claimed packs cannot be absorbed again. Zombie essence stays on the ground.
+For example, if 36 of 105 recruits cannot enter and those recruits represent 372 stars, the 69 arrivals get five stars each and the first 27 get one more. Tap a new Merc to inspect their bonus.
+
+Every fifth completed Lockdown call brings a Siege Mech to the centre. On landing it absorbs all unclaimed packs, even those still landing or reserved by a Merc. Ordinary packs grant one star each. Every gold pack grants its full marked star value and every weapon, ability and ammo upgrade inside it. Claimed packs cannot be absorbed again. Zombie essence stays on the ground.
 
 For example, if three gold packs worth 3★, 3★ and 2★ remain beside two ordinary packs when wave 10 arrives, the boss starts at 20★ with all three equipment sets. Tap its meter to see the star breakdown, weapons, abilities and ammo. Duplicate weapons and abilities gain 25% of base power per extra copy. Ammo stacks follow the same rules as Merc equipment.
 
-The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Inherited gear activates alongside the cannons after the shield expires, with a separate cooldown for each item. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. It gains one star per kill. Destroying it grants 500 points.
+The mech stands still and cannot fire or take damage for five seconds of game time. It then pursues the horde and fires twin cannons. Inherited gear activates alongside the cannons after the shield expires, with a separate cooldown for each item. Base HP is 440. Each barrel deals 12 damage per 0.9-second volley before star bonuses and defences. It earns the same kill stars as a Merc. A 5★ Mech that kills a 40★ zombie reaches 45★. Thralls and Blood Golems give no stars. Destroying it grants 500 points.
 
 When no zombie is in its clear 240-unit firing range, the mech seeks a safe ordinary pack within the same travel range. When a merc has already targeted the pack, the mech defers if the merc’s route is as short or shorter. The boss bar shows “Seeking pack”. If a zombie comes into the firing lane, the mech immediately stops scavenging to fight. It can still collect an ordinary pack it walks over while pursuing a distant zombie. The same pickup range, line of sight, timers and turning-merc safety checks apply to mechs and regular mercs. Each ordinary pack gives the Mech one star.
 
 When destroyed, the Mech splits its entire level across five gold packs scattered over reachable floor tiles. Every pack contains whole stars. For example, a wave 5 Mech that absorbed eight packs lands at 13★. If it dies at that level, it drops 3★, 3★, 3★, 2★ and 2★. Later kills and ordinary pickups count toward the final split. Tap the Mech meter to see the current breakdown.
 
-Each gold pack awards its displayed stars, a random weapon, an ability and an ammo upgrade. A living Merc can claim one starting 1.5 seconds after destruction. Gold packs stay on the map until a Merc picks them up or a new Mech lands. Zombies cannot take them. Active Mechs only pick up ordinary packs as they walk. The Mech cannot turn into a zombie. When destroyed it rolls five fresh sets of gear and redistributes every star it earned, including inherited stars.
+The Mech also divides its exact equipment among those five packs. Each kit keeps its original weapon, ability and ammo upgrade together. Duplicate kits count separately. Seven kits split 2, 2, 1, 1, 1. Two kits leave three packs with only stars. When a Mech inherits no equipment at all, it arrives with five sealed starter kits for salvage. Those kits do not fire during combat. Tap its meter to see the contents before the fight ends. Destruction and collection never reroll gear.
+
+A living Merc can collect all the stars and kits in a gold pack starting 1.5 seconds after destruction. Gold packs stay on the map until a Merc picks them up or a new Mech lands. Zombies cannot take them. Active Mechs only pick up ordinary packs as they walk. The Mech cannot turn into a zombie.
 
 Gold gear works alongside a Merc’s class and milestone powers until defeat. When the carrier falls, the gear is lost and an ordinary one-star pack drops. Mercs wait while a teammate is turning nearby.
 

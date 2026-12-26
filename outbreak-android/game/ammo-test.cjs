@@ -1,4 +1,4 @@
-// Run with node game/ammo-test.cjs. Fresh rolls, gold loot and conversion.
+// Run with node game/ammo-test.cjs. Arrival rolls, gold loot and conversion.
 const assert=require('node:assert/strict');
 const {collectForMech}=require('./fixture.cjs');
 const {Battle}=require('./sim.js');
@@ -49,22 +49,22 @@ function noRoll(){assert.fail('An existing upgrade was rerolled')}
   assert.deepEqual(m.ammo,{});assert.equal(m.gear,0);assert.equal(m.star,1);
 }
 // Legacy fields on thirteen ordinary packs are discarded. Only the
-// five fresh kits roll new ammo, and each is collectible once.
+// five starter kits roll new ammo on arrival, and each is collectible once.
 {
   const b=arena(),centre=b.mechPoint(),expected={};
   const originals=Array.from({length:13},(_,i)=>{
     const ammo=types[i%2];
     return b.rollPack({...centre,ammo,rank:15,ready:b.time+1,life:44});
   });
-  b.ammoRoll=noRoll;
+  let rolls=0;b.ammoRoll=()=>++rolls%2 ? .1 : .9;
   const boss=b.spawnMech();
+  assert.equal(rolls,5);assert.equal(boss.reserveKits.length,5);
+  b.ammoRoll=noRoll;b.gearRoll=noRoll;
   assert.equal(boss.star,b.wave);assert.equal(boss.gear,0);
   collectForMech(b,boss,originals);b.promote(boss,200-boss.star);
   assert.equal(boss.star,200);assert.deepEqual(boss.ammo,expected);
-  let rolls=0;b.ammoRoll=()=>++rolls%2 ? .1 : .9;
   boss.protection=0;b.hurtMerc(boss,boss.max*101);
   const shares=live(b);assert.equal(shares.length,5);assert.equal(rolls,5);
-  b.ammoRoll=noRoll;b.gearRoll=noRoll;
   const carrier=b.spawn(centre,0);
   for(const p of shares){
     assert.equal(p.rank,40);assert.equal(p.sourceRank,200);

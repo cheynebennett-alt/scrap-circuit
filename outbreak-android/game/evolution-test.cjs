@@ -177,7 +177,7 @@ function pair(trait,distance) {
   convert(b,z);
   convert(b,donor);
   const prev=z.star;
-  b.hit(donor,1e9,null);
+  b.hit(donor,donor.max*101,null);
   b.refresh();
   assert.equal(b.pools[0].rank,1);
   b.time=2;

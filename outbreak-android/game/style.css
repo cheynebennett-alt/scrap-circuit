@@ -505,3 +505,22 @@ pre{font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;color:#b5
 .mercRolls>span{display:flex;align-items:center;gap:8px;padding:4px 0;font:18px Bar;color:var(--ink)}
 .mercRolls>span b{min-width:42px;color:#fff0bf}
 .mercRolls>span i{font-size:16px}
+
+/* Exact gear manifests and the last completed reinforcement wave. */
+.splitPreview,.waveReport{background:#0a1619;border:1px solid #675136;margin:9px 0;padding:0 9px}
+.mechRow .sharePreview>summary,.emptyShare{display:flex;align-items:center;gap:9px;min-height:39px;margin:0;border:0;padding:6px 2px;font:17px/1.15 Bar,sans-serif;color:#ffda90}
+.sharePreview{border-top:1px solid #384442}
+.sharePreview .packIndex{font:12px DM,monospace;color:#a4b6b8}
+.sharePreview b{overflow-wrap:anywhere}
+.mechRow .sharePreview>summary>i{margin-left:auto;transform:none}
+.mechRow .sharePreview[open]>summary>i{transform:rotate(90deg);color:#ffda90}
+.emptyShare b{color:#bacac9}
+.kitItems{display:flex;flex-wrap:wrap;gap:5px;padding:3px 0 9px;font:15px/1.2 Bar,sans-serif}
+.kitItems strong{width:100%;color:#f7d9ae;font-weight:500}
+.kitItems span{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;background:#122326;color:var(--ink);border-left:2px solid currentColor}
+.kitItems i{font-size:14px}
+.kitSummary{font:16px/1.2 Bar,sans-serif;color:#ffdb8e;margin:0 0 6px;text-transform:uppercase}
+.waveReport{border-color:#366461;border-left:3px solid #76e9df;padding:9px 10px;color:#90f0e5}
+.waveReport b{font:19px/1.1 Bar,sans-serif;text-transform:uppercase}
+.waveReport p{margin:3px 0 0;color:#d5dedc}
+.waveReport strong{color:#ffcd76}

@@ -82,6 +82,19 @@ function pickupTile(frame){
   }
   return pickupTiles[frame]=tile;
 }
+function drawGoldPack(g,p){
+  if(!p.weapon){
+    g.save();g.scale(1.42,1.42);g.fillStyle='#ffe778';g.fill(salvageStar);g.restore();
+    return;
+  }
+  drawActor.pack(g,p,0,1);
+  if(p.kits?.length>1){
+    g.save();g.font='bold 15px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const count='×'+p.kits.length,w=g.measureText(count).width+7;
+    g.fillStyle='#402808';g.fillRect(16-w/2,4,w,18);
+    g.fillStyle='#fff1af';g.fillText(count,16,13);g.restore();
+  }
+}
 // Stagger the pull from the actual pickup coordinates. Draw the curved
 // wakes in one batch. Large collections still only use one effect slot.
 function pullPacks(g,e,age,reduce){
@@ -103,7 +116,7 @@ function pullPacks(g,e,age,reduce){
       g.save();g.translate(x,y);g.scale(scale,scale);
       g.fillStyle='#281e09';g.fill(salvageCase);
       g.strokeStyle='#ffd85b';g.lineWidth=3.5;g.stroke(salvageCase);
-      drawActor.pack(g,p,0,1);
+      drawGoldPack(g,p);
       if(!busy&&tick<.64){
         const text=p.rank+'★';
         g.font='bold 17px sans-serif';g.textAlign='center';
@@ -1201,7 +1214,7 @@ class View{
     }
     visible.push(...leapers);
     // A gold rim separates mech loot from ordinary gear. The original
-    // weapon glyph and ability stripe still identify the fresh pair.
+    // weapon glyph and ability stripe identify the first kit in the pack.
     const compact=salvage.length>12;
     for(const p of salvage){
       const ready=p.ready==null||p.ready<=b.time;
@@ -1216,7 +1229,7 @@ class View{
       g.save();g.translate(p.x,p.y);
       g.fillStyle='#201706';g.fill(salvageCase);
       stroke(salvageCase,'#0d1214',8);stroke(salvageCase,ready?'#ffe16d':'#e6a733',4);
-      drawActor.pack(g,p,0,1);
+      drawGoldPack(g,p);
       g.restore();
     }
     for(const u of visible){
@@ -1531,7 +1544,7 @@ class View{
       }
       g.save();g.translate(x,y(k));g.rotate((dx<0?-1:1)*TAU*k);
       g.fillStyle='#201706';g.fill(salvageCase);stroke(salvageCase,'#ffe16d',4);
-      drawActor.pack(g,p,0,1);g.restore();
+      drawGoldPack(g,p);g.restore();
       goldValue(x,y(k)-26,p.rank);
     }
     // Show each share's exact star count separately from the fighter badges.
